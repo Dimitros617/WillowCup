@@ -237,13 +237,13 @@ function Media({ v }) {
   return html`<${Fragment}>
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>HUDBA DO PŘESTÁVEK</div>
-      <label title="Přidá skladby do playlistu – hrají při přerušení hry, při spuštění hry samy ztichnou" style=${css(`display:block;padding:12px;border:1px dashed #2A3E58;border-radius:8px;text-align:center;color:#8FA3BC;font-size:13px;cursor:pointer;`)}>
+      <label title="Přidá skladby do playlistu – hrají při přerušení hry a vždy dohrají" style=${css(`display:block;padding:12px;border:1px dashed #2A3E58;border-radius:8px;text-align:center;color:#8FA3BC;font-size:13px;cursor:pointer;`)}>
         Klikni a vyber MP3 soubory
         <input type="file" accept="audio/*" multiple=${true} onChange=${v.onMusicFiles} style=${css(`display:none;`)} />
       </label>
       <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>${v.uploading ? 'Ukládám soubory…' : 'Skladby se ukládají do tohoto počítače a příště tu budou.'}</div>
       <div style=${css(`display:flex;align-items:center;gap:10px;`)}>
-        <button onClick=${v.onAutoDJ} title="Auto DJ: po každém přerušení hry sám pustí náhodnou skladbu" style=${css(`flex:1 1 0;padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.autoDJLabel}</button>
+        <button onClick=${v.onAutoDJ} title="Auto DJ: při každém přerušení hry pustí jednu náhodnou skladbu, ta dohraje a pak je ticho" style=${css(`flex:1 1 0;padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.autoDJLabel}</button>
         <button onClick=${v.onMusicQuick} title="Ručně pustí / zastaví náhodnou skladbu" style=${css(`flex:1 1 0;padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.musicQuickLabel}</button>
       </div>
       <div style=${css(`display:flex;align-items:center;gap:10px;`)}>
@@ -385,7 +385,7 @@ function Dalsi({ v }) {
           ${v.ttsErr ? html`<div style=${css(`font-size:12px;color:#F08085;line-height:1.4;`)}>${v.ttsErr}</div>` : null}
         </div>
       ` : null}
-      <button onClick=${v.onSiren} title="Zvuky: siréna při gólu a buzzer na konci třetiny" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>${v.sirenLabel}</button>
+      <button onClick=${v.onSiren} title="Zvuky: výkřik při gólu a buzzer na konci třetiny" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>${v.sirenLabel}</button>
           <button onClick=${v.onAutoSum} title="Po konci třetiny a zápasu se po pětisekundovém odpočtu pustí nejlepší záběry" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>Automatický souhrn po třetině a zápase: ${v.autoSum ? 'zapnuto' : 'vypnuto'}</button>
           <button onClick=${v.onAi} disabled=${v.aiTest} title="Texty píše Claude Code nainstalovaný a přihlášený na tomto počítači" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>AI texty přes Claude Code: ${v.aiTest ? 'zkouším…' : v.ai ? 'zapnuto' : 'vypnuto'}</button>
           ${v.aiErr ? html`<div role="alert" style=${css(`font-size:12.5px;color:#F08085;line-height:1.4;`)}>${v.aiErr}</div>` : null}

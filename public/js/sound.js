@@ -8,15 +8,17 @@ export class Sound {
     this.voices = new Map(); // text → Promise<Blob>, předpřipravené hlášky
     this.speaking = false;
     this.broken = new Set();
+    this.shout = new Audio('/audio/gol.mp3'); this.shout.preload = 'auto';
     this.music.onended = () => this.ended();
     prepareTracks();
   }
 
-  ended() {
-    const m = this.app.state.match;
-    if (this.app.state.autoDJ && !(m && m.running)) this.playRandom();
-    else this.app.setState({ nowPlaying: null, ytMusic: null });
-  }
+  // Skladba dohrála: je ticho až do dalšího přerušení hry.
+  ended() { this.app.setState({ nowPlaying: null, ytMusic: null }); }
+  // Auto DJ: jedna skladba na přerušení. Co ještě hraje, to dohraje.
+  dj() { if (this.app.state.autoDJ && !this.app.state.nowPlaying) this.playRandom(); }
+  // Hra se rozběhla: hrající skladba dohraje, ale video, které se teprve načítá, už nezačne.
+  dropWaiting() { if (this.waiting) this.stopMusic(); }
 
   // ---------- výstup ----------
   async refreshOuts() {
@@ -31,7 +33,7 @@ export class Sound {
   }
   async applyOutput(...extra) {
     try {
-      for (const x of [this.music, this.ttsEl, this.ctx, ...extra]) if (x && x.setSinkId) await x.setSinkId(this.app.state.outId);
+      for (const x of [this.music, this.shout, this.ttsEl, this.ctx, ...extra]) if (x && x.setSinkId) await x.setSinkId(this.app.state.outId);
       if (this.app.state.outErr) this.app.setState({ outErr: null });
     } catch (e) { this.app.setState({ outErr: 'Vybraný zvukový výstup není dostupný, hraje se do výchozího.' }); }
   }
@@ -57,7 +59,19 @@ export class Sound {
       o.connect(g); o.start(t); o.stop(t + len);
     }));
   }
-  siren() { this.tone('sawtooth', [380], [[660, 0.9], [430, 1.5], [680, 2.3]], 0.4, 2.9, [0, -35]); }
+  horn() { this.tone('sawtooth', [440], [[466, 0.3]], 0.3, 0.7, [0, -20]); }
+  // Gól: krátký výkřik a hned po něm hudba. Když zvuk nejde přehrát, zazní krátké zatroubení.
+  async goal() {
+    const my = this.goalNo = (this.goalNo || 0) + 1;
+    if (this.app.state.siren) {
+      const el = this.shout; el.currentTime = 0; el.volume = 1;
+      if (this.app.state.outId) await this.applyOutput();
+      try { await el.play(); await new Promise(r => { el.onended = el.onpause = r; setTimeout(r, 2500); }); }
+      catch (e) { this.horn(); await new Promise(r => setTimeout(r, 700)); }
+    }
+    const m = this.app.state.match;
+    if (my === this.goalNo && m && !m.running) this.dj();
+  }
   buzzer() { this.tone('square', [185, 233], [], 0.45, 1.4); }
   // Fanfára pro vítěze: krátké dechové tóny a dlouhý akord.
   fanfare() {
@@ -92,7 +106,7 @@ export class Sound {
   async play(t) {
     const no = this.playNo = (this.playNo || 0) + 1;
     if (t.yt && !this.app.screenOn()) { this.app.toast('Pro YouTube otevři TV okno'); return; }
-    this.last = t.id;
+    this.last = t.id; this.waiting = !!t.yt;
     this.app.setState({ nowPlaying: t.name, ytMusic: t.yt ? { video: t.yt, no, cut: this.app.state.cuts[t.yt] } : null });
     if (t.yt) { clearInterval(this.fade); this.fade = null; this.music.pause(); return; }
     try {
@@ -109,7 +123,9 @@ export class Sound {
   // Video, které nejde přehrát, už DJ do obnovení stránky nenabídne.
   ytFailed(why) {
     this.app.setState({ notice: 'Skladba „' + this.app.state.nowPlaying + '“ nehraje: ' + why + '.' });
-    this.broken.add(this.last); this.ended();
+    const m = this.app.state.match, retry = this.waiting && !(m && m.running);
+    this.broken.add(this.last); this.ended(); this.waiting = false;
+    if (retry && this.app.state.autoDJ) this.playRandom(); // přerušení nezůstane bez hudby
   }
   playRandom() {
     const ts = this.app.allTracks().filter(t => !this.broken.has(t.id) && (!t.yt || this.app.screenOn())); if (!ts.length) return;
@@ -118,6 +134,7 @@ export class Sound {
     this.play(pool[Math.floor(Math.random() * pool.length)]);
   }
   stopMusic() {
+    this.waiting = false;
     const el = this.music;
     this.playNo = (this.playNo || 0) + 1;
     if (this.app.state.nowPlaying) this.app.setState({ nowPlaying: null, ytMusic: null });

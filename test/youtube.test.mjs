@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLink, checkSongs } from '../youtube.mjs';
-import { HITS, seconds, clock } from '../public/js/hity.js';
+import { HITS, moveCuts, seconds, clock } from '../public/js/hity.js';
 
 test('odkazy na YouTube', () => {
   const v = { video: 'f5hEBU725ec' };
@@ -17,6 +17,8 @@ test('odkazy na YouTube', () => {
 test('refrény na přerušení', async () => {
   assert.deepEqual(['1:05', '65', ' 0:07 ', '1:75', 'abc', '', '-3'].map(seconds), [65, 65, 7, null, null, null, null]);
   assert.equal(clock(65), '1:05');
+  const [a, b, c] = HITS, old = { [a.video]: { from: a.from - 4, len: 25 }, [b.video]: { from: b.from - 4, len: 12 }, [c.video]: { from: 7, len: 25 }, jine: { from: 1, len: 25 } };
+  assert.deepEqual(moveCuts(old), { ...old, [a.video]: { from: a.from, len: 25 } });
   assert.equal(new Set(HITS.map(h => h.video)).size, HITS.length);
   for (const h of HITS) assert.ok(/^[\w-]{11}$/.test(h.video) && h.from > 0 && h.name, h.name);
   for (const bad of [null, [], [{ video: '../x' }], Array(61).fill(HITS[0])]) await assert.rejects(checkSongs(bad), /neplatný/);

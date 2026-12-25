@@ -11,7 +11,7 @@ import { abbrOf, canRename } from './teams.js';
 import { TRACKS } from './music.js';
 import { SPOTS } from './spots.js';
 import { Remote, mediaItem } from './dalka.js';
-import { HITS, CUT, seconds, clock } from './hity.js';
+import { HITS, HITS_VERSION, CUT, moveCuts, seconds, clock } from './hity.js';
 
 const PALETTE = ['#E5484D', '#3E7BFA', '#2EBD85', '#EAB308', '#A855F7', '#F97316', '#14B8A6', '#EC4899', '#94A3B8'];
 const TAGS = ['Skupina', 'Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'];
@@ -22,7 +22,7 @@ const PREFS = {
   tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
   outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true, qr: 'auto', tablet: false,
-  cuts: {}, // video na YouTube → { from, len }, když má hrát jen refrén
+  hitsVersion: 1, cuts: {}, // video na YouTube → { from, len }, když má hrát jen refrén
 };
 const pickPrefs = (o) => Object.fromEntries(Object.keys(PREFS).map(k => [k, o[k] == null ? PREFS[k] : o[k]]));
 
@@ -36,8 +36,10 @@ class App extends React.Component {
     const media = (kind) => boot.media.filter(m => m.kind === kind).map(store.playable);
     // Rozehraný zápas přežije vypnutí, čas ale zůstane stát.
     const match = live.match ? { id: 'm' + Date.now(), ...live.match, running: false } : null;
+    const prefs = pickPrefs(saved.prefs || {});
+    if (prefs.hitsVersion < HITS_VERSION) Object.assign(prefs, { hitsVersion: HITS_VERSION, cuts: moveCuts(prefs.cuts) });
     this.state = {
-      ...pickPrefs(saved.prefs || {}),
+      ...prefs,
       oaiKey: keys.oaiKey || '', elKey: keys.elKey || '',
       teams: (saved.teams && saved.teams.length) ? saved.teams : PALETTE.slice(0, 6).map((color, i) => ({ id: 't' + (i + 1), name: 'Tým ' + (i + 1), color })),
       setup: saved.setup || { homeId: 't1', awayId: 't2', tag: 'Skupina', periods: '3', min: '5' },
@@ -210,15 +212,15 @@ class App extends React.Component {
       this.addEvent('end', 'Konec základní hrací doby'); this.comment({ type: m.sh === m.sa ? 'tie' : 'timeUp' });
       if (m.sh !== m.sa) this.offerSummary({ scope: 'match' }); // při remíze se počká na nájezdy
     }
-    if (this.state.autoDJ) this.sound.playRandom();
+    this.sound.dj();
   }
   toggleClock() {
     const m = this.state.match; if (!m || m.over || m.breakAfter) return;
     m.running = !m.running;
     if (m.running) {
-      this.sound.stopMusic(); this.lastT = Date.now(); this.setState({ countdown: null });
+      this.sound.dropWaiting(); this.lastT = Date.now(); this.setState({ countdown: null });
       if (this.program.busy) this.program.live(); // hraje se, TV musí ukazovat hru
-    } else if (this.state.autoDJ) this.sound.playRandom();
+    } else this.sound.dj();
     this.persist(); this.forceUpdate();
   }
   // Jedno velké tlačítko: vždy nabízí krok, který právě dává smysl.
@@ -338,7 +340,7 @@ class App extends React.Component {
     if (side === 'h') m.sh += 1; else m.sa += 1;
     const name = this.tName(side === 'h' ? m.homeId : m.awayId);
     this.addEvent('goal', 'Gól – ' + name + ' (' + m.sh + ':' + m.sa + ')', { side });
-    this.sound.siren();
+    this.sound.goal();
     if (this.program.busy) this.program.live();
     clearTimeout(this.goalTO);
     this.setState({
@@ -436,7 +438,7 @@ class App extends React.Component {
     const name = this.tName(side === 'h' ? m.homeId : m.awayId);
     so.done = true;
     this.addEvent('soWin', 'Vítězný nájezd – ' + name + ' (' + m.sh + ':' + m.sa + ')', { side });
-    this.sound.siren();
+    this.sound.goal();
     this.comment({ type: 'soWin', teamName: name });
     this.offerSummary({ scope: 'match' });
   }
@@ -452,9 +454,9 @@ class App extends React.Component {
       stand: this.standings().slice(0, 6).map((x, i) => (i + 1) + '. ' + x.name + ' ' + x.b + 'b').join(', '),
     };
   }
-  say(text) {
+  say(text, quiet) {
     this.setState({ commentary: { text } });
-    if (!this.state.reel) this.sound.speak(text); // do souhrnu se nemluví
+    if (!this.state.reel && !quiet) this.sound.speak(text); // do souhrnu se nemluví
   }
   // Události dostanou připravenou hlášku hned. AI píše jen průběžné komentáře,
   // kde pár sekund čekání nevadí.
@@ -467,7 +469,7 @@ class App extends React.Component {
       try { text = await aiComment(evt, ctx); } catch (e) { this.aiFailed(e); }
       if (seq !== this.commentSeq) return; // mezitím se něco stalo
     }
-    this.say(text || prepared(evt, ctx));
+    this.say(text || prepared(evt, ctx), evt.type === 'goal' || evt.type === 'soWin'); // gól má vlastní výkřik
   }
   // Po chybě se AI vypne, aby se při každé hlášce nečekalo na další neúspěch.
   aiFailed(e) { this.put({ ai: false, aiErr: 'AI texty jsem vypnul: ' + (e.message || e) }); }
@@ -639,7 +641,7 @@ class App extends React.Component {
       onCancelCountdown: () => this.setState({ countdown: null }),
       onTable: () => program.table(), onAd: () => this.randomAd(), hasAds: this.allAds().length > 0, spot: st.ad && st.ad.spot ? st.ad : null,
       ytAd: st.ad && st.ad.video ? { ...st.ad, volume: st.musicVol, bind: () => {} } : null,
-      ytMusic: st.ytMusic ? { ...st.ytMusic, name: st.nowPlaying, volume: sound.level(), bind: (f) => { sound.ytVolume = f; }, onPlaying: () => {}, onEnd: () => sound.ended(), onError: (why) => sound.ytFailed(why) } : null,
+      ytMusic: st.ytMusic ? { ...st.ytMusic, name: st.nowPlaying, volume: sound.level(), bind: (f) => { sound.ytVolume = f; }, onPlaying: () => { sound.waiting = false; }, onEnd: () => sound.ended(), onError: (why) => sound.ytFailed(why) } : null,
       // zápas
       mainStep: this.mainStep(), onMoment: () => this.moment(), onUndo: () => this.undo(), lastEvent: last ? last.label : '',
       onGoalH: () => this.goal('h'), onGoalA: () => this.goal('a'), onQuick: (t, l) => this.quickEvent(t, l),
@@ -739,7 +741,7 @@ class App extends React.Component {
       ttsRate: st.ttsRate, onTtsRate: pref('ttsRate', parseFloat), ttsPitch: st.ttsPitch, onTtsPitch: pref('ttsPitch', parseFloat),
       onTtsTest: () => { this.setState({ ttsErr: null }); sound.voices.clear(); sound.speak('Vítejte u přenosu ChristmasCup! Puk je ve hře a my se máme na co těšit.'); },
       personaSel: st.persona, onPersona: pref('persona'),
-      sirenLabel: 'Siréna, buzzer a zvuk přechodů: ' + (st.siren ? 'zapnuto' : 'vypnuto'), onSiren: flip('siren'),
+      sirenLabel: 'Výkřik při gólu, buzzer a přechody: ' + (st.siren ? 'zapnuto' : 'vypnuto'), onSiren: flip('siren'),
       resetLabel: st.armed === 'reset' ? 'Opravdu smazat týmy, zápasy, záběry i sázky?' : 'Smazat všechna data turnaje', onResetData: () => this.resetData(),
     };
   }

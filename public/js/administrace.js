@@ -10,8 +10,10 @@ function Pole({ tag, value, onChange, ...rest }) {
   const [mine, setMine] = useState(null);
   useEffect(() => {
     if (mine === null) return;
-    if (String(value) === mine) { setMine(null); return; }
-    const t = setTimeout(() => setMine(null), 2000); return () => clearTimeout(t);
+    // Mezitím mohlo přibýt další písmeno, to se zahodit nesmí.
+    const release = () => setMine(m => m === mine ? null : m);
+    if (String(value) === mine) { release(); return; }
+    const t = setTimeout(release, 2000); return () => clearTimeout(t);
   }, [mine, value]);
   return React.createElement(tag, { ...rest, value: mine ?? value, onChange: (e) => { setMine(e.target.value); onChange(e); } });
 }
