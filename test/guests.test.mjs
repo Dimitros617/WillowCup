@@ -73,6 +73,11 @@ test('host se přihlásí, vsadí, zkrachuje a půjčí si; do režie se nedosta
     const other = (await call('POST', '/api/join', { body: { name: 'Eva' } })).json.token;
     const first = await last(); assert.ok(first.undo > 50); assert.equal((await cancel(first.id, other)).code, 400); assert.equal((await cancel('x')).code, 400);
     assert.equal((await cancel(first.id)).json.me.balance, 2000); assert.equal((await cancel(first.id)).code, 400);
+    // Všechno na vlastní sázce: další VrbCoiny až ve chvíli, kdy ji nejde zrušit a vklad dostat zpátky.
+    await bet({ ...own, stake: 2000 }); const all = await last(); assert.match((await call('POST', '/api/loan', { token })).json.error, /vsazené/);
+    const real = Date.now; Date.now = () => real() + 61000;
+    try { const me = (await call('GET', '/api/view', { token })).json.me; assert.deepEqual([me.balance, me.broke, me.waits, me.bets[0].undo], [0, true, false, 0]); } finally { Date.now = real; }
+    assert.equal((await cancel(all.id)).json.me.balance, 2000);
     await bet(own); g.closeCustom(w.custom, true); assert.equal((await cancel((await last()).id)).code, 400); assert.equal((await bet(own)).code, 400);
     assert.throws(() => g.decide({ match: '', market: w.market, pick: 'p9' }));
     const now = Date.now; Date.now = () => now() + 5000;

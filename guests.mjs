@@ -78,7 +78,10 @@ export function createGuests(store) {
     return d.verdicts.slice(-8).reverse().map(v => ({ id: v.id, label: v.label, void: !v.pick, count: bets.filter(b => b.by === v.id).length, winners: bets.filter(b => b.by === v.id && b.state === 'won').map(b => ({ name: b.name, won: b.win - b.stake })) }));
   }
   const table = (d) => d.rows.map(({ name, won, lost, loans, net, balance, open, count }) => ({ name, won, lost, loans, net, balance, open, count }));
-  const mine = (d, id) => { const r = d.rows.find(x => x.id === id); if (!r) throw Object.assign(oops('Zadej znovu svoji přezdívku.'), { code: 401 }); return r; };
+  const mine = (d, id) => { const r = d.rows.find(x => x.id === id); if (!r) throw Object.assign(oops('Zadej znovu svoji přezdívku.'), { code: 401 });
+    // Dokud jde sázku zrušit, vklad se může vrátit. Další VrbCoiny by pak byly zadarmo.
+    return r.broke && r.bets.some(b => b.state === 'open' && undoSeconds(d, b.id)) ? { ...r, broke: false, waits: true } : r;
+  };
 
   // Sekundy, po které jde sázku ještě zrušit. Uzavřená vlastní sázka už platí.
   function undoSeconds(d, id) {
@@ -141,7 +144,7 @@ export function createGuests(store) {
   }
   function loan(id) {
     const me = mine(data(), id);
-    if (me.waits) throw oops('Všechno máš vsazené. Další VrbCoiny dostaneš, až se sázky rozhodnou.');
+    if (me.waits) throw oops('Všechno máš vsazené. Další VrbCoiny dostaneš, až se sázky rozhodnou nebo už nepůjdou zrušit.');
     if (!me.broke) throw oops('Další VrbCoiny dostaneš, až ti dojdou.');
     store.addLoan(id); snap = null;
     return view(id);
