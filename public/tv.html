@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>ChristmasCup – TV</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="tv"></div>
+<button id="hint">Klikni pro celou obrazovku</button>
+<script>
+// Obsah sem kreslí režie (window.opener). Okno se jen hlásí, a to opakovaně,
+// aby se spojení obnovilo i po znovunačtení režie.
+const hint = document.getElementById('hint');
+const rezie = () => { try { return window.opener && window.opener.WillowCup; } catch (e) { return null; } };
+let known = null;
+function connect() {
+  const r = rezie();
+  if (r && r !== known) { known = r; r.attachTv(document); }
+  hint.textContent = window.opener && !window.opener.closed ? 'Klikni pro celou obrazovku' : 'Režie je zavřená. Otevři TV okno z režie.';
+}
+connect();
+setInterval(connect, 500);
+addEventListener('pagehide', () => { const r = rezie(); if (r) r.detachTv(document); });
+addEventListener('keydown', (e) => { const r = rezie(); if (r) r.onKey(e); });
+addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); });
+document.addEventListener('fullscreenchange', () => document.documentElement.classList.toggle('full', !!document.fullscreenElement));
+</script>
+</body>
+</html>

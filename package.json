@@ -1,0 +1,12 @@
+{
+  "name": "willowcup",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ChristmasCup – živý přenos rodinného stiga hokeje z kamery na TV",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.mjs --open",
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

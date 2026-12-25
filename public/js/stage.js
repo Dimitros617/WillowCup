@@ -1,0 +1,162 @@
+import { html, css, Fragment, React } from './lib.js';
+
+const { useEffect, useRef, useState } = React;
+
+// Přenos se kreslí na pevné plátno 1600×900 a pak se zvětší podle okna,
+// takže náhled v režii i TV vypadají stejně.
+const W = 1600, H = 900;
+
+export function LiveVideo({ stream, style }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const v = ref.current;
+    v.muted = true;
+    if (v.srcObject !== stream) v.srcObject = stream;
+    if (stream) v.play().catch(() => {});
+    return () => { v.srcObject = null; };
+  }, [stream]);
+  return html`<video ref=${ref} autoPlay playsInline muted style=${style}></video>`;
+}
+
+// main = okno, ve kterém se opravdu přehrávají replaye a reklamy (se zvukem).
+export function Stage({ v, main }) {
+  const box = useRef(null);
+  const [k, setK] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    const fit = () => setK(Math.min(el.clientWidth / W, el.clientHeight / H));
+    fit();
+    // Pozorovatel i události musí patřit oknu, ve kterém prvek opravdu je.
+    const win = el.ownerDocument.defaultView;
+    const ro = new win.ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const fill = 'position:absolute;inset:0;width:100%;height:100%;background:#000;';
+  const elsewhere = html`<div style=${css(`position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:54px;letter-spacing:4px;color:#8FA3BC;`)}>PRÁVĚ BĚŽÍ NA TV</div>`;
+  return html`<div ref=${box} style=${css(`position:absolute;inset:0;overflow:hidden;background:#000;`)}>
+    <div style=${css(`position:absolute;left:50%;top:50%;width:${W}px;height:${H}px;overflow:hidden;background:#000;transform:translate(-50%,-50%) scale(${k});`)}>
+    <${LiveVideo} stream=${v.stream} style=${css(fill + 'object-fit:cover;')} />
+    ${v.noCamBg ? html`
+      <div style=${css(`position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#0D1B2E 0%,#060B13 70%);display:flex;align-items:center;justify-content:center;`)}>
+        <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:64px;letter-spacing:6px;color:rgba(255,255,255,.07);`)}>CHRISTMASCUP</div>
+      </div>
+    ` : null}
+    ${v.bugOn ? html`
+  <div style=${css(`position:absolute;top:18px;left:18px;z-index:3;display:flex;align-items:stretch;height:56px;border-radius:6px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.55);font-family:'Barlow Condensed',sans-serif;animation:wcSlideUp .4s ease;`)}>
+    <div style=${css(`width:56px;display:flex;align-items:center;justify-content:center;background:#D9A441;color:#0A1524;font-style:italic;font-weight:700;font-size:24px;letter-spacing:1px;`)}>CC</div>
+    <div style=${css(`display:flex;align-items:center;gap:10px;padding:0 16px;background:#0E1D30;`)}>
+      <div style=${css(`width:7px;height:26px;border-radius:2px;background:${v.homeColor};`)}></div>
+      <div style=${css(`font-weight:600;font-size:24px;letter-spacing:1px;color:#DDE7F2;`)}>${v.homeAbbr}</div>
+      <div style=${css(`font-weight:700;font-size:32px;color:#FFFFFF;min-width:24px;text-align:center;`)}>${v.scoreH}</div>
+    </div>
+    <div style=${css(`display:flex;align-items:center;gap:10px;padding:0 16px;background:#0E1D30;border-left:1px solid #1C2E44;`)}>
+      <div style=${css(`font-weight:700;font-size:32px;color:#FFFFFF;min-width:24px;text-align:center;`)}>${v.scoreA}</div>
+      <div style=${css(`font-weight:600;font-size:24px;letter-spacing:1px;color:#DDE7F2;`)}>${v.awayAbbr}</div>
+      <div style=${css(`width:7px;height:26px;border-radius:2px;background:${v.awayColor};`)}></div>
+    </div>
+    <div style=${css(`display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 16px;background:#071120;border-left:1px solid #1C2E44;min-width:86px;`)}>
+      <div style=${css(`font-weight:700;font-size:26px;color:#F2F6FB;line-height:1;font-variant-numeric:tabular-nums;`)}>${v.clockDisplay}</div>
+      <div style=${css(`font-weight:600;font-size:13px;letter-spacing:2px;color:#8FA3BC;margin-top:2px;`)}>${v.periodDisplay}</div>
+    </div>
+    ${v.statusChip ? html`
+      <div style=${css(`display:flex;align-items:center;padding:0 14px;background:#D9A441;color:#0A1524;font-weight:700;font-size:17px;letter-spacing:2px;animation:wcFlash 1.6s ease infinite;`)}>${v.statusChip}</div>
+    ` : null}
+  </div>
+` : null}
+    ${v.goalOn ? html`
+  <div style=${css(`position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;pointer-events:none;`)}>
+    <div style=${css(`animation:wcGoal 4.6s ease forwards;text-align:center;`)}>
+      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:150px;letter-spacing:8px;color:#FFFFFF;text-shadow:0 0 40px rgba(217,164,65,.9),0 6px 30px rgba(0,0,0,.8);line-height:1;`)}>GÓÓÓL!</div>
+      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:46px;letter-spacing:3px;color:#F4D998;text-shadow:0 4px 20px rgba(0,0,0,.8);margin-top:8px;`)}>${v.goalTeamName}</div>
+      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:30px;letter-spacing:2px;color:#DDE7F2;text-shadow:0 4px 20px rgba(0,0,0,.8);margin-top:4px;`)}>${v.goalScoreLine}</div>
+    </div>
+  </div>
+` : null}
+    ${v.soOn ? html`
+  <div style=${css(`position:absolute;left:50%;bottom:104px;transform:translateX(-50%);z-index:4;background:rgba(7,17,32,.94);border:1px solid #23364E;border-top:3px solid #D9A441;border-radius:8px;padding:14px 22px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 40px rgba(0,0,0,.6);animation:wcSlideUp .35s ease;`)}>
+    <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:20px;letter-spacing:3px;color:#F4D998;text-align:center;`)}>SAMOSTATNÉ NÁJEZDY</div>
+    ${v.soRows.map((r, i) => html`<${Fragment} key=${i}>
+      <div style=${css(`display:flex;align-items:center;gap:12px;`)}>
+        <div style=${css(`width:7px;height:18px;border-radius:2px;background:${r.color};`)}></div>
+        <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:22px;width:150px;color:#E8EEF6;`)}>${r.name}</div>
+        <div style=${css(`font-size:20px;letter-spacing:6px;color:#F4D998;font-variant-numeric:tabular-nums;`)}>${r.dots}</div>
+      </div>
+    </>`)}
+  </div>
+` : null}
+    <div style=${css(`position:absolute;left:0;right:0;bottom:0;z-index:2;height:78px;display:flex;align-items:stretch;background:linear-gradient(180deg,rgba(8,16,28,.93),rgba(5,10,18,.98));border-top:2px solid #D9A441;`)}>
+  <div style=${css(`display:flex;flex-direction:column;justify-content:center;padding:0 18px;background:#D9A441;color:#0A1524;`)}>
+    <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:25px;letter-spacing:1px;line-height:1;`)}>CHRISTMASCUP</div>
+    <div style=${css(`display:flex;align-items:center;gap:6px;margin-top:3px;`)}>
+      <div style=${css(`width:8px;height:8px;border-radius:4px;background:#C81E2B;animation:wcPulse 1.4s ease infinite;`)}></div>
+      <div style=${css(`font-weight:700;font-size:12px;letter-spacing:3px;`)}>ŽIVĚ</div>
+    </div>
+  </div>
+  <div style=${css(`flex:1 1 0;display:flex;flex-direction:column;justify-content:center;padding:0 22px;min-width:0;`)}>
+    <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2.5px;color:#D9A441;`)}>${v.commentLabel}</div>
+    <div style=${css(`font-size:23px;font-weight:500;color:#F2F6FB;line-height:1.18;max-height:54px;overflow:hidden;margin-top:2px;`)}>${v.commentText}</div>
+  </div>
+  ${v.lastGoalOn ? html`
+    <div style=${css(`display:flex;flex-direction:column;justify-content:center;padding:0 20px;border-left:1px solid #1C2E44;`)}>
+      <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2.5px;color:#7E93AC;`)}>POSLEDNÍ GÓL</div>
+      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:22px;color:#F4D998;margin-top:2px;white-space:nowrap;`)}>${v.lastGoalLine}</div>
+    </div>
+  ` : null}
+</div>
+    ${v.intermissionOn ? html`
+  <div data-screen-label="Přestávková tabulka" style=${css(`position:absolute;inset:0;z-index:6;background:rgba(4,8,14,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;`)}>
+    <div style=${css(`display:flex;align-items:center;gap:14px;`)}>
+      <div style=${css(`width:52px;height:52px;border-radius:8px;background:#D9A441;color:#0A1524;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;`)}>CC</div>
+      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:44px;letter-spacing:4px;color:#F2F6FB;`)}>PRŮBĚŽNÁ TABULKA</div>
+    </div>
+    <div style=${css(`width:min(780px,86%);display:flex;flex-direction:column;border:1px solid #1C2E44;border-radius:10px;overflow:hidden;`)}>
+      <div style=${css(`display:grid;grid-template-columns:44px 1fr 52px 52px 52px 52px 90px 60px;padding:10px 18px;background:#0C1929;font-size:13px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>
+        <div>#</div><div>TÝM</div><div style=${css(`text-align:center;`)}>Z</div><div style=${css(`text-align:center;`)}>V</div><div style=${css(`text-align:center;`)}>R</div><div style=${css(`text-align:center;`)}>P</div><div style=${css(`text-align:center;`)}>SKÓRE</div><div style=${css(`text-align:center;`)}>B</div>
+      </div>
+      ${v.standRows.map((s, i) => html`<${Fragment} key=${i}>
+        <div style=${css(`display:grid;grid-template-columns:44px 1fr 52px 52px 52px 52px 90px 60px;align-items:center;padding:10px 18px;background:rgba(14,29,48,.75);border-top:1px solid #14243A;font-family:'Barlow Condensed',sans-serif;font-size:22px;`)}>
+          <div style=${css(`color:#7E93AC;font-weight:600;`)}>${s.pos}</div>
+          <div style=${css(`display:flex;align-items:center;gap:10px;`)}><div style=${css(`width:7px;height:18px;border-radius:2px;background:${s.color};`)}></div><div style=${css(`font-weight:600;color:#EDF3FA;`)}>${s.name}</div></div>
+          <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.z}</div>
+          <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.v}</div>
+          <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.r}</div>
+          <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.p}</div>
+          <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.sk}</div>
+          <div style=${css(`text-align:center;color:#F4D998;font-weight:700;`)}>${s.b}</div>
+        </div>
+      </>`)}
+    </div>
+    ${v.lastResultLine ? html`
+      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-size:24px;letter-spacing:1px;color:#B9C8DA;`)}>${v.lastResultLine}</div>
+    ` : null}
+  </div>
+` : null}
+    ${v.replayOn ? html`
+      <div style=${css(`position:absolute;inset:0;z-index:7;background:#000;`)}>
+        ${main ? html`<video ref=${v.replayRef} playsInline muted style=${css(fill + 'object-fit:cover;')}></video>` : elsewhere}
+        <div style=${css(`position:absolute;top:18px;right:18px;background:#C81E2B;color:#FFFFFF;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;letter-spacing:3px;animation:wcFlash 1.2s ease infinite;`)}>${v.replayBadge}</div>
+        ${v.reelText ? html`
+          <div style=${css(`position:absolute;left:0;right:0;bottom:0;padding:18px 26px 22px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(5,10,18,.94) 40%);`)}>
+            <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2.5px;color:#D9A441;`)}>SESTŘIH · KOMENTÁŘ</div>
+            <div style=${css(`font-size:24px;font-weight:500;color:#F2F6FB;margin-top:4px;max-width:900px;`)}>${v.reelText}</div>
+          </div>
+        ` : null}
+      </div>
+    ` : null}
+    ${v.adOn ? html`
+      <div style=${css(`position:absolute;inset:0;z-index:7;background:#000;`)}>
+        ${main ? html`<video ref=${v.adRef} playsInline style=${css(fill + 'object-fit:contain;')}></video>` : elsewhere}
+        <div style=${css(`position:absolute;top:18px;left:18px;background:#D9A441;color:#0A1524;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:3px;`)}>REKLAMNÍ PŘESTÁVKA</div>
+      </div>
+    ` : null}
+    ${v.showStart ? html`
+      <div style=${css(`position:absolute;inset:0;z-index:8;background:radial-gradient(ellipse at 50% 35%,#0E1E33 0%,#060B13 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;`)}>
+        <div style=${css(`width:88px;height:88px;border-radius:14px;background:#D9A441;color:#0A1524;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:42px;box-shadow:0 14px 50px rgba(217,164,65,.35);`)}>CC</div>
+        <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:58px;letter-spacing:5px;color:#F2F6FB;line-height:1;`)}>CHRISTMASCUP</div>
+        <div style=${css(`font-size:15px;font-weight:600;letter-spacing:3px;color:#7E93AC;`)}>RODINNÝ STIGA HOKEJ · ŽIVÝ PŘENOS</div>
+      </div>
+    ` : null}
+    </div>
+  </div>`;
+}
