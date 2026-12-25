@@ -1,6 +1,6 @@
 // Ruční opravy turnaje: tabulka, výsledky a rozehraný zápas. Rozepsané hodnoty
 // drží dialog u sebe a uloží se najednou, aby se tabulka pod rukama nepřerovnávala.
-import { html, React } from './lib.js';
+import { html, React, useFokus } from './lib.js';
 import { Logo } from './stage.js';
 import { Ikona } from './ikony.js';
 
@@ -17,7 +17,7 @@ function Okno({ label, onClose, children }) {
     };
     addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
   });
-  return html`<div class="napoveda"><div class="oprava" role="dialog" aria-label=${label}><h2>${label}</h2>${children}</div></div>`;
+  return html`<div class="napoveda"><div class="oprava" ref=${useFokus()} tabIndex="-1" role="dialog" aria-label=${label}><h2>${label}</h2>${children}</div></div>`;
 }
 const Tl = ({ cls = '', children, ...rest }) => html`<button type="button" class=${'b ' + cls} ...${rest}>${children}</button>`;
 

@@ -58,7 +58,7 @@ async function api(req, url) {
     case 'PUT matches/id': store.saveMatch(id, await readJson(req)); guests.touched(); return {};
     case 'DELETE matches/id': store.deleteMatch(id); guests.touched(); return {};
     case 'GET guests': return { lan: LAN && !guestErr, err: guestErr, urls: await addresses(GUEST_PORT), ...guests.board() };
-    case 'DELETE guests': guests.clear(); return {};
+    case 'DELETE guests': if (q.has('name')) guests.remove(q.get('name')); else guests.clear(); return {};
     case 'POST verdicts': guests.decide(await readJson(req)); return {};
     case 'DELETE verdicts/id': guests.undecide(id); return {};
     case 'POST customs': guests.addCustom(await readJson(req)); return {};
@@ -155,11 +155,11 @@ async function guestPages() {
 }
 async function sendPage(res, file, body) {
   body ??= await readFile(file);
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Content-Length': body.length, 'Cache-Control': 'no-cache' });
   res.end(body);
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer({ requestTimeout: 3600000 }, (req, res) => {
   handle(req, res).catch(() => { if (res.headersSent) res.destroy(); else notFound(res); });
 });
 

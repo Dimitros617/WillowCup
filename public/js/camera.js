@@ -62,6 +62,7 @@ export class Camera {
         OverconstrainedError: 'vybraná kamera není připojená. Vyber jinou v Nastavení.',
         NotReadableError: 'kameru používá jiný program nebo se nehlásí.',
       }[e.name] || (e.message || e.name);
+      this.lost = ['NotFoundError', 'OverconstrainedError'].includes(e.name); // připojí se později
       app.setState({ camErr: 'Kameru se nepodařilo spustit: ' + why });
     } finally { this.busy = false; }
   }
@@ -81,7 +82,8 @@ export class Camera {
   }
   async devicesChanged() {
     const cams = await this.refresh();
-    if (this.lost && cams.some(c => c.id === this.app.state.camId)) this.start();
+    const id = this.app.state.camId;
+    if (this.lost && (id ? cams.some(c => c.id === id) : cams.length)) this.start();
   }
   info() {
     const s = this.app.state.stream;

@@ -23,6 +23,7 @@ const TVARY = {
   vymluva: bublina + 'M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01',
   hadka: 'M3 4h11v8H8l-3 3v-3H3zM17 9h4v8h-2v3l-3-3h-6v-2',
   lupa: kruh(10.5, 10.5, 6.5) + 'M15.5 15.5L21 21',
+  stit: 'M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM8.5 12l2.5 2.5 4.5-5',
   kapka: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
   vykricnik: bublina + 'M12 8v3M12 13.5h.01',
   nota: 'M9 18V5l10-2v13' + kruh(6.5, 18, 2.5) + kruh(16.5, 16, 2.5),

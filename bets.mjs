@@ -26,7 +26,12 @@ export const FUNNY = [
 export const CUSTOM = 'vlastni:'; // sázka, kterou vypsala režie
 const WHOLE = new Set(['goal', 'soGoal', 'soMiss', 'soWin', 'end']); // mění kurz na celý zápas
 
-const goals = (m) => (m.events || []).filter(e => e.type === 'goal');
+// Góly ve hře podle skóre, aby platila i ruční oprava. Vítězný nájezd se nepočítá.
+export function tally(m) {
+  let h = m.sh || 0, a = m.sa || 0;
+  if (h !== a && (m.so || (m.events || []).some(e => e.type === 'soWin'))) { if (h > a) h--; else a--; }
+  return { h, a };
+}
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // ---------- kurzy ----------
@@ -42,7 +47,7 @@ export function rates(m, history) {
   let min = K, sum = PRIOR * K * 2;
   for (const h of history) {
     if (h.manual) continue; // ručně dopsaný výsledek nemá zapsané góly
-    const len = (h.periods || 1) * (h.periodMin || 5), sh = goals(h).filter(e => e.side === 'h').length, sa = goals(h).length - sh;
+    const len = (h.periods || 1) * (h.periodMin || 5), { h: sh, a: sa } = tally(h);
     const H = get(h.homeId), A = get(h.awayId);
     H.min += len; H.f += sh; H.a += sa; A.min += len; A.f += sa; A.a += sh;
     min += len; sum += sh + sa;
@@ -86,7 +91,7 @@ function price(ps, stakes) {
 export function markets(m, history, bets, clock = m.clock, verdicts = []) {
   if (!m || m.over) return [];
   const r = rates(m, history), left = minutesLeft(m, clock), out = [];
-  const evs = goals(m), n = evs.length, h = evs.filter(e => e.side === 'h').length, a = n - h, lead = m.sh - m.sa;
+  const { h, a } = tally(m), n = h + a, lead = m.sh - m.sa;
   const add = (group, icon, id, title, picks) => {
     const on = picks.map(k => bets.filter(b => b.market === id && b.pick === k[0] && settle(b, m, verdicts).state === 'open').reduce((s, b) => s + b.stake, 0));
     const odds = price(picks.map(k => k[2]), on);
@@ -156,8 +161,10 @@ function touches(market) {
   return (e) => WHOLE.has(e.type) || own.includes(e.type) || (third && e.type === 'period');
 }
 // Kolik ms ještě jde nechtěnou sázku zrušit. Jen dokud se nic nezměnilo, jinak by šlo utéct z prohrávané.
-export function undoLeft(b, m, verdicts, now) {
+// Hodiny smí mezitím ujít jen tolik, kolik trvá pojistka: do té doby se vklad vrací tak jako tak.
+export function undoLeft(b, m, verdicts, now, clock = m && m.clock) {
   if (settle(b, m, verdicts).state !== 'open') return 0;
+  if (m && (b.clock == null || !(b.clock - clock <= DELAY / 1000))) return 0;
   if (m && (m.events || []).some(e => e.t > b.seen && touches(b.market)(e))) return 0;
   return Math.max(0, b.at + UNDO - now);
 }
@@ -178,15 +185,15 @@ function auto(b, m) {
     case 'far': return known ? is((Math.abs(m.sh - m.sa) >= 2) === yes) : open;
     case 'score': return known ? is(`${m.sh}-${m.sa}` === b.pick) : open;
     case 'so': /* už se nevypisuje, platí pro dřívější sázky */ return events.some(e => e.type === 'soStart') ? is(yes) : final(() => !yes);
-    case 'total': { const over = goals(m).length > Number(b.pick.slice(1)); return over || done ? is(over === (b.pick[0] === 'o')) : open; }
-    case 'both': { const all = new Set(goals(m).map(e => e.side)).size === 2; return all || done ? is(all === yes) : open; }
+    case 'total': { const t = tally(m), over = t.h + t.a > Number(b.pick.slice(1)); return over || done ? is(over === (b.pick[0] === 'o')) : open; }
+    case 'both': { const t = tally(m), all = t.h > 0 && t.a > 0; return all || done ? is(all === yes) : open; }
     case 'race': { const e = next(x => RACE.some(r => r[0] === x.type)); return e ? is(e.type === b.pick) : done ? none : open; }
     case 'again': { const e = next(x => x.type === arg); return e || done ? is(!!e === yes) : open; }
     case 'gp': case 'pw': { // pw už se nevypisuje, platí pro zápasy hrané na třetiny
       const p = Number(arg), ended = done || m.period > p || (m.period === p && m.breakAfter);
       if (kind === 'gp') { const e = next(x => x.type === 'goal' && x.period === p); return e || ended ? is(!!e === yes) : open; }
       if (!ended) return open;
-      const d = goals(m).filter(e => e.period === p).reduce((s, e) => s + (e.side === 'h' ? 1 : -1), 0);
+      const d = events.filter(e => e.type === 'goal' && e.period === p).reduce((s, e) => s + (e.side === 'h' ? 1 : -1), 0);
       return is((d > 0 ? 'h' : d < 0 ? 'a' : 'x') === b.pick);
     }
   }
@@ -206,6 +213,12 @@ export function accounts(players, bets, match, verdicts = []) {
     r.bets.push({ id: b.id, match: b.match, market: b.market, label: b.label, stake: b.stake, odds: b.odds, win: b.stake + win, at: b.at, ...s });
   }
   // Půjčka se do výsledku nepočítá: přijde na účet a na konci se zase odečte.
-  for (const r of rows) { r.net = r.won - r.lost; r.balance = START + r.loans * LOAN + r.net - r.open; }
+  for (const r of rows) {
+    r.net = r.won - r.lost; r.balance = START + r.loans * LOAN + r.net - r.open;
+    // Další VrbCoiny jsou pro toho, komu došly, ne pro toho, kdo je má vsazené na tenhle zápas.
+    // Vlastní sázka režie může viset celý večer, na tu se nečeká.
+    r.waits = r.balance < MIN && r.bets.some(b => b.state === 'open' && b.match);
+    r.broke = r.balance < MIN && !r.waits;
+  }
   return rows.sort((a, b) => b.net - a.net || b.count - a.count || a.name.localeCompare(b.name, 'cs'));
 }

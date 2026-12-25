@@ -13,7 +13,8 @@ const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/
 for (const f of ['administrace', 'panel', 'upravy', 'stage', 'teams', 'fun', 'scenes', 'qr', 'youtube']) PAGES[`/js/${f}.js`] = `/js/${f}.js`;
 PAGES['/administrace'] = '/administrace.html';
 const ASSETS = /^\/(fonts\/[\w-]+\.woff2|js\/reklamy\/\w+\.js|vendor\/[\w.-]+\.js)$/;
-const MAX_PLAYERS = 100;
+const MAX_PLAYERS = 100, MAX_PER_DEVICE = 5;
+const LONG_UPLOAD = 3600000; // velké video z tabletu jde přes Wi-Fi i desítky minut
 const clean = (x) => String(x ?? '').normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim();
 const oops = (text) => Object.assign(new Error(text), { user: true });
 
@@ -31,6 +32,7 @@ export async function addresses(port) {
 
 export function createGuests(store) {
   let snap = null, liveAt = 0;
+  const devices = new Map(); // adresa → sázkaři, které založila
   // Zápasy, sázky a účty pohromadě. Počítá se znovu jen po změně.
   function data() {
     if (snap) return snap;
@@ -47,11 +49,13 @@ export function createGuests(store) {
   // Režie posílá čas jednou za 3 sekundy, mezi tím se dopočítá. Když se odmlčí, sázky stojí.
   const silent = (m) => m.running && Date.now() - liveAt > 10000;
   const clock = (m) => m.running && !silent(m) ? Math.max(0, m.clock - (Date.now() - liveAt) / 1000) : m.clock;
-  function open(d) {
+  // Vlastní vklady host v kurzu nevidí, jinak by si jimi zvedl kurz druhé strany.
+  function open(d, id) {
     if (!d.on) return [];
-    const own = d.customs.filter(c => !c.closed).map(c => rules.customMarket(c, d.bets));
+    const bets = id ? d.bets.filter(b => b.player !== id) : d.bets;
+    const own = d.customs.filter(c => !c.closed).map(c => rules.customMarket(c, bets));
     if (!d.m || silent(d.m) || d.so) return own;
-    const all = rules.markets(d.m, d.history, d.bets.filter(b => b.match === d.m.id), clock(d.m), d.verdicts)
+    const all = rules.markets(d.m, d.history, bets.filter(b => b.match === d.m.id), clock(d.m), d.verdicts)
       .map(k => ({ ...k, picks: k.picks.map(p => p.label ? p : { ...p, ...(t => ({ label: t.name, color: t.color }))(team(d, p.id === 'h' ? d.m.homeId : d.m.awayId)) }) }));
     return [...own, ...all];
   }
@@ -80,14 +84,15 @@ export function createGuests(store) {
   function undoSeconds(d, id) {
     const b = d.bets.find(x => x.id === id);
     if (!b || d.customs.some(c => c.closed && rules.CUSTOM + c.id === b.market)) return 0;
-    return Math.ceil(rules.undoLeft(b, d.matches.get(b.match), d.verdicts, Date.now()) / 1000);
+    const m = d.matches.get(b.match);
+    return Math.ceil(rules.undoLeft(b, m, d.verdicts, Date.now(), m && clock(m)) / 1000);
   }
   function view(id) {
     const d = data(), m = d.m, me = id ? mine(d, id) : null;
     return {
-      match: m && { home: team(d, m.homeId), away: team(d, m.awayId), sh: m.sh, sa: m.sa, clock: Math.ceil(clock(m)), tag: m.tag, running: !!m.running && !silent(m), over: !!m.over, so: !!d.so },
-      on: d.on, markets: open(d), table: table(d), min: rules.MIN, delay: rules.DELAY,
-      me: me && { name: me.name, balance: me.balance, loans: me.loans, won: me.won, lost: me.lost, net: me.net, open: me.open, broke: me.balance < rules.MIN, bets: me.bets.slice(-30).reverse().map(({ match, market, by, ...b }) => ({ ...b, undo: b.state === 'open' ? undoSeconds(d, b.id) : 0 })) },
+      match: m && { id: m.id, home: team(d, m.homeId), away: team(d, m.awayId), sh: m.sh, sa: m.sa, clock: Math.ceil(clock(m)), tag: m.tag, running: !!m.running && !silent(m), over: !!m.over, so: !!d.so && !d.so.done },
+      on: d.on, markets: open(d, id), table: table(d), min: rules.MIN, delay: rules.DELAY,
+      me: me && { name: me.name, balance: me.balance, loans: me.loans, won: me.won, lost: me.lost, net: me.net, open: me.open, broke: me.broke, waits: me.waits, bets: me.bets.slice(-30).reverse().map(({ match, market, by, ...b }) => ({ ...b, undo: b.state === 'open' ? undoSeconds(d, b.id) : 0 })) },
     };
   }
   // Průběh a výsledky turnaje. Bez id zápasu platí ten, co se hraje, jinak poslední odehraný.
@@ -104,23 +109,27 @@ export function createGuests(store) {
       detail: m ? { ...brief(m), events: (m.events || []).map(e => ({ id: e.id, type: e.type, label: String(e.label || ''), clock: e.clock, period: e.period, side: e.side || null, sh: e.sh, sa: e.sa })) } : null,
     };
   }
-  function join({ name }) {
+  function join({ name }, from) {
     name = clean(name);
     if (name.length < 2 || name.length > 16) throw oops('Přezdívka musí mít 2 až 16 znaků.');
     const rows = data().rows;
     if (rows.some(r => r.name.toLocaleLowerCase('cs') === name.toLocaleLowerCase('cs'))) throw oops('Tuhle přezdívku už někdo má, zkus jinou.');
     if (rows.length >= MAX_PLAYERS) throw oops('Sázkařů už je plno.');
+    // Jeden mobil nesmí obsadit všechna místa. Na počítači s režií limit neplatí.
+    const mine = (devices.get(from) || []).filter(id => rows.some(r => r.id === id));
+    if (mine.length >= MAX_PER_DEVICE && !/^(::1|(::ffff:)?127\..*)$/.test(from)) throw oops('Z tohohle zařízení už je sázkařů dost.');
     const id = randomUUID();
+    devices.set(from, [...mine, id]);
     store.addPlayer({ id, name, at: Date.now() }); snap = null;
     return { token: id, ...view(id) };
   }
   function bet(id, { market, pick, stake, odds }) {
-    const d = data(), me = mine(d, id), k = open(d).find(x => x.id === market), p = k && pickOf(k, String(pick));
+    const d = data(), me = mine(d, id), k = open(d, id).find(x => x.id === market), p = k && pickOf(k, String(pick));
     if (!p) throw oops('Tahle sázka už je zavřená.');
     if (!Number.isInteger(stake) || stake < rules.MIN) throw oops(`Nejmenší sázka je ${rules.MIN} VrbCoinů.`);
     if (stake > me.balance) throw oops('Tolik VrbCoinů nemáš.');
     if (!(p.odds >= Number(odds) * 0.95)) throw oops(`Kurz se mezitím změnil na 1 : ${String(p.odds).replace('.', ',')}. Potvrď sázku znovu.`);
-    store.addBet({ id: randomUUID(), player: id, match: market.startsWith(rules.CUSTOM) ? '' : d.m.id, market, pick: p.id, stake, odds: p.odds, at: Date.now(), seen: d.m ? rules.lastSeen(d.m) : 0, label: `${k.title}: ${p.label}` });
+    store.addBet({ id: randomUUID(), player: id, match: market.startsWith(rules.CUSTOM) ? '' : d.m.id, market, pick: p.id, stake, odds: p.odds, at: Date.now(), seen: d.m ? rules.lastSeen(d.m) : 0, label: `${k.title}: ${p.label}`, clock: d.m ? clock(d.m) : null });
     snap = null;
     return view(id);
   }
@@ -131,7 +140,9 @@ export function createGuests(store) {
     return view(id);
   }
   function loan(id) {
-    if (mine(data(), id).balance >= rules.MIN) throw oops('Další VrbCoiny dostaneš, až ti dojdou.');
+    const me = mine(data(), id);
+    if (me.waits) throw oops('Všechno máš vsazené. Další VrbCoiny dostaneš, až se sázky rozhodnou.');
+    if (!me.broke) throw oops('Další VrbCoiny dostaneš, až ti dojdou.');
     store.addLoan(id); snap = null;
     return view(id);
   }
@@ -152,7 +163,7 @@ export function createGuests(store) {
       let code = 200, out;
       try {
         const id = req.headers.authorization?.replace(/^Bearer /, '') || null;
-        const act = { 'GET /api/view': () => view(id), 'GET /api/cup': () => cup(url.searchParams.get('match')), 'POST /api/join': async () => join(await body(req)), 'POST /api/bet': async () => bet(id, await body(req)), 'POST /api/cancel': async () => cancel(id, await body(req)), 'POST /api/loan': () => loan(id) }[`${req.method} ${path}`];
+        const act = { 'GET /api/view': () => view(id), 'GET /api/cup': () => cup(url.searchParams.get('match')), 'POST /api/join': async () => join(await body(req), req.socket.remoteAddress || ''), 'POST /api/bet': async () => bet(id, await body(req)), 'POST /api/cancel': async () => cancel(id, await body(req)), 'POST /api/loan': () => loan(id) }[`${req.method} ${path}`];
         if (act) out = await act(); else { code = 404; out = { error: 'neznámý požadavek' }; }
       } catch (e) {
         code = e.code === 401 ? 401 : e.user ? 400 : 500; out = { error: e.user ? e.message : 'Něco se pokazilo, zkus to znovu.' };
@@ -188,8 +199,13 @@ export function createGuests(store) {
     },
     closeCustom(id, closed) { store.closeCustom(id, closed); snap = null; },
     clear() { store.clearGuests(); snap = null; },
+    // Podle přezdívky: id sázkaře je zároveň jeho klíč a ze serveru nesmí.
+    remove(name) {
+      const r = data().rows.find(x => x.name === name); if (!r) throw oops('Tenhle sázkař už tu není.');
+      store.deletePlayer(r.id); snap = null;
+    },
     listen(port, host, files) {
-      const s = http.createServer((req, res) => { handle(req, res, port, files).catch(() => { if (res.headersSent) res.destroy(); else files.notFound(res); }); });
+      const s = http.createServer({ requestTimeout: LONG_UPLOAD }, (req, res) => { handle(req, res, port, files).catch(() => { if (res.headersSent) res.destroy(); else files.notFound(res); }); });
       return new Promise((ok, no) => { s.once('error', no); s.listen(port, host, () => ok(s)); });
     },
   };

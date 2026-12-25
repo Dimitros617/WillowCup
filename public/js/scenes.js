@@ -1,5 +1,5 @@
 // Celoplošné obrazovky pro TV: sázky a slavnostní vyhlášení.
-import { html } from './lib.js';
+import { html, React } from './lib.js';
 import { Logo } from './stage.js';
 import { qrPath, QR_SIZE } from './qr.js';
 
@@ -19,10 +19,21 @@ export function QrRoh({ url, ram }) {
 }
 
 // Na TV se vejde šest sázek: tři hlavní a tři pro zasmání, které se střídají.
-function onTv(all) {
-  const two = all.filter(k => k.picks.length === 2), main = ['win', 'goal', 'total', 'far'].map(id => two.find(k => k.id === id)).filter(Boolean).slice(0, 3);
-  const own = two.filter(k => k.id.startsWith('vlastni:')), fun = own.length > 2 ? own : [...own, ...two.filter(k => k.group === 'sranda' && !own.includes(k))], from = Math.floor(Date.now() / 12000) * 3;
-  return [...main, ...[0, 1, 2].slice(0, fun.length).map(i => fun[(from + i) % fun.length])];
+function onTv(all, page) {
+  const two = all.filter(k => k.picks.length === 2 || k.id.startsWith('vlastni:')), main = ['win', 'goal', 'total', 'far'].map(id => two.find(k => k.id === id)).filter(Boolean).slice(0, 3);
+  const own = two.filter(k => k.id.startsWith('vlastni:')), fun = own.length > 2 ? own : [...own, ...two.filter(k => k.group === 'sranda' && !own.includes(k))];
+  // Stránky po třech řádcích se střídají. Sázka s více než třemi možnostmi zabere dva.
+  const pages = [[]]; let free = 3;
+  for (const k of fun) {
+    const rows = k.picks.length > 3 ? 2 : 1;
+    if (rows > free) { pages.push([]); free = 3; }
+    pages.at(-1).push(k); free -= rows;
+  }
+  if (pages.length > 1) for (const k of fun) if (free && k.picks.length < 4 && !pages.at(-1).includes(k)) { pages.at(-1).push(k); free--; } // ať poslední stránka není kratší
+  return [...main, ...pages[page % pages.length]];
+}
+function Vice({ picks }) {
+  return html`<div class=${'sc-vice' + (picks.length === 4 ? ' dve' : '')}>${picks.map(p => html`<div key=${p.id}><span>${p.label}</span><b>${kurz(p.odds)}</b></div>`)}</div>`;
 }
 
 // Jedna sázka na řádek: tým vlevo, tým vpravo, poměr mezi nimi. Stejný kurz stačí napsat jednou.
@@ -33,14 +44,16 @@ function Kurz({ picks: [l, r] }) {
 }
 
 function Sazky({ g }) {
-  const rows = g.table.slice(0, 8);
+  const rows = g.table.slice(0, 8), [page, setPage] = React.useState(0);
+  // Vlastní časovač: když se na hřišti nic neděje, nikdo jiný scénu nepřekreslí.
+  React.useEffect(() => { const t = setInterval(() => setPage(x => x + 1), 12000); return () => clearInterval(t); }, []);
   return html`<div class="sc sc-sazky">
     <div class="sc-vlevo">
       <h1>VSAĎ SI</h1>
       ${g.url ? html`<${Qr} url=${g.url} size=${430} /><p>Naskenuj mobilem na domácí Wi-Fi</p><p class="adresa">${short(g.url)}</p>` : html`<p>Mobily zatím nejsou povolené</p>`}
     </div>
     <div class="sc-vpravo">
-      ${g.markets.length ? html`<h2>AKTUÁLNÍ KURZY</h2><div class="sc-trhy">${onTv(g.markets).map(k => html`<div key=${k.id}><h3>${k.title}</h3><${Kurz} picks=${k.picks} /></div>`)}</div>` : null}
+      ${g.markets.length ? html`<h2>AKTUÁLNÍ KURZY</h2><div class="sc-trhy">${onTv(g.markets, page).map(k => html`<div key=${k.id}><h3>${k.title}</h3>${k.picks.length === 2 ? html`<${Kurz} picks=${k.picks} />` : html`<${Vice} picks=${k.picks} />`}</div>`)}</div>` : null}
       <h2>POŘADÍ SÁZKAŘŮ</h2>
       ${rows.length ? html`<div class="sc-poradi">${rows.map((r, i) => html`<div key=${r.name}><i>${i + 1}</i><span>${r.name}</span><b class=${tone(r.net)}>${signed(r.net)}</b></div>`)}</div>` : html`<p>Každý začíná s 1 000 VrbCoiny. Buď první!</p>`}
     </div>

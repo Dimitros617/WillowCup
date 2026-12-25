@@ -29,7 +29,7 @@ export function prepared(evt, ctx) {
     tie: ['Remíza ' + sc + '! V play-off to ale nestačí, někdo musí vyhrát!', 'Nerozhodně! Diváci se třesou, tohle se ještě musí rozhodnout.'],
     draw: ['Konec, remíza ' + sc + '! Body se dělí.', 'Siréna a nerozhodně, ' + sc + '. Bod berou ' + hn + ' i ' + an + '.'],
     soStart: ['Nájezdy! Jeden na jednoho, nervy z oceli.', 'Samostatné nájezdy – drama vrcholí!'],
-    soGoal: ['Proměněno! ' + (evt && evt.teamName) + ' udeřil v nájezdu!', 'Bekhendová klička a gól! ' + (evt && evt.teamName) + '!'],
+    soGoal: ['Proměněno! ' + (evt && evt.teamName) + ' dává gól z nájezdu!', 'Bekhendová klička a gól! ' + (evt && evt.teamName) + '!'],
     soWin: ['Rozhodnuto! ' + (evt && evt.teamName) + ' vítězí v nájezdech!', 'Hrdina nájezdů! ' + (evt && evt.teamName) + ' bere výhru!'],
     final: ['Výsledek je v tabulce. Díky za skvělou podívanou, ChristmasCup pokračuje!', 'Zápas zapsán. Kdo vyzve vítěze příště?'],
     flow: ['Hra se přelévá ze strany na stranu, ' + sc + ' zatím platí.', hn + ' i ' + an + ' hledají skulinku v obraně soupeře.', 'Tempo jak v NHL, jen led je z plastu a diváci mají bačkory.'],

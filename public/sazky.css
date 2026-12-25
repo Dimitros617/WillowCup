@@ -202,3 +202,16 @@ p{line-height:1.45;color:var(--tlum);margin:14px 0;}
 .dole .ikona{width:24px;height:24px;margin:0;}
 .dole em{position:absolute;top:5px;left:calc(50% + 7px);min-width:20px;padding:0 5px;border-radius:10px;background:var(--cara);color:#FFF;font:700 13px/20px 'Barlow',sans-serif;}
 .dole button.on{border:none;color:var(--cara);}
+
+.tiket:focus{outline:none;}
+
+/* Nízký displej: výsledek se musí vejít celý. */
+@media (max-height:760px){
+  .vysledek{padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom));}
+  .vysledek h2{font-size:40px;}
+  .vysledek strong{margin:2px 0 10px;font-size:72px;}
+  .vysledek p{padding:6px 0;font-size:15px;line-height:1.25;}
+  .vysledek p span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+  .branka{transform:scale(.7);transform-origin:50% 100%;margin-top:-20px;}
+  .vysledek-stav{margin-top:10px;}
+}

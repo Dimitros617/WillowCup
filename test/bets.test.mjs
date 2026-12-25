@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { undoLeft, markets, settle, accounts, minutesLeft } from '../bets.mjs';
+import { tally, undoLeft, markets, settle, accounts, minutesLeft } from '../bets.mjs';
 import { pickOf } from '../public/js/fun.js';
 
-const match = (o = {}) => ({ id: 'm1', homeId: 't1', awayId: 't2', sh: 0, sa: 0, periods: 1, periodMin: 5, period: 1, clock: 300, events: [], ...o });
-const bet = (o = {}) => ({ id: 'b1', player: 'p1', match: 'm1', market: 'win', pick: 'h', stake: 100, odds: 2.5, at: 10000, seen: 0, label: 'x', ...o });
+const match = (o = {}) => ({ id: 'm1', homeId: 't1', awayId: 't2', sh: count(o, 'h'), sa: count(o, 'a'), periods: 1, periodMin: 5, period: 1, clock: 300, events: [], ...o });
+const count = (o, side) => (o.events || []).filter(e => e.type === 'goal' && e.side === side).length;
+const bet = (o = {}) => ({ clock: 300, id: 'b1', player: 'p1', match: 'm1', market: 'win', pick: 'h', stake: 100, odds: 2.5, at: 10000, seen: 0, label: 'x', ...o });
 const goal = (t, side) => ({ type: 'goal', t, side });
 const odds = (m, id = 'win', h = [], b = []) => markets(m, h, b).find(x => x.id === id).picks.map(p => p.odds);
 
@@ -18,7 +19,7 @@ test('kurz sleduje skóre a zbývající čas', () => {
   assert.ok(late[0] >= 1.01 && late[1] <= 50);
 });
 test('kurz sleduje dřívější výsledky i sázky lidí', () => {
-  const past = { ...match({ id: 'm0' }), saved: true, events: [...Array.from({ length: 8 }, (x, i) => goal(i, 'h')), ...Array.from({ length: 5 }, (x, i) => goal(i, 'a'))] };
+  const past = { ...match({ id: 'm0', sh: 8, sa: 5 }), saved: true, events: [...Array.from({ length: 8 }, (x, i) => goal(i, 'h')), ...Array.from({ length: 5 }, (x, i) => goal(i, 'a'))] };
   const [h, a] = odds(match(), 'win', [past]); assert.ok(h < a);
   const [h2, a2] = odds(match(), 'win', [], [bet({ stake: 3000 })]); assert.ok(h2 < a2);
 });
@@ -130,6 +131,23 @@ test('nechtěnou sázku jde zrušit jen chvíli a dokud se nic nezměnilo', () =
   assert.equal(left({}, { events: [goal(20000, 'h')] }), 0); assert.equal(left({}, { events: [{ type: 'post', t: 20000 }] }), 40000);
   assert.equal(left({ market: 'crawl' }, { events: [{ type: 'crawl', side: 'a', t: 20000 }] }), 0);
   assert.equal(left({}, { over: true, sh: 1 }), 0);
+  // Jakmile se hraje, zrušení by dalo sázku bez rizika. Přidaný čas nevadí.
+  assert.deepEqual([left({}, { clock: 297 }), left({}, { clock: 296 }), left({}, { clock: 310 }), left({ clock: null }, {})], [40000, 0, 40000, 0]);
+  assert.equal(undoLeft(bet({ at: 10000, match: '', market: 'vlastni:x', clock: null }), undefined, [], 30000), 40000);
+});
+test('ručně opravené skóre platí i pro počet gólů, vítězný nájezd ne', () => {
+  const m = { ...match({ events: [goal(20000, 'h')] }), sh: 3, sa: 2, saved: true }, s = (market, pick, x = m) => settle(bet({ market, pick }), x).state;
+  assert.deepEqual([s('total', 'o1.5'), s('total', 'u1.5'), s('both', 'y'), s('both', 'n')], ['won', 'lost', 'won', 'lost']);
+  const so = match({ sh: 1, saved: true, events: [{ type: 'soWin', side: 'h', t: 50000 }] });
+  assert.deepEqual(tally(so), { h: 0, a: 0 }); assert.equal(s('total', 'u0.5', so), 'won');
+  assert.deepEqual(tally({ sh: 2, sa: 3, so: true }), { h: 2, a: 2 }); assert.deepEqual(tally({ sh: 2, sa: 2, so: true }), { h: 2, a: 2 });
+});
+test('další VrbCoiny: komu došly ano, kdo má všechno vsazené na zápas ne', () => {
+  const row = (bets, m = match()) => (({ broke, waits }) => ({ broke, waits }))(accounts([{ id: 'p1', name: 'Eva', loans: 0 }], bets, (id) => id ? m : undefined)[0]);
+  assert.deepEqual(row([]), { broke: false, waits: false });
+  assert.deepEqual(row([bet({ stake: 1000 })]), { broke: false, waits: true });
+  assert.deepEqual(row([bet({ stake: 1000 })], match({ over: true, sa: 1 })), { broke: true, waits: false });
+  assert.deepEqual(row([bet({ stake: 1000, match: '', market: 'vlastni:x' })]), { broke: true, waits: false });
 });
 test('oprava uloženého výsledku přepočítá sázku na vítěze', () => {
   const m = { ...match({ sh: 2, sa: 1, events: [goal(20000, 'h')] }), saved: true };

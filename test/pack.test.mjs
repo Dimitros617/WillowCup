@@ -19,7 +19,7 @@ test('reklamy mají text a různá id', () => {
   for (const s of SPOTS) assert.ok(s.lines.length === 3 && s.slogan && s.icon && s.color);
 });
 test('každá reklama má vlastní animovanou scénu a její styly nezasahují jinam', async () => {
-  globalThis.window = { React: { createElement: () => null }, ReactDOM: {} };
+  globalThis.window = { React: { createElement: () => null, Component: class {} }, ReactDOM: {} };
   const { REKLAMY } = await import('../public/js/reklamy/index.js');
   assert.deepEqual(Object.keys(REKLAMY).sort(), SPOTS.map(s => s.id).sort());
   for (const [id, film] of Object.entries(REKLAMY)) {

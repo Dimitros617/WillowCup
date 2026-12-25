@@ -1,5 +1,6 @@
 // Databáze turnaje: SQLite soubor a videa vedle něj ve složce data/.
 import { mkdirSync, createWriteStream, rmSync, renameSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -20,11 +21,13 @@ export function openStore(dir) {
     CREATE TABLE IF NOT EXISTS verdicts (id TEXT PRIMARY KEY, match TEXT NOT NULL, market TEXT NOT NULL, pick TEXT, at INTEGER NOT NULL, label TEXT NOT NULL);
   `);
   const q = (sql) => db.prepare(sql);
+  // Databáze z dřívější verze čas hry u sázek nemá.
+  if (!q('PRAGMA table_info(bets)').all().some(c => c.name === 'clock')) db.exec('ALTER TABLE bets ADD COLUMN clock REAL');
   const file = (id) => path.join(files, id);
 
   // Soubor se objeví až celý, výpadek při zápisu nenechá poškozené video.
   async function write(id, stream) {
-    const tmp = file(id) + '.tmp';
+    const tmp = file(id) + '.' + randomUUID() + '.tmp'; // dva zápisy téhož souboru se nesmí potkat
     try {
       const out = createWriteStream(tmp);
       await pipeline(stream, out);
@@ -80,7 +83,8 @@ export function openStore(dir) {
     bets: () => q('SELECT * FROM bets ORDER BY at').all(),
     addPlayer({ id, name, at }) { q('INSERT INTO players VALUES (?, ?, 0, ?)').run(id, name, at); },
     addLoan(id) { q('UPDATE players SET loans = loans + 1 WHERE id = ?').run(id); },
-    addBet(b) { q('INSERT INTO bets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(b.id, b.player, b.match, b.market, b.pick, b.stake, b.odds, b.at, b.seen, b.label); },
+    addBet(b) { q('INSERT INTO bets (id, player, match, market, pick, stake, odds, at, seen, label, clock) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(b.id, b.player, b.match, b.market, b.pick, b.stake, b.odds, b.at, b.seen, b.label, b.clock ?? null); },
+    deletePlayer(id) { q('DELETE FROM bets WHERE player = ?').run(id); q('DELETE FROM players WHERE id = ?').run(id); },
     deleteBet(id) { q('DELETE FROM bets WHERE id = ?').run(id); },
     // Sázky vypsané režií a ruční rozhodnutí. pick NULL znamená vrácené vklady.
     customs: () => q('SELECT id, title, picks, closed FROM customs ORDER BY at').all().map(c => ({ ...c, picks: JSON.parse(c.picks), closed: !!c.closed })),

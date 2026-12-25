@@ -31,20 +31,30 @@ export async function load() {
 }
 
 // Zápisy jdou po jednom a vždy s nejnovějším stavem.
-let pending = null, busy = false, closed = false, onStatus = () => {};
+let pending = null, busy = false, closed = false, retry = null, onStatus = () => {};
 export const onSaveStatus = (f) => { onStatus = f; };
 export async function saveState(state) {
   if (closed) return;
   pending = JSON.stringify(state);
-  if (busy) return;
-  busy = true;
+  await flush();
+}
+// Neúspěšný zápis se za chvíli zopakuje, jinak by se gól do další změny neuložil.
+async function flush() {
+  if (busy || closed || !pending) return;
+  busy = true; clearTimeout(retry);
+  let sent = null;
   try {
     await new Promise(r => setTimeout(r, 150));
-    while (pending) { const p = pending; pending = null; await api('PUT', 'state', p); }
+    while (pending) { sent = pending; pending = null; await api('PUT', 'state', sent); }
     onStatus(null);
-  } catch (e) { onStatus(e.message); }
+  } catch (e) {
+    if (!closed) { pending ??= sent; retry = setTimeout(flush, 2000); }
+    onStatus(e.message);
+  }
   busy = false;
 }
+// Režii převzalo jiné okno, tohle už nesmí nic přepsat.
+export function stopSaving() { closed = true; pending = null; clearTimeout(retry); }
 window.addEventListener('pagehide', () => { if (pending) api('PUT', 'state', pending, { keepalive: true }).catch(() => {}); });
 
 export const saveMatch = (m) => api('PUT', 'matches/' + m.id, JSON.stringify(m));
@@ -62,6 +72,7 @@ export const playable = (m) => m.type === 'text/x-youtube' ? { id: m.id, name: m
 export const deleteMedia = (id) => api('DELETE', 'media/' + id);
 export const guests = () => api('GET', 'guests');
 export const clearGuests = () => api('DELETE', 'guests');
+export const removeGuest = (name) => api('DELETE', 'guests' + query({ name }));
 export const decideBet = (v) => api('POST', 'verdicts', JSON.stringify(v));
 export const undecideBet = (id) => api('DELETE', 'verdicts/' + id);
 export const addCustomBet = (c) => api('POST', 'customs', JSON.stringify(c));

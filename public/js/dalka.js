@@ -26,7 +26,7 @@ export class Remote {
     es.onmessage = (e) => this.on(JSON.parse(e.data));
   }
   on(msg) {
-    if (msg.replaced) { this.es.close(); this.count = 0; return; } // režie se otevřela v jiném okně
+    if (msg.replaced) { this.es.close(); this.count = 0; this.app.replaced(); return; } // režie se otevřela v jiném okně
     if ('tablets' in msg) { if (msg.tablets) this.sent = {}; this.count = msg.tablets; this.app.forceUpdate(); return; } // překreslení obrazovku i pošle
     if (msg.media) return this.app.mediaAdded(msg.media);
     if (msg.key) return this.app.key({ key: String(msg.key.key), code: String(msg.key.code), preventDefault() {} });

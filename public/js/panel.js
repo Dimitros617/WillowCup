@@ -1,7 +1,7 @@
-import { html, css, Fragment, React } from './lib.js';
+import { html, css, Fragment, React, ink, useFokus } from './lib.js';
 import { Stage, Logo } from './stage.js';
 import { CATALOG, findTeams, plain } from './teams.js';
-import { FUN } from './fun.js';
+import { FUN, mince } from './fun.js';
 import { Ikona } from './ikony.js';
 import { OpravaTabulky, OpravaZapasu, PavoukRezie } from './upravy.js';
 import { Qr, short, signed } from './scenes.js';
@@ -16,11 +16,8 @@ const KEYS = [
   ['T', 'Tabulka na TV'], ['B', 'Sázky na TV'], ['P', 'Perličky'], ['R', 'Reklama'], ['M', 'Hudba'], ['?', 'Tato nápověda'],
 ];
 
-// Na světlé barvě týmu tmavé písmo, jinak bílé.
-function ink(hex) {
-  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-  return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#0A1524' : '#FFFFFF';
-}
+// Smazání na dvě ťuknutí.
+const Smazat = ({ x, title, label }) => html`<button class="smazat" onClick=${x.onDel} title=${title} aria-label=${label}>${x.delLabel}</button>`;
 function B({ k, cls = '', children, ...rest }) {
   return html`<button class=${'b ' + cls} ...${rest}><span>${children}</span>${k ? html`<kbd>${k}</kbd>` : null}</button>`;
 }
@@ -51,10 +48,10 @@ function Hra({ v, open }) {
         <${B} onClick=${v.onPlus10} title="Přidá 10 sekund">+10 s</>
       </div>
       ${v.soOn ? html`<div class="rada velka">
-        <${B} cls="green" onClick=${v.onSOGoal}>${v.soTurn}: proměnil</>
-        <${B} onClick=${v.onSOMiss}>${v.soTurn}: neproměnil</>
+        <${B} cls="green" onClick=${v.onSOGoal}>${v.soTurn}: gól</>
+        <${B} onClick=${v.onSOMiss}>${v.soTurn}: bez gólu</>
         ${v.soWinner ? html`<${B} cls="gold" onClick=${v.onSOFinish}>Vyhrává ${v.soWinner}</>` : null}
-      </div>` : html`<div class="rada velka"><${B} cls=${s.kind} k="mezerník" onClick=${s.act}>${s.label}</></div>`}
+      </div>` : html`<div class="rada velka"><${B} cls=${s.kind} k=${s.clickOnly ? null : 'mezerník'} onClick=${s.act}>${s.label}</></div>`}
       ${v.countdown ? html`<div class="rada">
         <${B} cls="gold" k="V" onClick=${v.onSummary}>Pustit souhrn hned (${v.countdown})</>
         <${B} k="Esc" onClick=${v.onCancelCountdown}>Zrušit souhrn</>
@@ -102,7 +99,7 @@ function Priprava({ v }) {
       </div>` : null}
       ${v.postLine ? html`<div class="karta">
         <h2>Odehráno</h2>
-        <div class="vysledek">${v.postLine}</div>
+        <div class="odehrano">${v.postLine}</div>
         <div class="rada">
           <${B} cls="fialova" k="V" disabled=${!v.canSummary} onClick=${v.onSummary}>Souhrn zápasu</>
           <${B} k="T" onClick=${v.onTable}>Tabulka</>
@@ -122,7 +119,7 @@ function Priprava({ v }) {
           ${['3', '5', '10'].map(n => html`<${B} key=${n} cls=${String(v.setup.min) === n ? 'on' : ''} aria-pressed=${String(v.setup.min) === n} onClick=${() => v.onLength(n)}>${n} min</>`)}
           <label>Jinak (minut)<input type="number" inputmode="numeric" min="1" max="30" value=${v.setup.min} onChange=${v.onSetupMin} aria-label="Délka zápasu v minutách" /></label>
         </div>
-        <${B} cls="gold hlavni" disabled=${v.sameTeams} onClick=${v.onStartMatch}>${v.sameTeams ? 'Vyber dva různé týmy' : 'Zahájit zápas'}</>
+        <${B} cls="gold hlavni" disabled=${v.sameTeams || v.badLength} onClick=${v.onStartMatch}>${v.sameTeams ? 'Vyber dva různé týmy' : v.badLength ? 'Délka musí být 1 až 30 minut' : 'Zahájit zápas'}</>
       </div>
       ${v.evLogOn ? html`<div class="karta">
         <h2>Záznam událostí</h2>
@@ -147,12 +144,12 @@ function Turnaj({ v, open }) {
     </div>
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>TABULKA SKUPINY</div>
-      <div style=${css(`display:grid;grid-template-columns:24px 1fr 30px 30px 30px 30px 62px 36px;padding:4px 2px;font-size:10.5px;font-weight:700;letter-spacing:1px;color:#61758C;`)}>
+      <div style=${css(`display:grid;grid-template-columns:24px 1fr 30px 30px 30px 30px 62px 36px;padding:4px 2px;font-size:10.5px;font-weight:700;letter-spacing:1px;color:#8296AD;`)}>
         <div>#</div><div>TÝM</div><div style=${css(`text-align:center;`)}>Z</div><div style=${css(`text-align:center;`)}>V</div><div style=${css(`text-align:center;`)}>R</div><div style=${css(`text-align:center;`)}>P</div><div style=${css(`text-align:center;`)}>SKÓRE</div><div style=${css(`text-align:center;`)}>B</div>
       </div>
       ${v.standRows.map((s, i) => html`<${Fragment} key=${i}>
         <div style=${css(`display:grid;grid-template-columns:24px 1fr 30px 30px 30px 30px 62px 36px;align-items:center;padding:5px 2px;border-top:1px solid #14243A;font-size:13.5px;`)}>
-          <div style=${css(`color:#61758C;`)}>${s.pos}</div>
+          <div style=${css(`color:#8296AD;`)}>${s.pos}</div>
           <div style=${css(`display:flex;align-items:center;gap:7px;min-width:0;`)}><${Logo} id=${s.logo} color=${s.color} size=${22} /><div style=${css(`color:#EDF3FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${s.name}</div></div>
           <div style=${css(`text-align:center;color:#9FB1C6;`)}>${s.z}</div>
           <div style=${css(`text-align:center;color:#9FB1C6;`)}>${s.v}</div>
@@ -168,8 +165,8 @@ function Turnaj({ v, open }) {
     </div>
     <${PavoukRezie} v=${v} onFix=${(id) => open({ kind: 'match', id })} onAdd=${(game) => open({ kind: 'new', game })} />
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;`)}>
-      <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>STATISTIKY HRÁČŮ</div>
-      <div style=${css(`display:grid;grid-template-columns:1fr 52px 52px 52px;padding:4px 2px;font-size:10.5px;font-weight:700;letter-spacing:1px;color:#61758C;`)}>
+      <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>STATISTIKY TÝMŮ</div>
+      <div style=${css(`display:grid;grid-template-columns:1fr 52px 52px 52px;padding:4px 2px;font-size:10.5px;font-weight:700;letter-spacing:1px;color:#8296AD;`)}>
         <div>TÝM</div><div style=${css(`text-align:center;`)}>ZÁPASY</div><div style=${css(`text-align:center;`)}>VÝHRY</div><div style=${css(`text-align:center;`)}>GÓLY</div>
       </div>
       ${v.statRows.map((s, i) => html`<${Fragment} key=${i}>
@@ -184,12 +181,12 @@ function Turnaj({ v, open }) {
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>HISTORIE ZÁPASŮ</div>
       <${B} disabled=${v.teamOpts.length < 2} onClick=${() => open({ kind: 'new', game: { homeId: v.setup.homeId, awayId: v.setup.awayId, tag: 'Skupina', sh: 0, sa: 0, so: false } })}>Dopsat výsledek ručně</>
-      ${v.histEmpty ? html`<div style=${css(`font-size:13px;color:#61758C;`)}>Zatím žádný odehraný zápas.</div>` : null}
+      ${v.histEmpty ? html`<div style=${css(`font-size:13px;color:#8296AD;`)}>Zatím žádný odehraný zápas.</div>` : null}
       ${v.histRows.map((h, i) => html`<${Fragment} key=${i}>
         <div style=${css(`display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #14243A;`)}>
           <div style=${css(`flex:1 1 0;min-width:0;`)}>
             <div style=${css(`font-size:13.5px;color:#EDF3FA;`)}>${h.line}</div>
-            <div style=${css(`font-size:11px;color:#61758C;margin-top:1px;`)}>${h.sub}</div>
+            <div style=${css(`font-size:11px;color:#8296AD;margin-top:1px;`)}>${h.sub}</div>
           </div>
           <button onClick=${() => open({ kind: 'match', id: h.fix.id })} title="Opraví týmy, skóre nebo fázi" style=${css(`padding:8px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:700;font-size:13px;cursor:pointer;`)}>Opravit</button>
           <button onClick=${h.onPlay} disabled=${!h.canPlay} title="Pustí na TV souhrn zápasu z uložených záběrů" style=${css(`padding:8px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#F4D998;font-weight:700;font-size:13px;cursor:pointer;`)}>Souhrn</button>
@@ -233,12 +230,12 @@ function Kousek({ t }) {
 function Media({ v }) {
   return html`<${Fragment}>
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;`)}>
-      <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>HUDBA DO PŘESTÁVEK</div>
+      <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>HUDBA DO PŘERUŠENÍ</div>
       <label title="Přidá skladby do playlistu – hrají při přerušení hry a vždy dohrají" style=${css(`display:block;padding:12px;border:1px dashed #2A3E58;border-radius:8px;text-align:center;color:#8FA3BC;font-size:13px;cursor:pointer;`)}>
         Klikni a vyber MP3 soubory
         <input type="file" accept="audio/*" multiple=${true} onChange=${v.onMusicFiles} style=${css(`display:none;`)} />
       </label>
-      <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>${v.uploading ? 'Ukládám soubory…' : 'Skladby se ukládají do tohoto počítače a příště tu budou.'}</div>
+      <div style=${css(`font-size:11.5px;color:#8296AD;line-height:1.4;`)}>${v.uploading ? 'Ukládám soubory…' : 'Skladby se ukládají do počítače s režií a příště tu budou.'}</div>
       <div style=${css(`display:flex;align-items:center;gap:10px;`)}>
         <button onClick=${v.onAutoDJ} title="Auto DJ: při každém přerušení hry pustí jednu náhodnou skladbu, ta dohraje a pak je ticho" style=${css(`flex:1 1 0;padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.autoDJLabel}</button>
         <button onClick=${v.onMusicQuick} title="Ručně pustí / zastaví náhodnou skladbu" style=${css(`flex:1 1 0;padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.musicQuickLabel}</button>
@@ -267,7 +264,7 @@ function Media({ v }) {
         <div style=${css(`display:flex;align-items:center;gap:8px;padding:5px 0;`)}>
           <button onClick=${t.onPlay} title="Pustí tuto skladbu" style=${css(`padding:5px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-size:12px;font-weight:700;cursor:pointer;`)}>Přehrát</button>
           <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${t.yt ? html`<${Ikona} id=prehrat />` : null}${t.name}</div>
-          <button onClick=${t.onDel} title="Odebere skladbu z playlistu" style=${css(`width:24px;height:24px;flex:0 0 24px;border-radius:6px;border:1px solid #4A2630;background:transparent;color:#F08085;font-size:13px;cursor:pointer;line-height:1;`)}>×</button>
+          <${Smazat} x=${t} title="Smaže skladbu z playlistu i z počítače" label=${'Smazat skladbu ' + t.name} />
         </div>
         ${t.yt ? html`<details class="kousek-obal"><summary>${t.cut ? `Hraje od ${t.cut.from}, ${t.cut.len} s` : 'Hraje celá, nastavit refrén'}</summary><${Kousek} key=${t.cut ? t.cut.from + '/' + t.cut.len : ''} t=${t} /></details>` : null}
       </div>`)}
@@ -278,7 +275,7 @@ function Media({ v }) {
         Klikni a vyber MP4 videa
         <input type="file" accept="video/*" multiple=${true} onChange=${v.onVidFiles} style=${css(`display:none;`)} />
       </label>
-      <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Video překryje přenos jako reklamní přestávka a po skončení se samo vrátí kamera. Tlačítko „Reklama" v zápase vybírá náhodně.</div>
+      <div style=${css(`font-size:11.5px;color:#8296AD;line-height:1.4;`)}>Video překryje přenos jako reklamní přestávka a po skončení se samo vrátí kamera. Tlačítko „Reklama" v zápase vybírá náhodně.</div>
       <div class="balicek">
         <button class=${'b' + (v.packAds ? ' on' : '')} aria-pressed=${v.packAds} onClick=${v.onPackAds}>Vestavěné reklamy: ${v.packAds ? 'zapnuto' : 'vypnuto'}</button>
         <details><summary>Vyzkoušet reklamy</summary>${v.packSpots.map(t => html`<button key=${t.name} class="b" onClick=${t.onPlay}>${t.name}</button>`)}</details>
@@ -288,7 +285,7 @@ function Media({ v }) {
         <div style=${css(`display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #14243A;`)}>
           <button onClick=${v.onPlay} title="Přehraje toto video přes přenos" style=${css(`padding:5px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-size:12px;font-weight:700;cursor:pointer;`)}>Přehrát</button>
           <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${v.yt ? html`<${Ikona} id=prehrat />` : null}${v.name}</div>
-          <button onClick=${v.onDel} title="Odebere video ze seznamu" style=${css(`width:24px;height:24px;flex:0 0 24px;border-radius:6px;border:1px solid #4A2630;background:transparent;color:#F08085;font-size:13px;cursor:pointer;line-height:1;`)}>×</button>
+          <${Smazat} x=${v} title="Smaže video ze seznamu i z počítače" label=${'Smazat video ' + v.name} />
         </div>
       </>`)}
     </div>
@@ -357,7 +354,7 @@ function Dalsi({ v }) {
               <div style=${css(`font-size:12px;color:#7E93AC;min-width:64px;`)}>Výška</div>
               <input type="range" min="0.6" max="1.4" step="0.05" value=${v.ttsPitch} onChange=${v.onTtsPitch} title="Nižší hodnota = hlubší hlas" style=${css(`flex:1 1 0;accent-color:#D9A441;`)} />
             </div>
-            <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Nejlépe zní „Google čeština" (Chrome) nebo „Microsoft … Online Natural" (Edge).</div>
+            <div style=${css(`font-size:11.5px;color:#8296AD;line-height:1.4;`)}>Nejlépe zní „Google čeština" (Chrome) nebo „Microsoft … Online Natural" (Edge).</div>
           ` : null}
           ${v.engOpenAI ? html`
             ${v.remote ? html`<p>API klíč se zadává jen na počítači.</p>` : html`<input type="password" value=${v.oaiKey} onChange=${v.onOaiKey} placeholder="OpenAI API klíč (sk-…)" title="Klíč se ukládá jen v tomto prohlížeči a posílá přímo do OpenAI" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />`}
@@ -371,19 +368,19 @@ function Dalsi({ v }) {
               <option value="coral">Coral – ženský, vřelý</option>
               <option value="shimmer">Shimmer – ženský</option>
             </select>
-            <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Klíč vytvoříš na platform.openai.com → API keys. Hlas dostane instrukci mluvit jako nadšený hokejový komentátor.</div>
+            <div style=${css(`font-size:11.5px;color:#8296AD;line-height:1.4;`)}>Klíč vytvoříš na platform.openai.com → API keys. Hlas dostane instrukci mluvit jako nadšený hokejový komentátor.</div>
           ` : null}
           ${v.engEleven ? html`
             ${v.remote ? html`<p>API klíč se zadává jen na počítači.</p>` : html`<input type="password" value=${v.elKey} onChange=${v.onElKey} placeholder="ElevenLabs API klíč" title="Klíč se ukládá jen v tomto prohlížeči a posílá přímo do ElevenLabs" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />`}
             <input value=${v.elVoiceId} onChange=${v.onElVoiceId} placeholder="Voice ID (nepovinné – jinak hlas Liam)" title="ID hlasu z Voice Library / My Voices → ⋯ → Copy voice ID" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />
-            <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Model eleven_multilingual_v2 s velmi přirozenou češtinou. Klíč najdeš na elevenlabs.io → Profile → API keys.</div>
+            <div style=${css(`font-size:11.5px;color:#8296AD;line-height:1.4;`)}>Model eleven_multilingual_v2 s velmi přirozenou češtinou. Klíč najdeš na elevenlabs.io → Profile → API keys.</div>
           ` : null}
           <button onClick=${v.onTtsTest} title="Přehraje ukázkovou hlášku zvoleným hlasem" style=${css(`padding:9px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#F4D998;font-weight:700;font-size:13px;cursor:pointer;`)}>Test hlasu</button>
           ${v.ttsErr ? html`<div style=${css(`font-size:12px;color:#F08085;line-height:1.4;`)}>${v.ttsErr}</div>` : null}
         </div>
       ` : null}
       <button onClick=${v.onSiren} title="Zvuky: výkřik při gólu a buzzer na konci zápasu" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>${v.sirenLabel}</button>
-          <button onClick=${v.onAutoSum} title="Po konci zápasu se po pětisekundovém odpočtu pustí nejlepší záběry" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>Automatický souhrn po třetině a zápase: ${v.autoSum ? 'zapnuto' : 'vypnuto'}</button>
+          <button onClick=${v.onAutoSum} title="Po konci zápasu se po pětisekundovém odpočtu pustí nejlepší záběry" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>Automatický souhrn po zápase: ${v.autoSum ? 'zapnuto' : 'vypnuto'}</button>
           <button onClick=${v.onAi} disabled=${v.aiTest} title="Texty píše Claude Code nainstalovaný a přihlášený na tomto počítači" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>AI texty přes Claude Code: ${v.aiTest ? 'zkouším…' : v.ai ? 'zapnuto' : 'vypnuto'}</button>
           ${v.aiErr ? html`<div role="alert" style=${css(`font-size:12.5px;color:#F08085;line-height:1.4;`)}>${v.aiErr}</div>` : null}
       <div style=${css(`display:flex;align-items:center;gap:10px;`)}>
@@ -395,13 +392,13 @@ function Dalsi({ v }) {
           </select>
           <button onClick=${v.onRefreshOuts} title="Prohlížeč názvy výstupů ukáže až po povolení mikrofonu. Nic se nenahrává" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>Načíst zvukové výstupy (TV / notebook)</button>
           ${v.outErr ? html`<div style=${css(`font-size:12.5px;color:#F08085;`)}>${v.outErr}</div>` : null}
-          <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.5;`)}>Hlas prohlížeče hraje vždy do výchozího výstupu Windows. Ostatní zvuky jdou do výstupu vybraného tady.</div>
+          <div style=${css(`font-size:11.5px;color:#8296AD;line-height:1.5;`)}>Hlas prohlížeče hraje vždy do výchozího výstupu Windows. Ostatní zvuky jdou do výstupu vybraného tady.</div>
     </div>
     <div style=${css(`background:#101C2B;border:1px solid #2C1C20;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>DATA</div>
       <button onClick=${v.onPrune} disabled=${!v.oldClips} title="Nechá jen záběry posledního zápasu. Výsledky zůstanou" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>${v.pruneLabel}</button>
           <button onClick=${v.onResetData} title="Smaže týmy, zápasy, záběry i nastavení. Hudba a reklamy zůstanou. Potvrzuje se druhým kliknutím" style=${css(`padding:10px;border-radius:8px;border:1px solid #4A2630;background:transparent;color:#F08085;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.resetLabel}</button>
-      <div style=${css(`font-size:11.5px;color:#61758C;`)}>Vše se ukládá do složky data vedle appky. Uložené záběry: ${v.clipInfo}.</div>
+      <div style=${css(`font-size:11.5px;color:#8296AD;`)}>Vše se ukládá do složky data vedle appky. Uložené záběry: ${v.clipInfo}.</div>
     </div>
   </>`;
 }
@@ -416,7 +413,7 @@ function Rozhodnout({ v }) {
     <p>Ťukni na to, co se stalo, a výhry se hned vyplatí. Co zapíšeš při hře nebo přes Perličky, se rozhodne samo.</p>
     ${pending.length ? pending.map(k => html`<div class="rozhodnout" key=${k.match + k.market}>
       <h3><${Ikona} id=${k.icon} />${k.title}</h3>
-      <p>${k.count ? `${bets(k.count)}, ve hře ${k.stake.toLocaleString('cs-CZ')} VrbCoinů` : 'Zatím nikdo nevsadil'}${k.past ? ', minulý zápas' : ''}${k.closed ? ', sázení uzavřeno' : ''}</p>
+      <p>${k.count ? `${bets(k.count)}, ve hře ${k.stake.toLocaleString('cs-CZ')} ${mince(k.stake)}` : 'Zatím nikdo nevsadil'}${k.past ? ', minulý zápas' : ''}${k.closed ? ', sázení uzavřeno' : ''}</p>
       <div class="moznosti">${k.picks.map(p => html`<${B} key=${p.id} disabled=${busy} style=${{ borderColor: p.color || '#D9A441' }} onClick=${() => run(() => v.onDecide(k, p.id))}>${p.label}</>`)}</div>
       <div class="moznosti vedlejsi">${k.custom ? html`<${B} disabled=${busy} onClick=${() => run(() => v.onCloseCustom(k))}>${k.closed ? 'Znovu otevřít sázení' : 'Uzavřít sázení'}</>` : null}<${B} disabled=${busy} onClick=${() => run(() => v.onDecide(k, null))}>${k.count ? 'Vrátit vklady' : 'Zrušit sázku'}</></div>
     </div>`) : html`<p>Teď není co rozhodovat. Zábavná sázka se tu objeví, jakmile na ni někdo vsadí.</p>`}
@@ -461,7 +458,7 @@ function Sazky({ v }) {
     <${VlastniSazka} v=${v} />
     <div class="karta">
       <h2>Sázkaři</h2>
-      ${g.table.length ? html`<div class="sazkari">${g.table.map(r => html`<div key=${r.name}><span>${r.name}</span><b>${r.balance.toLocaleString('cs-CZ')}</b><b class=${r.net > 0 ? 'plus' : r.net < 0 ? 'minus' : ''}>${signed(r.net)}</b></div>`)}</div><p>Vlevo zůstatek, vpravo čistá výhra nebo prohra bez VrbCoinů přidaných navíc.</p>
+      ${g.table.length ? html`<div class="sazkari">${g.table.map(r => html`<div key=${r.name}><span>${r.name}</span><b>${r.balance.toLocaleString('cs-CZ')}</b><b class=${r.net > 0 ? 'plus' : r.net < 0 ? 'minus' : ''}>${signed(r.net)}</b><${Smazat} x=${r} title="Smaže sázkaře i jeho sázky" label=${'Smazat sázkaře ' + r.name} /></div>`)}</div><p>Vlevo zůstatek, vpravo čistá výhra nebo prohra bez VrbCoinů přidaných navíc.</p>
         <${B} cls="nebezpeci" onClick=${v.onClearGuests}>${v.clearGuestsLabel}</>` : html`<p>Zatím se nikdo nepřihlásil. Každý host dostane 1 000 VrbCoinů.</p>`}
     </div>
   </>`;
@@ -497,8 +494,8 @@ function EditorTymu({ t }) {
   const [text, setText] = React.useState('');
   const [url, setUrl] = React.useState('');
   const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); t.onClose(); } };
-  const found = findTeams(group, text);
-  return html`<div class="napoveda" onClick=${t.onClose} onKeyDown=${esc}><div class="editor" role="dialog" aria-label="Úprava týmu" onClick=${(e) => e.stopPropagation()}>
+  const found = findTeams(group, text), okno = useFokus();
+  return html`<div class="napoveda" onClick=${t.onClose} onKeyDown=${esc}><div class="editor" ref=${okno} tabIndex="-1" role="dialog" aria-label="Úprava týmu" onClick=${(e) => e.stopPropagation()}>
     <div class="editor-hlava">
       <div class="tym-znak velky" style=${{ background: t.color }}><${Logo} id=${t.logo} size=${72} /></div>
       <input value=${t.name} onChange=${t.onName} onFocus=${(e) => e.target.select()} aria-label="Jméno týmu" maxLength="40" />
@@ -533,8 +530,8 @@ function EditorTymu({ t }) {
 
 // Perličky pro sázky: ťukne se na tým, čas běží dál.
 function Perlicky({ v }) {
-  return html`<div class="napoveda" onClick=${v.onFun}><div class="perlicky" role="dialog" aria-label="Perličky" onClick=${(e) => e.stopPropagation()}>
-    <p>Komu se to stalo? Zápis vyhodnotí sázky, čas běží dál. Omyl vrátíš klávesou Z.</p>
+  return html`<div class="napoveda" onClick=${v.onFun}><div class="perlicky" ref=${useFokus()} tabIndex="-1" role="dialog" aria-label="Perličky" onClick=${(e) => e.stopPropagation()}>
+    <p>Komu se to stalo? Zápis vyhodnotí sázky, čas běží dál. Omyl vrátíš tlačítkem pod časomírou${v.remote ? '' : ' nebo klávesou Z'}.</p>
     ${FUN.map(f => html`<div key=${f.type}><span><${Ikona} id=${f.icon} />${f.name}</span>
       <${B} style=${{ borderColor: v.homeColor }} onClick=${() => v.onFunPick(f, 'h')}>${v.homeName}</>
       <${B} style=${{ borderColor: v.awayColor }} onClick=${() => v.onFunPick(f, 'a')}>${v.awayName}</></div>`)}
@@ -543,7 +540,7 @@ function Perlicky({ v }) {
 }
 
 function Napoveda({ v }) {
-  return html`<div class="napoveda" onClick=${v.onHelp}><div role="dialog" aria-label="Klávesové zkratky">
+  return html`<div class="napoveda" onClick=${v.onHelp}><div ref=${useFokus()} tabIndex="-1" role="dialog" aria-label="Klávesové zkratky">
     <h2>Klávesové zkratky</h2>
     <dl>${KEYS.map(([k, t]) => html`<div key=${k}><dt><kbd>${k}</kbd></dt><dd>${t}</dd></div>`)}</dl>
     <p>Fungují v režii i v TV okně. Klikni kamkoli pro zavření.</p>
@@ -574,9 +571,9 @@ export function Panel({ v }) {
     </header>
     ${[v.saveErr && 'Ukládání nefunguje: ' + v.saveErr + '. Běží ještě černé okno serveru?', v.camErr].filter(Boolean).map(t => html`<div key=${t} class="hlaska" role="alert">${t}</div>`)}
     ${v.notice ? html`<div class="hlaska" role="alert"><span>${v.notice}</span><button onClick=${v.onCloseNotice}>Zavřít</button></div>` : null}
-    ${v.tab === 'zapas' ? (v.hasMatch ? html`<${Hra} v=${v} open=${setDialog} />` : html`<${Priprava} v=${v} />`) : html`<div class="karty">
+    ${v.tab === 'zapas' ? (v.hasMatch ? html`<${Hra} v=${v} open=${setDialog} />` : html`<${Priprava} v=${v} />`) : html`<div class="karty"><div>
       ${v.tab === 'turnaj' ? html`<${Turnaj} v=${v} open=${setDialog} />` : v.tab === 'hudba' ? html`<${Media} v=${v} />` : v.tab === 'sazky' ? html`<${Sazky} v=${v} />` : html`<${Dalsi} v=${v} />`}
-    </div>`}
+    </div></div>`}
     ${v.toast ? html`<div class="toast" role="status">${v.toast}</div>` : null}
     ${v.edit ? html`<${EditorTymu} key=${v.edit.id} t=${v.edit} />` : null}
     ${dialog ? html`<${Oprava} v=${v} d=${dialog} onClose=${() => setDialog(null)} />` : null}

@@ -12,11 +12,18 @@ export class Sound {
     this.recent = []; // naposledy hrané, nejnovější první
     this.next = null; // vybraná další skladba
     this.frames = 0; this.offlineTo = 0;
-    this.shout = new Audio('/audio/gol.mp3'); this.shout.preload = 'auto';
+    this.shout = new Audio(); this.loadShout();
     this.music.onended = () => this.ended();
     prepareTracks();
   }
 
+  // Výkřik je celý v paměti. Přehrávač, který na soubor ze serveru minutu čeká, ho pak už nespustí.
+  async loadShout() {
+    try {
+      const r = await fetch('/audio/gol.mp3'); if (!r.ok) throw new Error('server ' + r.status);
+      this.shout.src = URL.createObjectURL(await r.blob());
+    } catch (e) { setTimeout(() => this.loadShout(), 10000); } // do té doby ho zastoupí houkačka
+  }
   // Skladba dohrála: je ticho až do dalšího přerušení hry.
   ended() { this.app.setState({ nowPlaying: null, ytMusic: null }); }
   // Auto DJ: jedna skladba na přerušení. Co ještě hraje, to dohraje.
@@ -66,13 +73,20 @@ export class Sound {
   horn() { this.tone('sawtooth', [440], [[466, 0.3]], 0.3, 0.7, [0, -20]); }
   // Gól: krátký výkřik a hned po něm gólová píseň týmu, jinak hudba z playlistu.
   async goal(team) {
-    const my = this.goalNo = (this.goalNo || 0) + 1, song = this.goalSong(team);
+    const my = this.goalNo = (this.goalNo || 0) + 1, song = this.goalSong(team), { program } = this.app;
+    // Hudba reklamy končí hned. Kdyby ji zastavil až přechod, umlčel by už gólovou píseň.
+    if (program.spotOn) { program.spotOn = false; this.hush(); this.stopMusic(); }
     if (song) this.stopMusic(); // gólová píseň má přednost před tím, co hraje
     if (this.app.state.siren) {
-      const el = this.shout; el.currentTime = 0; el.volume = 1;
-      try { await el.play(); await new Promise(r => { el.onended = el.onpause = r; setTimeout(r, 2500); }); }
-      catch (e) { this.horn(); await new Promise(r => setTimeout(r, 700)); }
-    } else await new Promise(r => setTimeout(r, 600)); // mezitím z TV zmizí reklama i s hudbou
+      const el = this.shout;
+      try {
+        if (!el.src) throw new Error('výkřik ještě není načtený');
+        el.currentTime = 0; el.volume = 1;
+        // Zaseknuté přehrávání nesmí vzít gólu i hudbu.
+        await Promise.race([el.play(), new Promise((_, no) => setTimeout(() => no(new Error('výkřik nezačal')), 1200))]);
+        await new Promise(r => { el.onended = el.onpause = r; setTimeout(r, 2500); });
+      } catch (e) { el.pause(); this.horn(); await new Promise(r => setTimeout(r, 700)); }
+    } else await new Promise(r => setTimeout(r, 600));
     const m = this.app.state.match;
     if (my !== this.goalNo || !m || m.running) return;
     if (song) this.play(song, team.id, team.song.cut); else this.dj();
@@ -82,7 +96,7 @@ export class Sound {
     const s = team && team.song; if (!s) return null;
     if (s.track) return [...this.app.state.tracks, ...TRACKS].find(t => t.id === s.track && !this.broken.has(t.id)) || null;
     const id = 'yt-music-' + s.video;
-    return !this.broken.has(id) && this.app.screenOn() ? { id, name: s.name, yt: s.video } : null;
+    return !this.offline() && !this.broken.has(id) && this.app.screenOn() ? { id, name: s.name, yt: s.video } : null;
   }
   // Zrušený gól umlčí i svoji píseň.
   cancelGoal() { this.goalNo = (this.goalNo || 0) + 1; if (this.role !== 'next') this.stopMusic(); }
@@ -138,15 +152,18 @@ export class Sound {
       this.app.setState({ nowPlaying: null, notice: 'Skladba „' + t.name + '“ nejde přehrát.' });
     }
   }
-  // Video, které nejde přehrát, už DJ do obnovení stránky nenabídne.
-  ytFailed(why) {
+  offline() { return Date.now() < this.offlineTo; }
+  // Video, které nejde přehrát, už DJ do obnovení stránky nenabídne. Výpadek internetu za to ale nemůže.
+  ytFailed(why, offline) {
     this.app.setState({ notice: 'Skladba „' + this.app.state.nowPlaying + '“ nehraje: ' + why + '.' });
     const m = this.app.state.match, retry = this.waiting && !(m && m.running);
-    this.broken.add(this.last); this.ended(); this.waiting = false;
+    if (offline || !navigator.onLine) { this.offlineTo = Date.now() + 60000; this.next = null; } else this.broken.add(this.last);
+    this.ended(); this.waiting = false;
     if (retry && this.app.state.autoDJ) this.playRandom(); // přerušení nezůstane bez hudby
   }
-  playable() { return this.app.allTracks().filter(t => !this.broken.has(t.id) && (!t.yt || this.app.screenOn())); }
-  choose(ts) { const now = ts.filter(isReady); return pick(now.length ? now : ts, this.recent); } // připravená skladba začne hned
+  playable() { return this.app.allTracks().filter(t => !this.broken.has(t.id) && (!t.yt || (this.app.screenOn() && !this.offline()))); }
+  // Připravená skladba začne hned, ale jen když nehrála před chvílí.
+  choose(ts) { const now = ts.filter(t => isReady(t) && !this.recent.includes(t.id)); return pick(now.length ? now : ts, this.recent); }
   playRandom() {
     const ts = this.playable(), t = (this.next && ts.find(x => x.id === this.next.id)) || this.choose(ts);
     if (t) this.play(t);
@@ -155,11 +172,11 @@ export class Sound {
   // takže si sama všimne smazané skladby, změněného refrénu, nového zápasu i zavřené TV.
   prepareMusic() {
     if (this.waiting) return; // nejdřív ať se rozjede ta, co má hrát teď
-    const { ytReady, cuts, match, teams } = this.app.state, offline = Date.now() < this.offlineTo, want = [];
+    const { ytReady, cuts, match, teams } = this.app.state, want = [];
     const ts = this.playable();
-    if (!this.next || !ts.some(t => t.id === this.next.id)) this.next = this.choose(offline ? ts.filter(t => !t.yt) : ts);
+    if (!this.next || !ts.some(t => t.id === this.next.id)) this.next = this.choose(ts);
     if (this.next && this.next.yt) want.push({ role: 'next', video: this.next.yt, cut: cuts[this.next.yt] });
-    if (match && !offline) for (const id of [match.homeId, match.awayId]) {
+    if (match) for (const id of [match.homeId, match.awayId]) {
       const team = teams.find(t => t.id === id), song = this.goalSong(team);
       if (song && song.yt) want.push({ role: id, video: song.yt, cut: team.song.cut });
     }

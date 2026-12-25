@@ -17,6 +17,9 @@ export class Program {
   set(patch) { return new Promise(r => this.app.setState(patch, r)); }
   start() { this.app.setState({ countdown: null, notice: null }); this.skipNow(); return ++this.run; }
   alive(run) { return run === this.run; }
+  get summing() { return !!this.sumRun && this.sumRun === this.run; } // souhrn běží, nebo se právě rozjíždí
+  // Přehrává se něco, co bez okna s videem nemůže pokračovat?
+  get needsVideo() { const s = this.app.state; return !!(s.replay || s.reel || (s.ad && !s.ad.spot) || s.wipe === 'in'); }
   get busy() { const s = this.app.state; return !!(s.replay || s.ad || s.card || s.scene || s.intermission || s.wipe === 'in'); }
 
   // Pás překryje obraz, pod ním proběhne změna a pak odjede. Drží tak dlouho,
@@ -164,10 +167,10 @@ export class Program {
 
   // ---------- reklama ----------
   ad(ad) {
+    if (!ad.lines && !this.app.screenOn()) { this.app.toast('Pro reklamu otevři TV okno'); return; }
     this.app.sound.stopMusic();
     const run = this.start();
     if (ad.lines) { this.spot(run, ad); return; }
-    if (!this.app.screenOn()) { this.app.toast('Pro reklamu otevři TV okno'); return; }
     if (ad.yt) { this.youtube(run, ad); return; }
     this.wipe(run, ...AD, async () => {
       await this.clear();
@@ -246,7 +249,7 @@ export class Program {
   }
   // rec: rozehraný nebo uložený zápas
   async summary(rec, prepared) {
-    const run = this.start();
+    const run = this.sumRun = this.start();
     const { app } = this, { sound } = app;
     const base = { h: { name: rec.homeName, color: rec.homeColor, logo: rec.homeLogo }, a: { name: rec.awayName, color: rec.awayColor, logo: rec.awayLogo }, score: rec.sh + ' : ' + rec.sa };
     const title = 'SOUHRN ZÁPASU';

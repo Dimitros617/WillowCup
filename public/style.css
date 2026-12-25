@@ -88,13 +88,15 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .karta select,.karta input{width:100%;min-height:48px;padding:0 12px;border-radius:8px;border:1px solid #2A3E58;background:#0F1B2A;color:#E8EEF6;font-size:17px;}
 .dva{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .hlavni{min-height:64px;font-size:20px;}
-.vysledek{font:600 28px 'Barlow Condensed',sans-serif;}
+.odehrano{font:600 28px 'Barlow Condensed',sans-serif;}
 .log{max-height:260px;overflow-y:auto;}
 .log div{display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #1C2C40;font-size:15px;}
 .log time{min-width:84px;color:#D9A441;font-weight:600;font-variant-numeric:tabular-nums;}
 
-.karty{flex:1 1 0;overflow-y:auto;padding:14px;columns:360px 3;column-gap:14px;}
-.karty>*{break-inside:avoid;margin-bottom:14px;}
+/* Posouvá se obal. Sloupce s pevnou výškou by přetékaly doprava mimo obrazovku. */
+.karty{flex:1 1 0;min-height:0;overflow-y:auto;padding:14px;}
+.karty>div{columns:360px 3;column-gap:14px;}
+.karty>div>*{break-inside:avoid;margin-bottom:14px;}
 .karty button{min-height:40px;}
 .karty input[type=range]{height:36px;}
 
@@ -289,6 +291,11 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .sc-kurz span,.sc-poradi span,.uctovani span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .sc-kurz span:last-child{text-align:right;}
 .sc-kurz b{color:#F4D998;white-space:nowrap;}
+.sc-vice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;}
+.sc-vice>div{display:flex;justify-content:space-between;gap:12px;padding:3px 14px;border-left:9px solid #D9A441;background:rgba(5,10,18,.55);font-size:28px;line-height:1.25;font-weight:600;}
+.sc-vice.dve{grid-template-columns:repeat(2,minmax(0,1fr));}
+.sc-vice span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sc-vice b{color:#F4D998;white-space:nowrap;}
 .sc-kurz .dva{display:flex;gap:18px;}
 .sc-kurz .dva i{font-style:normal;}
 .sc-kurz .dva i+i{padding-left:18px;border-left:3px solid #C8102E;}
@@ -335,7 +342,9 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .rozhodnute small{display:block;margin-top:3px;font-size:13px;color:#8FA3BC;}
 .rozhodnute .b{min-height:44px;padding:0 16px;font-size:14px;}
 .volby{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
-.sazkari div{display:grid;grid-template-columns:1fr 90px 90px;gap:8px;padding:9px 0;border-bottom:1px solid #1C2C40;font-size:15px;}
+.smazat{min-width:48px;min-height:48px !important;flex-shrink:0;padding:0 8px;border-radius:8px;border:1px solid #4A2630;background:none;color:#F08085;font-weight:700;font-size:15px;cursor:pointer;}
+.napoveda>div:focus{outline:none;}
+.sazkari div{display:grid;grid-template-columns:minmax(0,1fr) 70px 70px auto;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #1C2C40;font-size:15px;}
 .sazkari b{text-align:right;font-variant-numeric:tabular-nums;}
 .sazkari .plus{color:#5BD6A5;}.sazkari .minus{color:#F08085;}
 .mrizka .puk{grid-column:1/-1;min-height:0;align-items:flex-end;border:none;background:none;color:#9FB1C6;font-size:14px;cursor:default;}
@@ -392,3 +401,30 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .spojeni h1{margin:0 0 12px;font:700 40px/1.1 'Barlow Condensed',sans-serif;color:#F4D998;}
 .spojeni p{margin:0 auto;max-width:520px;font-size:18px;line-height:1.45;color:#DCE6F2;}
 @media (max-width:820px){.dalka .hra{overflow-y:auto;grid-template-columns:1fr 1fr;}.dalka .stred{grid-column:1/-1;order:-1;}.dalka .sl{grid-template-rows:110px auto;}.dalka .mrizka{grid-auto-rows:52px;}.dalka header{gap:6px;padding:0 6px;overflow-x:auto;}.dalka nav button{padding:0 10px;}}
+/* Režie na telefonu: hlavička ve dvou řadách, všechno pod sebou. */
+@media (max-width:560px){
+  .dalka header{height:auto;flex:0 0 auto;flex-wrap:wrap;overflow:visible;padding:4px 6px 0;}
+  .dalka .logo{display:none;}
+  .dalka .stavy{order:-1;margin:0;width:100%;gap:6px;}
+  .dalka .stav{flex:1;min-width:0;padding:0 8px;font-size:13px;}
+  .dalka .stav:last-child{flex:0 0 42px;}
+  .dalka nav{width:100%;height:48px;}
+  .dalka nav button{flex:1;padding:0 2px;font-size:14px;}
+  .dalka .hra{display:flex;flex-direction:column;}
+  .dalka .hra>*{flex:0 0 auto;}
+  .dalka .stred{order:-1;}
+  .dalka .sl{display:flex;flex-direction:column;}
+  .dalka .gol-b{min-height:96px;}
+  .dalka .mrizka{grid-auto-rows:minmax(52px,auto);}
+  .dalka .cas{flex:none;grid-template-rows:120px 60px;}
+  .dalka .hodiny time{font-size:72px;}
+  .dalka .hodiny b{font-size:56px;}
+  .dalka .priprava{grid-template-columns:minmax(0,1fr);}
+  .dalka .karty>div{columns:auto;}
+  .dalka .rada{flex-wrap:wrap;}
+}
+.spojeni .b{margin:18px auto 0;}
+.dalka .stav{min-height:44px;}
+.dalka .stav:last-child{min-width:44px;}
+.dalka summary{min-height:44px;line-height:44px;padding-top:0;padding-bottom:0;}
+.dalka input[type=range]{height:44px;}

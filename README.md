@@ -19,7 +19,7 @@ Potřebuješ [Node.js](https://nodejs.org) 22.13 nebo novější a Chrome (pří
 
 ## Ovládání
 
-Při zápase je všechno na jedné obrazovce. Velké tlačítko uprostřed nabízí vždy krok, který právě dává smysl: spustit hru, přerušit, uložit. Hraje se na jeden čas, délku (třeba 3 nebo 5 minut) nastavíš před zápasem. Remíza ve skupině platí, v play-off se nabídne prodloužení o minutu nebo nájezdy.
+Při zápase je všechno na jedné obrazovce. Velké tlačítko uprostřed nabízí vždy krok, který právě dává smysl: spustit hru, přerušit, uložit. Hraje se na jeden čas, délku (třeba 3 nebo 5 minut) nastavíš před zápasem. Remíza ve skupině platí, v play-off se nabídne prodloužení o minutu nebo nájezdy a uložit ji nejde.
 
 | Klávesa | Co dělá | Klávesa | Co dělá |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Při zápase je všechno na jedné obrazovce. Velké tlačítko uprostřed nabí
 | `Z` | vrátit poslední zápis | `R` | reklama |
 | `1` `2` `3` | replay 5, 10, 15 s | `M` | hudba |
 | `S` | zpomalit replay | `B` | sázky na TV |
-| `Esc` | zpět na kameru | | |
+| `Esc` | zpět na kameru | `P` | perličky |
 
 Nápovědu ukáže `?` nebo `F1`. Když při replayi nebo souhrnu spustíš čas, TV se sama vrátí na kameru.
 
@@ -43,7 +43,7 @@ Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V re
 
 Když se něco pokazí, jde to opravit rukou na počítači i na tabletu:
 
-- **Rozehraný zápas:** **Opravit zápas** změní skóre, zbývající čas, týmy i fázi. Nastavený čas znovu otevře zápas ukončený omylem.
+- **Rozehraný zápas:** **Opravit zápas** změní skóre, zbývající čas, týmy i fázi. Nastavený čas nebo **+10 s** znovu otevře zápas ukončený omylem.
 - **Odehraný zápas:** v záložce **Turnaj** u zápasu **Opravit**. Tabulka, pavouk i sázky na vítěze a výsledek se přepočítají. **Dopsat výsledek ručně** přidá zápas, který se hrál mimo aplikaci.
 - **Tabulka:** **Upravit tabulku** přepíše kterékoli číslo a šipkami složí vlastní pořadí. Další zápasy se k upraveným číslům přičtou, ruční pořadí ale nezmění. Vše vrátí **Zrušit ruční úpravy**.
 - **Pavouk:** ke každému zápasu play-off jde vybrat týmy, nebo nasadit semifinále podle tabulky (1. se 4., 2. s 3.). **Připravit zápas** ho předvyplní na záložce **Zápas**, **Zapsat výsledek** ho rovnou uloží.
@@ -60,13 +60,14 @@ Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezd�
 
 - **Průběh a turnaj:** v **Průběh** je časová osa zápasu, v **Turnaj** tabulka, pavouk a výsledky. Ťuknutí na odehraný zápas ukáže jeho průběh.
 - **QR kód v rohu TV:** v záložce **Sázky** nastavíš **Pořád**, **Mimo hru** nebo **Vypnuto**.
-- **Kurzy** se mění podle skóre, zbývajícího času, dřívějších výsledků a sázek ostatních. Platí kurz z chvíle vsazení.
-- **Nechtěná sázka:** v **Moje sázky** jde do minuty zrušit a vrátí se celý vklad. Neplatí, když se mezitím stalo něco, co mění její šance.
+- **Kurzy** se mění podle skóre, zbývajícího času, dřívějších výsledků a sázek ostatních. Platí kurz z chvíle vsazení. Vlastní vklady host ve svém kurzu nevidí, na televizi se proto může o kousek lišit.
+- **Nechtěná sázka:** v **Moje sázky** jde do minuty zrušit a vrátí se celý vklad. Neplatí, když od vsazení uběhly víc než 3 sekundy hry nebo se stalo něco, co mění její šance.
 - **Pojistka 3 sekundy:** když se to, na co sázíš, stane hned po sázce, vklad se vrátí. V obýváku je to totiž vidět dřív, než to někdo zapíše.
 - **Perličky** (`P`): věci kolem stolu zapisuje režie, ťukne na tým a čas běží dál. Tyčky, šarvátky a zraněné figurky se berou z běžných tlačítek.
 - **Ruční rozhodnutí:** záložka **Sázky** ukazuje zábavné sázky, na které někdo čeká. Ťukni na to, co se stalo, nebo vklady vrať. Rozhodnutí jde vzít zpět.
 - **Vlastní sázka:** v záložce **Sázky** napiš otázku a 2 až 6 možností. Funguje i mimo zápas, sázení uzavřeš a výsledek rozhodneš ručně.
-- **Chci další VrbCoiny:** komu dojdou, dostane tímhle tlačítkem dalších 1 000, kolikrát chce. Do výsledku se nepočítá, rozhoduje jen vyhráno minus prohráno.
+- **Chci další VrbCoiny:** komu dojdou, dostane tímhle tlačítkem dalších 1 000, kolikrát chce. Kdo má všechno vsazené na běžící zápas, počká na jeho konec. Do výsledku se nepočítá, rozhoduje jen vyhráno minus prohráno.
+- **Sázkaři:** z jednoho mobilu jich jde založit pět. Jednoho smaže režie křížkem v záložce **Sázky**.
 - **Vrácený zápis** (`Z`) opraví i výplaty. Zahozený zápas vrátí vklady.
 
 Při spuštění se `start.bat` zeptá na povolení portu 4180 ve firewallu Windows. Platí jen pro zařízení ve stejné síti a jen dokud je okno appky otevřené, pak se firewall sám vrátí do původního stavu. Když povolení odmítneš, appka jede bez mobilů. Mobily se dostanou jen k sázkám, režie zůstává na tomto počítači. Wi-Fi pro hosty často spojení mezi zařízeními blokuje, použij hlavní síť.
@@ -119,6 +120,8 @@ Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a sou
 | `server.mjs` | server na localhostu, otevře prohlížeč |
 | `firewall.ps1` | dočasné povolení portu pro mobily |
 | `guests.mjs` | server pro mobily hostů |
+| `dalka.mjs`, `public/js/dalka.js` | předávání obrazovky a povelů mezi režií a tabletem |
+| `public/administrace.html`, `public/js/administrace.js` | režie na tabletu |
 | `bets.mjs` | kurzy, vyhodnocení sázek a zúčtování |
 | `db.mjs` | databáze a soubory |
 | `ai.mjs` | texty přes Claude Code |
@@ -134,6 +137,8 @@ Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a sou
 | `public/js/stage.js` | obraz pro televizi |
 | `public/js/scenes.js`, `qr.js` | sázky a vyhlášení na TV, QR kód |
 | `public/sazky.html`, `public/js/sazky.js` | stránka pro mobil hosta |
+| `public/js/turnaj.js` | průběh, tabulka a pavouk na mobilu |
+| `public/js/fun.js`, `ikony.js` | perličky, společné ikony |
 | `public/js/panel.js` | režie |
 | `public/js/recorder.js` | průběžný záznam pro replaye a sestřih |
 | `public/js/rules.js` | tabulka, pavouk, statistiky, nájezdy, ruční opravy |

@@ -42,8 +42,11 @@ test('host se přihlásí, vsadí, zkrachuje a půjčí si; do režie se nedosta
     for (const o of [{ stake: 1001 }, { stake: 5 }, { stake: -50 }, { stake: 10.5 }, { stake: '100' }, { market: 'x' }, { pick: 'z' }, { odds: 9 }, { odds: undefined }]) assert.equal((await bet(o)).code, 400, JSON.stringify(o));
     assert.equal((await call('POST', '/api/loan', { token })).code, 400);
     const b = (await bet({ stake: 1000 })).json;
-    assert.deepEqual([b.me.balance, b.me.open, b.me.broke, b.me.bets[0].label], [0, 1000, true, 'Kdo vyhraje: Vlci']);
-    assert.equal((await call('POST', '/api/loan', { token })).json.me.balance, 1000);
+    assert.deepEqual([b.me.balance, b.me.open, b.me.broke, b.me.waits, b.me.bets[0].label], [0, 1000, false, true, 'Kdo vyhraje: Vlci']);
+    assert.match((await call('POST', '/api/loan', { token })).json.error, /vsazené/);
+    // Vlastní sázka svůj kurz nemění, ostatním ano.
+    const win = (v) => v.markets.find(k => k.id === 'win').picks.map(p => p.odds);
+    assert.deepEqual(win(b), [2, 2]); assert.ok(win((await call('GET', '/api/view')).json)[1] > 2);
 
     put(live({ sh: 1, events: [{ id: 'e1', t: 5, type: 'goal', side: 'h', label: 'Gól', clock: '04:10', period: 1, sh: 1, sa: 0, tajne: 'x' }] }));
     const cup = (await call('GET', '/api/cup')).json;
@@ -53,7 +56,8 @@ test('host se přihlásí, vsadí, zkrachuje a půjčí si; do režie se nedosta
 
     put(live({ over: true, sa: 1 }));
     const end = (await call('GET', '/api/view', { token })).json;
-    assert.deepEqual([end.me.net, end.me.balance, end.markets.length], [-1000, 1000, 0]);
+    assert.deepEqual([end.me.net, end.me.balance, end.me.broke, end.markets.length], [-1000, 0, true, 0]);
+    assert.equal((await call('POST', '/api/loan', { token })).json.me.balance, 1000);
     // Odmlčená režie, vypnuté sázky a zahozený zápas.
     put(live(), { prefs: { bets: false } }); assert.equal((await call('GET', '/api/view')).json.markets.length, 0);
     store.saveState({ teams, live: { match: live({ running: true }) } }); const g2 = createGuests(store); assert.equal(g2.board().markets.length, 0);
@@ -76,6 +80,7 @@ test('host se přihlásí, vsadí, zkrachuje a půjčí si; do režie se nedosta
     assert.equal(await bal(), 2100); assert.deepEqual(g.board().decided[0].winners, [{ name: 'Děda', won: 100 }]); assert.equal(g.board().pending.length, 0);
     g.undecide(g.board().decided[0].id); assert.equal(await bal(), 1900);
     assert.equal((await call('POST', '/api/verdicts', { token, body: {} })).code, 404); // host rozhodovat nesmí
+    assert.ok(!JSON.stringify(g.board()).includes(token)); g.remove('Eva'); assert.equal((await call('GET', '/api/view', { token: other })).code, 401); assert.throws(() => g.remove('Eva'));
     g.clear(); assert.equal(g.board().pending.length, 1); assert.equal((await call('GET', '/api/view', { token })).code, 401);
   } finally { srv.close(); srv.closeAllConnections(); store.close(); rmSync(dir, { recursive: true, force: true }); }
 });

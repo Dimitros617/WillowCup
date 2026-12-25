@@ -3,7 +3,7 @@ import { html, React } from './lib.js';
 import { Ikona } from './ikony.js';
 
 const { useState, useEffect } = React;
-const ICONS = { goal: 'branka', out: 'vystrel', soStart: 'najezd', soGoal: 'najezd', soMiss: 'najezd', soWin: 'pohar', period: 'hodiny', end: 'vlajka', excuse: 'vymluva', argue: 'hadka', crawl: 'lupa', spill: 'kapka', swear: 'vykricnik', dance: 'nota' };
+const ICONS = { goal: 'branka', save: 'stit', post: 'zvonek', scrum: 'hokejky', injury: 'kriz', timeout: 'presypky', moment: 'hvezda', out: 'vystrel', soStart: 'najezd', soGoal: 'najezd', soMiss: 'najezd', soWin: 'pohar', period: 'hodiny', end: 'vlajka', excuse: 'vymluva', argue: 'hadka', crawl: 'lupa', spill: 'kapka', swear: 'vykricnik', dance: 'nota' };
 const NAMES = { goal: 'Gól', soGoal: 'Nájezd proměněn', soMiss: 'Nájezd neproměněn', soWin: 'Vítězný nájezd' };
 const SCORED = new Set(['goal', 'soWin']);
 const inSo = (e) => e.type.startsWith('so');
@@ -15,7 +15,7 @@ function useCup(api, match) {
   useEffect(() => {
     let stop = false, to;
     const loop = async () => {
-      if (!document.hidden) try { const x = await api('GET', 'cup' + (match ? '?match=' + encodeURIComponent(match) : '')); if (!stop) setCup(x); } catch (e) {} // výpadek hlásí hlavní smyčka
+      if (!document.hidden) try { const x = await api('GET', 'cup' + (match ? '?match=' + encodeURIComponent(match) : '')); if (!stop) setCup({ ...x, asked: match }); } catch (e) {} // výpadek hlásí hlavní smyčka
       if (!stop) to = setTimeout(loop, 2000);
     };
     loop();
@@ -78,7 +78,7 @@ export function Turnaj({ api }) {
   if (open) {
     const m = cup.detail && cup.detail.id === open ? cup.detail : null;
     return html`<div><button class="zpatky" onClick=${() => show(null)}><${Ikona} id="zpet" />Zpět na turnaj</button>
-      ${m ? html`<h2 class="nadpis">${m.tag}${m.live ? ', hraje se' : ''}</h2><${Vysledek} m=${m} /><${Osa} m=${m} />` : html`<p role="status">Načítám zápas…</p>`}</div>`;
+      ${m ? html`<h2 class="nadpis">${m.tag}${m.live ? ', hraje se' : ''}</h2><${Vysledek} m=${m} /><${Osa} m=${m} />` : cup.asked === open ? html`<p>Tenhle zápas už v turnaji není, režie ho smazala.</p>` : html`<p role="status">Načítám zápas…</p>`}</div>`;
   }
   return html`<div>
     <div class="druhy">${[['tabulka', 'Tabulka'], ['pavouk', 'Pavouk'], ['vysledky', 'Výsledky']].map(([id, label]) => html`<button key=${id} class=${id === part ? 'on' : ''} aria-pressed=${id === part} onClick=${() => { setPart(id); scrollTo(0, 0); }}>${label}</button>`)}</div>

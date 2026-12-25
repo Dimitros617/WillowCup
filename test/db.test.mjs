@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, existsSync, readFileSync, readdirSync } from 'node
 import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { openStore } from '../db.mjs';
 
 const bytes = (s) => Readable.from([Buffer.from(s)]);
@@ -34,6 +35,19 @@ test('data přežijí zavření a mazání uklidí i soubory', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('databáze z dřívější verze dostane čas hry a dva zápisy téhož souboru se nepotkají', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'cup-'));
+  try {
+    let s = openStore(dir); s.close();
+    const old = new DatabaseSync(path.join(dir, 'willowcup.db')); old.exec('ALTER TABLE bets DROP COLUMN clock'); old.close();
+    s = openStore(dir);
+    s.addPlayer({ id: 'p', name: 'Eva', at: 1 }); s.addBet({ id: 'b', player: 'p', match: 'm', market: 'win', pick: 'h', stake: 10, odds: 2, at: 1, seen: 0, label: 'x', clock: 12.5 });
+    assert.equal(s.bets()[0].clock, 12.5);
+    await Promise.all([1, 2, 3].map(() => s.saveMedia('music1', 'music', 'x', 'audio/mpeg', [Buffer.from('abc')])));
+    assert.deepEqual(readdirSync(path.join(dir, 'files')), ['music1']);
+    s.deletePlayer('p'); assert.equal(s.bets().length + s.players().length, 0); s.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 test('přerušený zápis nenechá soubor ani záznam', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'cup-'));
   const s = openStore(dir);

@@ -1,5 +1,5 @@
 // Tablet: stejný panel jako na počítači, jen na dálku a bez obrazu.
-import { html, React, ReactDOM, onElement } from './lib.js';
+import { html, React, ReactDOM, onElement, Pojistka } from './lib.js';
 import { Panel } from './panel.js';
 
 const { useState, useEffect, useRef } = React;
@@ -73,7 +73,11 @@ function App() {
     return () => { clearInterval(watch); es.close(); };
   }, []);
   useEffect(() => {
+    let tabbing = false; // kdo chodí po tlačítkách Tabem, ten mezerníkem mačká je
+    const touch = () => { tabbing = false; }; addEventListener('pointerdown', touch, true);
     const key = (e) => {
+      if (e.key === 'Tab') tabbing = true;
+      if (e.key === ' ' && tabbing && e.target.tagName === 'BUTTON') return;
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.ctrlKey || e.altKey || e.metaKey || !ready.current) return;
       if (!/^( |[a-z0-9?ěščřžýáíé+]|F1|Escape)$/i.test(e.key)) return;
       e.preventDefault(); if (e.repeat) return;
@@ -81,7 +85,7 @@ function App() {
       else if (e.key === 'Escape' && document.querySelector('.napoveda dl')) setHelp(false);
       else send({ key: { key: e.key, code: e.code } });
     };
-    addEventListener('keydown', key); return () => removeEventListener('keydown', key);
+    addEventListener('keydown', key); return () => { removeEventListener('keydown', key); removeEventListener('pointerdown', touch, true); };
   }, []);
 
   // Soubor z tabletu se uloží rovnou na počítač.
@@ -109,4 +113,4 @@ function App() {
   return html`<div><${Panel} v=${v} />${wait}</div>`;
 }
 addEventListener('contextmenu', (e) => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); });
-ReactDOM.createRoot(document.getElementById('app')).render(html`<${App} />`);
+ReactDOM.createRoot(document.getElementById('app')).render(html`<${Pojistka}><${App} /></>`);
