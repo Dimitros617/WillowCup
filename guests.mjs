@@ -6,7 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import * as rules from './bets.mjs';
 import { pickOf } from './public/js/fun.js';
-import { standings, bracket } from './public/js/rules.js';
+import { standings, bracket, schedule } from './public/js/rules.js';
 
 const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/style.css', '/js/sazky.js': '/js/sazky.js', '/js/lib.js': '/js/lib.js', '/js/ikony.js': '/js/ikony.js', '/js/hokejista.js': '/js/hokejista.js', '/js/turnaj.js': '/js/turnaj.js' };
 // Režie na tabletu. Ovládat jde, jen když je to v nastavení zapnuté, viz dalka.mjs.
@@ -40,8 +40,11 @@ export function createGuests(store) {
     const matches = new Map(all.matches.map(m => [m.id, { ...m, saved: true }]));
     if (live && !matches.has(live.id)) matches.set(live.id, live);
     const bets = store.bets(), verdicts = store.verdicts(), decided = new Set(verdicts.map(v => v.market));
+    const m = live && !matches.get(live.id).saved ? live : null;
+    // Zápas vybraný ručně v režii má přednost před rozpisem.
+    const plan = schedule([...teams.values()], all.matches, m, s.prefs?.manual), su = s.setup;
     return snap = {
-      m: live && !matches.get(live.id).saved ? live : null, so: s.live?.so, on: s.prefs?.bets !== false, tablet: s.prefs?.tablet === true, manual: s.prefs?.manual || {}, teams, bets, verdicts, customs: store.customs().filter(c => !decided.has(rules.CUSTOM + c.id)), matches,
+      m, plan, next: m ? null : su?.own && teams.has(su.homeId) && teams.has(su.awayId) ? su : plan.next, so: s.live?.so, on: s.prefs?.bets !== false, tablet: s.prefs?.tablet === true, manual: s.prefs?.manual || {}, teams, bets, verdicts, customs: store.customs().filter(c => !decided.has(rules.CUSTOM + c.id)), matches,
       history: all.matches, rows: rules.accounts(store.players(), bets, (id) => matches.get(id), verdicts),
     };
   }
@@ -94,6 +97,7 @@ export function createGuests(store) {
     const d = data(), m = d.m, me = id ? mine(d, id) : null;
     return {
       match: m && { id: m.id, home: team(d, m.homeId), away: team(d, m.awayId), sh: m.sh, sa: m.sa, clock: Math.ceil(clock(m)), tag: m.tag, running: !!m.running && !silent(m), over: !!m.over, so: !!d.so && !d.so.done },
+      next: d.next && { home: team(d, d.next.homeId), away: team(d, d.next.awayId), tag: d.next.tag },
       on: d.on, markets: open(d, id), table: table(d), min: rules.MIN, delay: rules.DELAY,
       me: me && { name: me.name, balance: me.balance, loans: me.loans, won: me.won, lost: me.lost, net: me.net, open: me.open, broke: me.broke, waits: me.waits, bets: me.bets.slice(-30).reverse().map(({ match, market, by, ...b }) => ({ ...b, undo: b.state === 'open' ? undoSeconds(d, b.id) : 0 })) },
     };
@@ -107,7 +111,8 @@ export function createGuests(store) {
     return {
       byHand: !!(d.manual.order || Object.keys(d.manual.fix || {}).length),
       table: standings([...d.teams.values()], history, d.manual).map(({ id, logo, ...r }) => r),
-      bracket: bracket(history, d.m, d.manual.slots).map(({ match, homeId, awayId, ...g }) => ({ ...g, id: match?.id, sh: match?.sh, sa: match?.sa, home: match ? side(match, 'home') : homeId && team(d, homeId), away: match ? side(match, 'away') : awayId && team(d, awayId) })),
+      program: d.plan.program.map(({ match, homeId, awayId, tag, n, live, homeHint, awayHint }) => ({ n, tag, id: match?.id, sh: match?.sh, sa: match?.sa, live: !!live, homeHint, awayHint, home: match ? side(match, 'home') : homeId && team(d, homeId), away: match ? side(match, 'away') : awayId && team(d, awayId), next: !match && !!d.next && d.next.tag === tag && d.next.homeId === homeId && d.next.awayId === awayId })),
+      bracket: bracket(history, d.m, d.plan.slots).map(({ match, homeId, awayId, ...g }) => ({ ...g, id: match?.id, sh: match?.sh, sa: match?.sa, home: match ? side(match, 'home') : homeId && team(d, homeId), away: match ? side(match, 'away') : awayId && team(d, awayId) })),
       matches: [...history].reverse().map(brief),
       detail: m ? { ...brief(m), events: (m.events || []).map(e => ({ id: e.id, type: e.type, label: String(e.label || ''), clock: e.clock, period: e.period, side: e.side || null, sh: e.sh, sa: e.sa })) } : null,
     };

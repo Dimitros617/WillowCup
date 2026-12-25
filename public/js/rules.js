@@ -61,6 +61,58 @@ export function bracket(history, live, slots = {}) {
   return [s1, s2, bronze, final];
 }
 
+// Pořadí zbývajících zápasů skupiny, každý s každým jednou. Přednost má dvojice, která nehrála
+// v minulém zápase, pak ta s nejmíň zápasy a nejdelší pauzou. Domácí je ten, kdo jím byl míň.
+function groupOrder(ids, played) {
+  const n = Object.fromEntries(ids.map(id => [id, { games: 0, home: 0, last: -1 }])), left = [];
+  let at = 0;
+  const play = (h, a) => { for (const t of [n[h], n[a]]) if (t) { t.games++; t.last = at; } if (n[h]) n[h].home++; at++; };
+  const same = (g, a, b) => (g.homeId === a && g.awayId === b) || (g.homeId === b && g.awayId === a);
+  for (const g of played) play(g.homeId, g.awayId);
+  ids.forEach((a, i) => ids.slice(i + 1).forEach(b => { if (!played.some(g => same(g, a, b))) left.push([a, b]); }));
+  const out = [];
+  while (left.length) {
+    const rank = ([a, b]) => { const A = n[a], B = n[b], last = Math.max(A.last, B.last); return [at > 0 && last === at - 1 ? 1 : 0, A.games + B.games, last, A.last + B.last]; };
+    let best = 0, r = rank(left[0]);
+    for (let i = 1; i < left.length; i++) { const x = rank(left[i]), d = x.findIndex((v, k) => v !== r[k]); if (d >= 0 && x[d] < r[d]) { best = i; r = x; } }
+    const [a, b] = left.splice(best, 1)[0], [homeId, awayId] = n[b].home < n[a].home ? [b, a] : [a, b];
+    play(homeId, awayId); out.push({ tag: 'Skupina', homeId, awayId });
+  }
+  return out;
+}
+
+// Rozpis turnaje. Nikde se neukládá, vždy se spočítá z týmů a odehraných zápasů.
+// Po skupině: od čtyř týmů semifinále (1. se 4., 2. s 3.), o 3. místo a finále, jinak rovnou finále prvních dvou.
+export function schedule(teams, history, live, manual = {}) {
+  const ids = teams.map(t => t.id), all = live ? [...history, live] : history, count = ids.length * (ids.length - 1) / 2;
+  const semi = ['Semifinále 1', 'Semifinále 2'], played = (tag) => all.some(g => g.tag === tag), own = manual.slots || {};
+  const started = [...semi, 'O 3. místo', 'Finále'].some(played);
+  const group = started ? [] : groupOrder(ids, all.filter(g => g.tag === 'Skupina'));
+  const groupDone = started || (ids.length > 1 && !group.length && !live);
+  const four = ids.length > 3 || semi.some(played), table = standings(teams, history, manual).map(t => t.id), slots = { ...own };
+  if (groupDone && four) {
+    // Kdo už v semifinále je (odehrál ho, nebo ho nasadila režie), nesmí se nasadit podruhé.
+    const now = semi.map(tag => { const g = live && live.tag === tag ? live : history.findLast(x => x.tag === tag); return { homeId: null, awayId: null, ...(g ? { homeId: g.homeId, awayId: g.awayId } : own[tag]) }; });
+    const used = new Set(now.flatMap(g => [g.homeId, g.awayId]).filter(Boolean));
+    [[0, 'homeId', 0], [0, 'awayId', 3], [1, 'homeId', 1], [1, 'awayId', 2]].forEach(([s, side, place]) => {
+      if (now[s][side]) return;
+      const id = !used.has(table[place]) ? table[place] : table.find(x => !used.has(x));
+      if (id) { now[s][side] = id; used.add(id); }
+    });
+    semi.forEach((tag, i) => { slots[tag] = now[i]; });
+  } else if (groupDone) {
+    const f = own['Finále'] || {}, pick = (not) => table.find(id => id !== not) || null, homeId = f.homeId || pick(f.awayId);
+    slots['Finále'] = { homeId, awayId: f.awayId || pick(homeId) };
+  }
+  const hints = four ? { 'Semifinále 1': ['1. ze skupiny', '4. ze skupiny'], 'Semifinále 2': ['2. ze skupiny', '3. ze skupiny'], 'O 3. místo': ['Poražený ze semifinále 1', 'Poražený ze semifinále 2'], 'Finále': ['Vítěz semifinále 1', 'Vítěz semifinále 2'] } : { 'Finále': ['1. ze skupiny', '2. ze skupiny'] };
+  const over = history.some(g => g.tag === 'Finále');
+  const cup = over || ids.length < 2 ? [] : bracket(history, live, slots).filter(g => g.state === 'wait' && hints[g.tag]).map(({ tag, homeId, awayId }) => ({ tag, homeId, awayId, homeHint: hints[tag][0], awayHint: hints[tag][1] }));
+  const games = [...group, ...cup];
+  // Celý program i s odehranými zápasy, jak šly za sebou.
+  const program = [...all.filter(g => g.tag === 'Skupina' || hints[g.tag]).map(g => ({ tag: g.tag, homeId: g.homeId, awayId: g.awayId, match: g, live: g === live })), ...games].map((g, i) => ({ ...g, n: i + 1 }));
+  return { games, program, next: games.find(g => g.homeId && g.awayId && g.homeId !== g.awayId) || null, slots, over, total: count, left: group.length };
+}
+
 // Opravený zápas: po výměně týmů patří góly a další zápisy těm novým. name(id) vrací jméno týmu.
 export function correct(m, patch, name) {
   const out = { ...m, ...patch };

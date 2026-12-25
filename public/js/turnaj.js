@@ -71,8 +71,15 @@ function Pavouk({ games, onOpen }) {
     <div class="pav-bronz">${box(by['O 3. místo'])}</div>`;
 }
 
+// Celý program: odehrané zápasy s výsledkem, zbytek jak půjde za sebou.
+function Rozpis({ rows, onOpen }) {
+  const t = (x, hint) => html`<span class=${x ? '' : 'nevi'}><${Znak} t=${x || { color: '#B9C9D6' }} />${x ? x.name : hint}</span>`;
+  return html`<ol class="rozpis">${rows.map(g => html`<li key=${g.n} class=${g.live ? 'hraje' : g.next ? 'dalsi' : g.id ? 'hotovo' : ''}><button disabled=${!g.id} onClick=${() => onOpen(g.id)}>
+    <b>${g.n}.</b><div>${g.live || g.next || g.tag !== 'Skupina' ? html`<small>${[g.tag !== 'Skupina' && g.tag, g.live ? 'Hraje se' : g.next && 'Další na řadě'].filter(Boolean).join(', ')}</small>` : null}${t(g.home, g.homeHint)}${t(g.away, g.awayHint)}</div>${g.id ? html`<strong>${g.sh}<br />${g.sa}</strong>` : null}</button></li>`)}</ol>`;
+}
+
 export function Turnaj({ api }) {
-  const [part, setPart] = useState('tabulka'), [open, setOpen] = useState(null), cup = useCup(api, open);
+  const [part, setPart] = useState('rozpis'), [open, setOpen] = useState(null), cup = useCup(api, open);
   const show = (id) => { setOpen(id); scrollTo(0, 0); };
   if (!cup) return html`<p role="status">Načítám turnaj…</p>`;
   if (open) {
@@ -81,8 +88,9 @@ export function Turnaj({ api }) {
       ${m ? html`<h2 class="nadpis">${m.tag}${m.live ? ', hraje se' : ''}</h2><${Vysledek} m=${m} /><${Osa} m=${m} />` : cup.asked === open ? html`<p>Tenhle zápas už v turnaji není, režie ho smazala.</p>` : html`<p role="status">Načítám zápas…</p>`}</div>`;
   }
   return html`<div>
-    <div class="druhy">${[['tabulka', 'Tabulka'], ['pavouk', 'Pavouk'], ['vysledky', 'Výsledky']].map(([id, label]) => html`<button key=${id} class=${id === part ? 'on' : ''} aria-pressed=${id === part} onClick=${() => { setPart(id); scrollTo(0, 0); }}>${label}</button>`)}</div>
-    ${part === 'tabulka' ? html`<${Tabulka} rows=${cup.table} /><p>Výhra je za 2 body, remíza za 1. Počítají se jen zápasy ve skupině.${cup.byHand ? ' Tabulku upravila režie.' : ''}</p>`
+    <div class="druhy ctyri">${[['rozpis', 'Rozpis'], ['tabulka', 'Tabulka'], ['pavouk', 'Pavouk'], ['vysledky', 'Výsledky']].map(([id, label]) => html`<button key=${id} class=${id === part ? 'on' : ''} aria-pressed=${id === part} onClick=${() => { setPart(id); scrollTo(0, 0); }}>${label}</button>`)}</div>
+    ${part === 'rozpis' ? cup.program.length ? html`<${Rozpis} rows=${cup.program} onOpen=${show} />` : html`<p>Rozpis se tu ukáže, jakmile budou v turnaji aspoň dva týmy.</p>`
+      : part === 'tabulka' ? html`<${Tabulka} rows=${cup.table} /><p>Výhra je za 2 body, remíza za 1. Počítají se jen zápasy ve skupině.${cup.byHand ? ' Tabulku upravila režie.' : ''}</p>`
       : part === 'pavouk' ? html`<${Pavouk} games=${cup.bracket} onOpen=${show} /><p>Ťukni na odehraný zápas a uvidíš jeho průběh.</p>`
       : cup.matches.length ? cup.matches.map(m => html`<button class="zapas" key=${m.id} onClick=${() => show(m.id)}><small>${m.tag}, ${day(m.date)}${m.so ? ', po nájezdech' : ''}</small><${Vysledek} m=${m} /></button>`)
       : html`<p>Zatím se nic neodehrálo. První výsledek se tu objeví po konci zápasu.</p>`}

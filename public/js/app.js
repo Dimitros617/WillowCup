@@ -333,14 +333,14 @@ class App extends React.Component {
   // Délka v minutách, nebo null, když nejde použít.
   length() { const min = String(this.state.setup.min).trim(); return /^\d{1,2}$/.test(min) && Number(min) >= 1 && Number(min) <= 30 ? Number(min) : null; }
   startMatch() {
-    const su = this.state.setup, min = this.length();
+    const su = this.setup(), min = this.length();
     if (su.homeId === su.awayId || !min) return;
     const match = {
       id: 'm' + Date.now(), homeId: su.homeId, awayId: su.awayId, sh: 0, sa: 0, tag: su.tag,
       periods: 1, periodMin: min, period: 1,
       clock: min * 60, running: false, events: [], over: false, startedAt: Date.now(),
     };
-    this.setState({ match, postMatch: null, so: null, goalFlash: null, lastGoal: null, armed: null }, () => {
+    this.setState({ match, setup: { ...su, own: false }, postMatch: null, so: null, goalFlash: null, lastGoal: null, armed: null }, () => {
       this.persist();
       this.program.card(this.matchCard('ZAČÍNÁME', false), 4000);
       this.comment({ type: 'start' });
@@ -640,7 +640,16 @@ class App extends React.Component {
     this.setManual({ fix, order: order ? order.filter(known) : null });
     this.toast('Tabulka uložená'); return true;
   }
-  games() { return rules.bracket(this.state.history, this.state.match, this.state.manual.slots); }
+  plan(manual = this.state.manual) { return rules.schedule(this.state.teams, this.state.history, this.state.match, manual); }
+  games() { return rules.bracket(this.state.history, this.state.match, this.plan().slots); }
+  // Další zápas se předvyplní podle rozpisu. own znamená, že režie vybrala jiný.
+  setup(next = this.plan().next) {
+    const su = this.state.setup, same = next && ['homeId', 'awayId', 'tag'].every(k => su[k] === next[k]);
+    const own = !!su.own && !same && [su.homeId, su.awayId].every(id => this.state.teams.some(t => t.id === id));
+    return next && !own ? { min: su.min, homeId: next.homeId, awayId: next.awayId, tag: next.tag, own: false } : { ...su, own };
+  }
+  // Připraví libovolný zápas z rozpisu, třeba když tým zrovna chybí.
+  prepare({ homeId, awayId, tag }) { if (!this.state.match && homeId && awayId) this.put({ setup: { ...this.state.setup, homeId, awayId, tag, own: true }, tab: 'zapas' }); }
   setSlot(tag, side, id) {
     const slots = this.state.manual.slots || {};
     this.setManual({ slots: { ...slots, [tag]: { ...slots[tag], [side]: id || null } } });
@@ -653,8 +662,7 @@ class App extends React.Component {
   }
   // Připraví zápas z pavouka na záložce Zápas, kde se ještě vybere délka.
   prepareGame(tag) {
-    const g = this.games().find(x => x.tag === tag); if (!g || this.state.match || !g.homeId || !g.awayId) return;
-    this.put({ setup: { ...this.state.setup, homeId: g.homeId, awayId: g.awayId, tag }, tab: 'zapas' });
+    const g = this.games().find(x => x.tag === tag); if (g) this.prepare(g);
   }
   checkResult(p) {
     const known = (id) => this.state.teams.some(t => t.id === id) || this.state.history.some(h => h.homeId === id || h.awayId === id);
@@ -709,7 +717,8 @@ class App extends React.Component {
     const pref = (k, parse = x => x) => (e) => this.put({ [k]: parse(e.target.value) });
     const flip = (k) => () => this.put({ [k]: !st[k] });
     const setKey = (k) => (e) => this.setState({ [k]: e.target.value, ttsErr: null }, () => store.saveKeys({ oaiKey: this.state.oaiKey, elKey: this.state.elKey }));
-    const setSetup = (k) => (e) => this.put({ setup: { ...st.setup, [k]: e.target.value } });
+    const plan = this.plan(), su = this.setup(plan.next);
+    const setSetup = (k) => (e) => this.put({ setup: { ...su, own: su.own || k !== 'min', [k]: e.target.value } });
     let statusChip = '';
     if (m) {
       if (so && !so.done) statusChip = 'NÁJEZDY';
@@ -724,7 +733,7 @@ class App extends React.Component {
       return s;
     };
     const soW = rules.soWinner(so);
-    const slots = st.manual.slots || {}, auto = rules.bracket(st.history, m), name = (id) => id ? this.tName(id) : null;
+    const slots = st.manual.slots || {}, auto = rules.bracket(st.history, m, this.plan({ ...st.manual, slots: {} }).slots), name = (id) => id ? this.tName(id) : null;
     const plainMatch = ({ id, homeId, awayId, tag, sh, sa, so }) => ({ id, homeId, awayId, tag, sh, sa, so: !!so });
     const saved = st.camId && !st.cams.some(x => x.id === st.camId) ? [{ id: st.camId, label: (st.camLabel || 'Uložená kamera') + ' (nepřipojeno)' }] : [];
     const evSrc = m ? m.events : (st.postMatch ? st.postMatch.events : []);
@@ -807,9 +816,17 @@ class App extends React.Component {
       help: st.help, onHelp: () => this.setState({ help: !st.help }),
       // nový zápas
       hasMatch: !!m,
-      teamOpts: st.teams, tagOpts: TAGS, setup: st.setup,
+      program: plan.program.map(({ match: g, homeId, awayId, homeHint, awayHint, tag, live, n }) => ({
+        n, tag, live: !!live, done: !!g && !live, next: !m && !g && su.homeId === homeId && su.awayId === awayId && su.tag === tag,
+        home: g ? this.rec(g).homeName : name(homeId), away: g ? this.rec(g).awayName : name(awayId), homeHint, awayHint, homeColor: homeId ? this.tColor(homeId) : '#3A4E66', awayColor: awayId ? this.tColor(awayId) : '#3A4E66',
+        sh: g && g.sh, sa: g && g.sa, ready: !g && !m && !!homeId && !!awayId && homeId !== awayId, onPrepare: () => this.prepare({ homeId, awayId, tag }),
+      })),
+      nextLine: su.own || plan.next ? `${name(su.homeId)} – ${name(su.awayId)}` : '', nextTag: su.tag,
+      planLine: plan.next ? `${name(plan.next.homeId)} – ${name(plan.next.awayId)}` : '', planTag: plan.next ? plan.next.tag : '', planOver: plan.over, groupLeft: plan.left, groupTotal: plan.total,
+      onPlan: () => this.put({ setup: { ...st.setup, own: false } }),
+      teamOpts: st.teams, tagOpts: TAGS, setup: su,
       onSetupHome: setSetup('homeId'), onSetupAway: setSetup('awayId'), onSetupTag: setSetup('tag'), onSetupMin: setSetup('min'), onLength: (min) => this.put({ setup: { ...st.setup, min: String(min) } }),
-      onStartMatch: () => this.startMatch(), sameTeams: st.setup.homeId === st.setup.awayId, badLength: !this.length(),
+      onStartMatch: () => this.startMatch(), sameTeams: su.homeId === su.awayId, badLength: !this.length(),
       postLine: st.postMatch ? (r => r.homeName + ' ' + r.sh + ' : ' + r.sa + ' ' + r.awayName)(this.rec(st.postMatch)) : '',
       evLogOn: evSrc.length > 0, evRows: [...evSrc].reverse().map(e => ({ when: e.clock, label: e.label })),
       // turnaj

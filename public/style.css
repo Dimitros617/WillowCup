@@ -441,3 +441,21 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .tv-radky em{font-style:normal;color:#EDF3FA;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .tv-radky>div>b{text-align:center;color:#F4D998;}
 .tv-tabulka p{margin:0;font-size:32px;font-weight:600;letter-spacing:.5px;color:#B9C8DA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* Rozpis zápasů v režii. */
+.rozpis-rezie ol{list-style:none;margin:0;padding:0;}
+.rozpis-rezie li{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 8px;border-top:1px solid #1C2C40;font-size:16px;color:#EDF3FA;}
+.rozpis-rezie li>b{flex:none;width:30px;color:#8FA3BC;font-variant-numeric:tabular-nums;}
+.rozpis-rezie li>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 16px;}
+.rozpis-rezie li span{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere;}
+.rozpis-rezie li i{flex:none;width:6px;height:18px;border-radius:3px;}
+.rozpis-rezie .nevi{color:#8FA3BC;}
+.rozpis-rezie small{flex-basis:100%;font-size:13px;color:#8FA3BC;}
+.rozpis-rezie strong{white-space:nowrap;font-variant-numeric:tabular-nums;}
+.rozpis-rezie em{font-style:normal;font-size:13px;font-weight:700;color:#F4D998;white-space:nowrap;}
+.rozpis-rezie .hotovo{color:#9FB1C6;}
+.rozpis-rezie .dalsi,.rozpis-rezie .hraje{background:#1A2A3E;}
+.rozpis-rezie .b{flex:none;min-height:44px;}
+.mimo{align-items:center;}
+.mimo p{flex:1 1 200px;color:#F4D998;}
+.tv-tabulka .dalsi{font-size:40px;color:#F4D998;}
+.tv-tabulka .dalsi b{color:#F2F6FB;}

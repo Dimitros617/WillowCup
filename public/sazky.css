@@ -215,3 +215,15 @@ p{line-height:1.45;color:var(--tlum);margin:14px 0;}
   .branka{transform:scale(.7);transform-origin:50% 100%;margin-top:-20px;}
   .vysledek-stav{margin-top:10px;}
 }
+/* Rozpis turnaje. */
+.druhy.ctyri{grid-template-columns:repeat(4,1fr);gap:6px;}
+.druhy.ctyri button{padding:0 2px;font-size:15px;}
+.rozpis{list-style:none;margin:8px 0 0;padding:0;}
+.rozpis button{display:flex;align-items:center;gap:10px;width:100%;height:auto;min-height:60px;padding:10px 8px;border:none;border-bottom:2px solid #CFDEE8;border-radius:0;background:none;color:var(--text);text-align:left;font-size:17px;font-weight:600;opacity:1;}
+.rozpis b{flex:none;width:30px;color:var(--tlum);font-variant-numeric:tabular-nums;}
+.rozpis div{flex:1;min-width:0;}
+.rozpis span{display:flex;align-items:center;line-height:1.45;overflow-wrap:anywhere;}
+.rozpis small{display:block;color:var(--tlum);font-size:14px;}
+.rozpis .nevi,.rozpis .hotovo span{color:var(--tlum);font-weight:500;}
+.rozpis strong{text-align:right;line-height:1.45;font-variant-numeric:tabular-nums;}
+.rozpis .dalsi button,.rozpis .hraje button{background:#FFF;border-radius:12px;}

@@ -72,7 +72,7 @@ function Spot({ ad: { spot, step } }) {
 
 // Tabulka přes celou TV. Řádky vyplní výšku, písmo se řídí počtem týmů. Vedle QR kódu nechá místo.
 function Tabulka({ v }) {
-  const row = Math.min(92, Math.floor(640 / Math.max(1, v.standRows.length))), f = Math.min(46, Math.round(row * 0.6));
+  const row = Math.min(92, Math.floor(585 / Math.max(1, v.standRows.length))), f = Math.min(46, Math.round(row * 0.6));
   const cols = { gridTemplateColumns: [1.5, 0, 1.7, 1.7, 1.7, 1.7, 3.6, 1.9].map(x => x ? Math.round(x * Math.max(f, 26)) + 'px' : 'minmax(0,1fr)').join(' ') };
   return html`<div class="tv-tabulka" style=${{ paddingRight: v.qrCorner ? 272 : 50 }}>
     <h1><b>CC</b>PRŮBĚŽNÁ TABULKA</h1>
@@ -83,6 +83,7 @@ function Tabulka({ v }) {
         <i>${s.z}</i><i>${s.v}</i><i>${s.r}</i><i>${s.p}</i><i>${s.sk}</i><b>${s.b}</b>
       </div>`)}
     </div>
+    ${v.nextLine ? html`<p class="dalsi">Další${v.nextTag === 'Skupina' ? '' : ', ' + v.nextTag.toLowerCase()}: <b>${v.nextLine}</b></p>` : null}
     ${v.lastResultLine ? html`<p>${v.lastResultLine}</p>` : null}
   </div>`;
 }

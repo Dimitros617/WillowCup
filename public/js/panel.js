@@ -85,6 +85,22 @@ function Hra({ v, open }) {
   </div>`;
 }
 
+// Program turnaje. Bez all jen to, co se teprve bude hrát.
+function Rozpis({ v, all }) {
+  const wait = v.program.filter(g => !g.done), rows = all ? v.program : wait.slice(0, 5);
+  const tym = (name, hint, color) => html`<span class=${name ? '' : 'nevi'}><i style=${{ background: color }}></i>${name || hint}</span>`;
+  return html`<div class="karta rozpis-rezie">
+    <h2>${all ? 'Rozpis zápasů' : 'Co se bude hrát'}</h2>
+    ${all ? html`<p>${v.teamOpts.length < 2 ? 'Přidej aspoň dva týmy a rozpis se složí sám.' : `${v.teamOpts.length < 5 ? v.teamOpts.length + ' týmy' : v.teamOpts.length + ' týmů'}, každý s každým, pak ${v.teamOpts.length > 3 ? 'semifinále, o 3. místo a finále' : 'finále'}. Po změně týmů nebo výsledku se přepočítá sám.`}</p>` : null}
+    ${rows.length ? html`<ol>${rows.map(g => html`<li key=${g.n} class=${g.live ? 'hraje' : g.next ? 'dalsi' : g.done ? 'hotovo' : ''}>
+      <b>${g.n}.</b><div>${tym(g.home, g.homeHint, g.homeColor)}${tym(g.away, g.awayHint, g.awayColor)}${g.tag === 'Skupina' ? null : html`<small>${g.tag}</small>`}</div>
+      ${g.done || g.live ? html`<strong>${g.sh} : ${g.sa}</strong>` : null}${g.live ? html`<em>Hraje se</em>` : g.next ? html`<em>Další</em>` : null}
+      ${all && g.ready && !g.next ? html`<${B} onClick=${async () => { await g.onPrepare(); v.tabs.find(t => t.k === 'zapas').act(); }}>Hrát teď</>` : null}
+    </li>`)}</ol>` : html`<p>${v.planOver ? 'Turnaj je odehraný.' : 'Rozpis je prázdný.'}</p>`}
+    ${!all && wait.length > rows.length ? html`<p>Dál ještě ${wait.length - rows.length}, celý rozpis je v záložce Turnaj.</p>` : null}
+  </div>`;
+}
+
 function Priprava({ v }) {
   const teams = v.teamOpts.map(o => html`<option key=${o.id} value=${o.id}>${o.name}</option>`);
   return html`<div class="priprava">
@@ -109,7 +125,9 @@ function Priprava({ v }) {
     </div>
     <div class="sloupec">
       <div class="karta">
-        <h2>Nový zápas</h2>
+        <h2>Další zápas</h2>
+        ${v.setup.own && v.planLine ? html`<div class="rada mimo"><p>Vybráno ručně. Podle rozpisu je na řadě ${v.planLine}.</p><${B} onClick=${v.onPlan}>Vrátit podle rozpisu</></div>`
+          : html`<p>${v.planOver ? 'Turnaj je odehraný. Další zápas si vyber ručně.' : v.planTag === 'Skupina' ? `Vybráno podle rozpisu. Ve skupině zbývá ${v.groupLeft} z ${v.groupTotal}.` : v.planLine ? 'Vybráno podle rozpisu a výsledků.' : 'Vyber týmy.'}</p>`}
         <div class="dva">
           <label>Domácí<select value=${v.setup.homeId} onChange=${v.onSetupHome}>${teams}</select></label>
           <label>Hosté<select value=${v.setup.awayId} onChange=${v.onSetupAway}>${teams}</select></label>
@@ -121,6 +139,7 @@ function Priprava({ v }) {
         </div>
         <${B} cls="gold hlavni" disabled=${v.sameTeams || v.badLength} onClick=${v.onStartMatch}>${v.sameTeams ? 'Vyber dva různé týmy' : v.badLength ? 'Délka musí být 1 až 30 minut' : 'Zahájit zápas'}</>
       </div>
+      <${Rozpis} v=${v} />
       ${v.evLogOn ? html`<div class="karta">
         <h2>Záznam událostí</h2>
         <div class="log">${v.evRows.map((e, i) => html`<div key=${i}><time>${e.when}</time><span>${e.label}</span></div>`)}</div>
@@ -142,6 +161,7 @@ function Turnaj({ v, open }) {
         <button class="b" onClick=${tr.onEdit}>Upravit</button>
       </div>`)}
     </div>
+    <${Rozpis} v=${v} all />
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>TABULKA SKUPINY</div>
       <div style=${css(`display:grid;grid-template-columns:24px 1fr 30px 30px 30px 30px 62px 36px;padding:4px 2px;font-size:10.5px;font-weight:700;letter-spacing:1px;color:#8296AD;`)}>
@@ -180,7 +200,7 @@ function Turnaj({ v, open }) {
     </div>
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>HISTORIE ZÁPASŮ</div>
-      <${B} disabled=${v.teamOpts.length < 2} onClick=${() => open({ kind: 'new', game: { homeId: v.setup.homeId, awayId: v.setup.awayId, tag: 'Skupina', sh: 0, sa: 0, so: false } })}>Dopsat výsledek ručně</>
+      <${B} disabled=${v.teamOpts.length < 2} onClick=${() => open({ kind: 'new', game: { homeId: v.setup.homeId, awayId: v.setup.awayId, tag: v.setup.tag, sh: 0, sa: 0, so: false } })}>Dopsat výsledek ručně</>
       ${v.histEmpty ? html`<div style=${css(`font-size:13px;color:#8296AD;`)}>Zatím žádný odehraný zápas.</div>` : null}
       ${v.histRows.map((h, i) => html`<${Fragment} key=${i}>
         <div style=${css(`display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #14243A;`)}>

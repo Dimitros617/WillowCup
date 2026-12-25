@@ -37,7 +37,7 @@ function Hlava({ v }) {
   const state = m && (m.so ? 'Nájezdy' : m.over ? 'Konec' : `Zbývá ${time(m.clock)}`);
   const team = (t) => html`${t.logo ? html`<span class="logo-tymu"><img src=${'files/' + t.logo} alt="" /></span>` : null}<span>${t.name}</span>`;
   return html`<div class="hlava">
-    ${m ? html`<div class="skore"><div>${team(m.home)}</div><div class="stav-hry"><b>${m.sh} : ${m.sa}</b><small>${state}</small></div><div>${team(m.away)}</div></div>` : html`<div class="skore nic">Teď se nehraje</div>`}
+    ${m ? html`<div class="skore"><div>${team(m.home)}</div><div class="stav-hry"><b>${m.sh} : ${m.sa}</b><small>${state}</small></div><div>${team(m.away)}</div></div>` : html`<div class="skore nic">${v.next ? `Další zápas: ${v.next.home.name} – ${v.next.away.name}` : 'Teď se nehraje'}</div>`}
     ${me ? html`<div class="ucet"><span>${me.name}</span><span><b>${num(me.balance)}</b> ${mince(me.balance)}</span></div>` : null}
   </div>`;
 }

@@ -39,6 +39,12 @@ V záložce **Turnaj** klikni u týmu na **Upravit**. Barvu vybereš z nabídky 
 
 Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V repozitáři nejsou, patří klubům.
 
+## Rozpis zápasů
+
+Zadej týmy v záložce **Turnaj** a celý program je hotový: každý s každým, pak semifinále (1. se 4., 2. s 3.), zápas o 3. místo a finále. U dvou a tří týmů jde skupina rovnou do finále. Pořadí se skládá tak, aby tým pokud možno nehrál dvakrát po sobě.
+
+Další zápas je v záložce **Zápas** vždycky předvyplněný, stačí **Zahájit zápas**. Když někdo chybí, vyber v rozpisu jiný zápas přes **Hrát teď** a zbytek se přeskládá sám. Rozpis vidí i hosté na mobilu v **Turnaj**, další zápas je i pod tabulkou na TV. První zápas play-off skupinu uzavře, i kdyby v ní něco chybělo.
+
 ## Ruční opravy
 
 Když se něco pokazí, jde to opravit rukou na počítači i na tabletu:
@@ -46,7 +52,7 @@ Když se něco pokazí, jde to opravit rukou na počítači i na tabletu:
 - **Rozehraný zápas:** **Opravit zápas** změní skóre, zbývající čas, týmy i fázi. Nastavený čas nebo **+10 s** znovu otevře zápas ukončený omylem.
 - **Odehraný zápas:** v záložce **Turnaj** u zápasu **Opravit**. Tabulka, pavouk i sázky na vítěze a výsledek se přepočítají. **Dopsat výsledek ručně** přidá zápas, který se hrál mimo aplikaci.
 - **Tabulka:** **Upravit tabulku** přepíše kterékoli číslo a šipkami složí vlastní pořadí. Další zápasy se k upraveným číslům přičtou, ruční pořadí ale nezmění. Vše vrátí **Zrušit ruční úpravy**.
-- **Pavouk:** ke každému zápasu play-off jde vybrat týmy, nebo nasadit semifinále podle tabulky (1. se 4., 2. s 3.). **Připravit zápas** ho předvyplní na záložce **Zápas**, **Zapsat výsledek** ho rovnou uloží.
+- **Pavouk:** po skupině se nasadí sám. Ke každému zápasu play-off jde vybrat jiné týmy, nebo nasadit semifinále podle tabulky dřív, než skupina skončí. **Připravit zápas** ho předvyplní na záložce **Zápas**, **Zapsat výsledek** ho rovnou uloží.
 
 ## Ovládání z tabletu
 
@@ -58,7 +64,7 @@ Heslo tu není: ovládat může každý, kdo je na stejné Wi-Fi a zná adresu. 
 
 Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezdívku. Dostane 1 000 VrbCoinů a sází na vítěze, góly i vlastní tip na konečný výsledek, nebo na věci kolem stolu: kdo se vymluví na hřiště, poleze pod stůl nebo rozlije pití. Je to jen hra, VrbCoiny nejdou koupit ani vyměnit za peníze.
 
-- **Průběh a turnaj:** v **Průběh** je časová osa zápasu, v **Turnaj** tabulka, pavouk a výsledky. Ťuknutí na odehraný zápas ukáže jeho průběh.
+- **Průběh a turnaj:** v **Průběh** je časová osa zápasu, v **Turnaj** rozpis, tabulka, pavouk a výsledky. Ťuknutí na odehraný zápas ukáže jeho průběh.
 - **QR kód v rohu TV:** v záložce **Sázky** nastavíš **Pořád**, **Mimo hru** nebo **Vypnuto**.
 - **Kurzy** se mění podle skóre, zbývajícího času, dřívějších výsledků a sázek ostatních. Platí kurz z chvíle vsazení. Vlastní vklady host ve svém kurzu nevidí, na televizi se proto může o kousek lišit.
 - **Nechtěná sázka:** v **Moje sázky** jde do minuty zrušit a vrátí se celý vklad. Neplatí, když od vsazení uběhly víc než 3 sekundy hry nebo se stalo něco, co mění její šance.
