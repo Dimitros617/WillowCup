@@ -151,6 +151,7 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 /* YouTube */
 .yt-cela iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
 .yt-hudba{position:absolute;right:28px;bottom:104px;z-index:9;width:384px;background:#0E1D30;border:2px solid #D9A441;border-radius:8px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.6);}
+.yt-hudba.ceka{z-index:0;opacity:0;pointer-events:none;}
 .yt-hudba iframe,.yt-hudba div{display:grid;place-items:center;width:100%;height:216px;border:0;color:#8FA3BC;font:700 26px 'Barlow Condensed',sans-serif;}
 .yt-hudba p{margin:0;padding:7px 12px;font-size:17px;font-weight:600;color:#F2F6FB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .yt-form input{flex:1;min-width:0;min-height:48px;padding:0 12px;border-radius:8px;border:1px solid #2A3E58;background:#0F1B2A;color:#E8EEF6;font-size:15px;}

@@ -194,7 +194,7 @@ export function Stage({ v, main }) {
         <div style=${css(`position:absolute;top:18px;left:18px;background:#D9A441;color:#0A1524;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:3px;`)}>REKLAMNÍ PŘESTÁVKA</div>
       </div>
     ` : null}
-    ${v.ytMusic ? html`<div class="yt-hudba">${main ? html`<${Youtube} key=${v.ytMusic.no} ...${v.ytMusic} />` : html`<div><${Ikona} id=nota />HRAJE NA TV</div>`}<p><${Ikona} id=nota />${v.ytMusic.name}</p></div>` : null}
+    ${[v.ytMusic, main && v.ytNext].filter(Boolean).map(y => html`<div key=${y.no} class=${'yt-hudba' + (y.waiting ? ' ceka' : '')} aria-hidden=${!!y.waiting}>${main ? html`<${Youtube} ...${y} />` : html`<div><${Ikona} id=nota />HRAJE NA TV</div>`}<p><${Ikona} id=nota />${y.name}</p></div>`)}
     ${v.showStart ? html`
       <div style=${css(`position:absolute;inset:0;z-index:8;background:radial-gradient(ellipse at 50% 35%,#0E1E33 0%,#060B13 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;`)}>
         <div style=${css(`width:88px;height:88px;border-radius:14px;background:#D9A441;color:#0A1524;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:42px;box-shadow:0 14px 50px rgba(217,164,65,.35);`)}>CC</div>

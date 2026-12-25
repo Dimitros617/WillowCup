@@ -1,5 +1,6 @@
 // Hudba, siréna, zvuk přechodu a hlas komentátora.
 import { trackUrl, isReady, prepareTracks } from './music.js';
+import { pick, played } from './fronta.js';
 
 export class Sound {
   constructor(app) {
@@ -8,6 +9,9 @@ export class Sound {
     this.voices = new Map(); // text → Promise<Blob>, předpřipravené hlášky
     this.speaking = false;
     this.broken = new Set();
+    this.recent = []; // naposledy hrané, nejnovější první
+    this.next = null; // vybraná další skladba
+    this.frames = 0; this.offlineTo = 0;
     this.shout = new Audio('/audio/gol.mp3'); this.shout.preload = 'auto';
     this.music.onended = () => this.ended();
     prepareTracks();
@@ -106,8 +110,12 @@ export class Sound {
   async play(t) {
     const no = this.playNo = (this.playNo || 0) + 1;
     if (t.yt && !this.app.screenOn()) { this.app.toast('Pro YouTube otevři TV okno'); return; }
-    this.last = t.id; this.waiting = !!t.yt;
-    this.app.setState({ nowPlaying: t.name, ytMusic: t.yt ? { video: t.yt, no, cut: this.app.state.cuts[t.yt] } : null });
+    this.last = t.id; this.waiting = !!t.yt; this.recent = played(this.recent, t.id);
+    // Připravené video se jen odkryje, stejné číslo udrží jeho rám.
+    const { ytNext, cuts } = this.app.state, prepared = !!(this.next && this.next.id === t.id);
+    if (prepared) this.next = null;
+    this.app.setState({ nowPlaying: t.name, ...(prepared ? { ytNext: null } : {}),
+      ytMusic: t.yt ? (prepared && ytNext && ytNext.cut === cuts[t.yt] ? ytNext : { video: t.yt, no: ++this.frames, cut: cuts[t.yt] }) : null });
     if (t.yt) { clearInterval(this.fade); this.fade = null; this.music.pause(); return; }
     try {
       const url = await trackUrl(t);
@@ -127,11 +135,28 @@ export class Sound {
     this.broken.add(this.last); this.ended(); this.waiting = false;
     if (retry && this.app.state.autoDJ) this.playRandom(); // přerušení nezůstane bez hudby
   }
+  playable() { return this.app.allTracks().filter(t => !this.broken.has(t.id) && (!t.yt || this.app.screenOn())); }
+  choose(ts) { const now = ts.filter(isReady); return pick(now.length ? now : ts, this.recent); } // připravená skladba začne hned
   playRandom() {
-    const ts = this.app.allTracks().filter(t => !this.broken.has(t.id) && (!t.yt || this.app.screenOn())); if (!ts.length) return;
-    const next = ts.length > 1 ? ts.filter(t => t.id !== this.last) : ts;
-    const now = next.filter(isReady), pool = now.length ? now : next; // připravená skladba začne hned
-    this.play(pool[Math.floor(Math.random() * pool.length)]);
+    const ts = this.playable(), t = (this.next && ts.find(x => x.id === this.next.id)) || this.choose(ts);
+    if (t) this.play(t);
+  }
+  // Drží připravenou další skladbu. Volá se po každé změně stavu, takže si sama všimne
+  // smazané skladby, změněného refrénu i zavřené TV.
+  prepareNext() {
+    if (this.waiting) return; // nejdřív ať se rozjede ta, co má hrát teď
+    const { ytNext, cuts } = this.app.state;
+    let ts = this.playable();
+    if (this.next && ts.some(t => t.id === this.next.id) && (!this.next.yt || (ytNext && ytNext.cut === cuts[this.next.yt]))) return;
+    if (Date.now() < this.offlineTo) ts = ts.filter(t => !t.yt);
+    const t = this.next = this.choose(ts);
+    if (t && t.yt) this.app.setState({ ytNext: { video: t.yt, no: ++this.frames, cut: cuts[t.yt] } });
+    else if (ytNext) this.app.setState({ ytNext: null });
+  }
+  nextFailed(offline) {
+    if (offline) this.offlineTo = Date.now() + 60000; // bez internetu se zatím chystá místní hudba
+    else if (this.next) this.broken.add(this.next.id);
+    this.next = null; this.app.setState({ ytNext: null });
   }
   stopMusic() {
     this.waiting = false;

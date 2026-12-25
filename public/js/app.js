@@ -51,7 +51,7 @@ class App extends React.Component {
       commentary: { text: 'Vítejte u živého přenosu turnaje ChristmasCup!' }, goalFlash: null,
       // co běží na TV, viz program.js
       replay: null, reel: null, ad: null, card: null, scene: null, intermission: false, wipe: null, countdown: null,
-      tracks: media('music'), vids: media('ad'), nowPlaying: null, ytMusic: null, uploading: 0, ytBusy: null, ytErr: {},
+      tracks: media('music'), vids: media('ad'), nowPlaying: null, ytMusic: null, ytNext: null, uploading: 0, ytBusy: null, ytErr: {},
       guests: { lan: false, err: null, urls: [], markets: [], table: [], pending: [], decided: [] }, guestUrl: null,
     };
     this.sound = new Sound(this);
@@ -85,7 +85,7 @@ class App extends React.Component {
     this.keepAwake();
     document.addEventListener('visibilitychange', () => this.keepAwake());
   }
-  componentDidUpdate() { this.remote.publish(this.vals); }
+  componentDidUpdate() { this.remote.publish(this.vals); this.sound.prepareNext(); }
   // Soubor nahraný z tabletu.
   mediaAdded(m) { const key = m.kind === 'ad' ? 'vids' : 'tracks'; this.setState(s => ({ [key]: [...s[key], mediaItem(m)] })); }
   // Kurzy a pořadí sázkařů počítá server, sem se jen načítají.
@@ -642,6 +642,7 @@ class App extends React.Component {
       onTable: () => program.table(), onAd: () => this.randomAd(), hasAds: this.allAds().length > 0, spot: st.ad && st.ad.spot ? st.ad : null,
       ytAd: st.ad && st.ad.video ? { ...st.ad, volume: st.musicVol, bind: () => {} } : null,
       ytMusic: st.ytMusic ? { ...st.ytMusic, name: st.nowPlaying, volume: sound.level(), bind: (f) => { sound.ytVolume = f; }, onPlaying: () => { sound.waiting = false; }, onEnd: () => sound.ended(), onError: (why) => sound.ytFailed(why) } : null,
+      ytNext: st.ytNext ? { ...st.ytNext, waiting: true, name: '', volume: 0, bind: () => {}, onPlaying: () => {}, onEnd: () => {}, onError: (why, offline) => sound.nextFailed(offline) } : null,
       // zápas
       mainStep: this.mainStep(), onMoment: () => this.moment(), onUndo: () => this.undo(), lastEvent: last ? last.label : '',
       onGoalH: () => this.goal('h'), onGoalA: () => this.goal('a'), onQuick: (t, l) => this.quickEvent(t, l),
