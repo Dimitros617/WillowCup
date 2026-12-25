@@ -18,7 +18,7 @@ for (const f of ['administrace', 'panel', 'upravy', 'stage', 'teams', 'fun', 'sc
 PAGES['/administrace'] = '/administrace.html';
 const ASSETS = /^\/(fonts\/[\w-]+\.woff2|js\/reklamy\/\w+\.js|vendor\/[\w.-]+\.js)$/;
 const MAX_PLAYERS = 100, MAX_PER_DEVICE = 5;
-const MAX_PHOTO = 8e6, MAX_WRONG = 10, WRONG_FOR = 300000;
+const MAX_PHOTO = 8e6, PHOTO_TIME = 60000, MAX_WRONG = 10, WRONG_FOR = 300000;
 const LONG_UPLOAD = 3600000; // velké video z tabletu jde přes Wi-Fi i desítky minut
 const clean = (x) => String(x ?? '').normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim();
 const oops = (text) => Object.assign(new Error(text), { user: true });
@@ -177,7 +177,11 @@ export function createGuests(store) {
     return songGroups(tracks, all.state?.prefs?.cuts || {}, TRACKS);
   }
   // Týmy patří režii, sem se úprava jen předá. Hotovo je, až se vrátí uložená.
-  async function change(id, patch, files) {
+  // Kód mohla režie zrušit, zatímco se nahrávala fotka nebo hledala píseň.
+  function still(t) { if (data().teams.get(t.id)?.code !== t.code) throw Object.assign(oops('Kód týmu už neplatí.'), { code: 403 }); }
+  async function change(team, patch, files) {
+    still(team);
+    const { id } = team;
     if (!files.team({ id, patch })) throw oops('Na počítači není otevřená režie, zkus to za chvíli.');
     const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
     for (let i = 0; i < 50; i++) {
@@ -211,21 +215,24 @@ export function createGuests(store) {
       catch (e) { throw oops('Píseň se nepodařilo nastavit: ' + e.message + '.'); }
     }
     if (!Object.keys(patch).length) throw oops('Není co uložit.');
-    const out = await change(t.id, patch, files);
-    if (patch.photo === null) tidy(t.photo);
-    return out;
+    try { return await change(t, patch, files); }
+    finally { if ('photo' in patch) tidy(t.photo); if ('logo' in patch) { tidy(patch.logo); tidy(t.logo); } }
   }
-  // Fotka, kterou už žádný tým nemá, na disku zbytečně nezůstane.
-  function tidy(id) { if (id && ![...data().teams.values()].some(t => t.photo === id)) store.deleteMedia(id); }
+  // Obrázek, který už nikdo nemá, na disku zbytečně nezůstane. Logo smazaného týmu drží ještě jeho zápasy.
+  function tidy(id) {
+    const d = data(), used = (m) => m && (m.homeLogo === id || m.awayLogo === id);
+    if (id && ![...d.teams.values()].some(t => t.photo === id || t.logo === id) && !used(d.m) && !d.history.some(used)) store.deleteMedia(id);
+  }
   async function upload(t, req, what, files) {
     const parts = []; let size = 0;
-    for await (const c of req) { size += c.length; if (size > MAX_PHOTO) throw oops('Obrázek je moc velký.'); parts.push(c); }
+    const late = setTimeout(() => req.destroy(), PHOTO_TIME);
+    try { for await (const c of req) { size += c.length; if (size > MAX_PHOTO) throw oops('Obrázek je moc velký.'); parts.push(c); } } finally { clearTimeout(late); }
     const file = Buffer.concat(parts), type = imageType(file), logo = what === 'logo';
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(type)) throw oops('Tohle není fotka, zkus jinou.');
     const id = (logo ? 'logo-' : 'foto-') + createHash('sha256').update(file).digest('hex').slice(0, 24);
+    still(t);
     await store.saveMedia(id, logo ? 'logo' : 'foto', logo ? 'logo' : 'foto', type, [file]);
-    if (logo) return change(t.id, { logo: id }, files);
-    try { return await change(t.id, { photo: id }, files); } finally { tidy(id); if (t.photo !== id) tidy(t.photo); }
+    try { return await change(t, { [logo ? 'logo' : 'photo']: id }, files); } finally { tidy(id); tidy(logo ? t.logo : t.photo); }
   }
 
   async function body(req) {

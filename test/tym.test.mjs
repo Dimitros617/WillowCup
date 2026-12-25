@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
 import { openStore } from '../db.mjs';
 import { createGuests } from '../guests.mjs';
 import { withCodes, newCode, CATALOG } from '../public/js/teams.js';
@@ -46,6 +47,16 @@ test('tým se kódem přihlásí a upraví jen sebe, přes režii', async () => 
     for (const b of ['<svg onload=alert(1)>', '<html>']) assert.equal((await photo(Buffer.from(b))).code, 400);
     assert.equal((await fetch(U + 'files/' + two)).status, 200);
     assert.equal((await edit({ photo: null })).json.photo, null); assert.ok(!existsSync(store.file(two)));
+    // Vlastní logo se po výměně smaže, jen dokud ho nedrží odehraný zápas.
+    const logo = async (n) => (await call('POST', 'api/tym/obrazek?co=logo', { code: '1234', body: png(n) })).json.logo;
+    const l1 = await logo(3), l2 = await logo(4); assert.deepEqual([existsSync(store.file(l1)), existsSync(store.file(l2))], [false, true]);
+    store.saveMatch('z1', { id: 'z1', homeId: 'x', awayId: 'b', homeName: 'X', awayName: 'B', homeLogo: l2, sh: 1, sa: 0 }); g.touched();
+    await logo(5); assert.ok(existsSync(store.file(l2)));
+    // Kód zrušený během nahrávání už nic nezmění.
+    const r = http.request(U + 'api/tym/obrazek?co=foto', { method: 'POST', headers: { 'X-Tym': '1234' } }), answer = new Promise((ok, no) => { r.on('response', ok); r.on('error', no); });
+    r.write(png(6).subarray(0, 5)); await new Promise(ok => setTimeout(ok, 60)); teams[0].code = '4444'; save(); r.end(png(6).subarray(5));
+    const res = await answer; res.resume(); assert.equal(res.statusCode, 403); assert.equal(teams[0].photo, null);
+    teams[0].code = '1234'; save();
     assert.equal(teams[1].name, 'Medvědi'); assert.equal(teams[0].code, '1234');
     open = false; assert.match((await edit({ name: 'Nikdo' })).json.error, /režie/);
     // Hádání kódu se po deseti pokusech zastaví, i kdyby pak padl správný.
