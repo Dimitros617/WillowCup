@@ -35,7 +35,14 @@ function Save-State($s) {
 function Undo-Changes {
     $s = Read-State
     if (Test-Rule) { Remove-NetFirewallRule -DisplayName $rule }
-    foreach ($n in $s.disabled) { Enable-NetFirewallRule -Name $n -ErrorAction SilentlyContinue }
+    # Soubor muze prepsat i program bez prav spravce, proto se zapne jen skutecne
+    # blokujici pravidlo pro Node.js a nic jineho.
+    foreach ($n in $s.disabled) {
+        if ($n -match '[*?]') { continue }
+        $r = Get-NetFirewallRule -Name $n -ErrorAction SilentlyContinue
+        if (-not $r -or $r.Direction -ne 'Inbound' -or $r.Action -ne 'Block') { continue }
+        if (($r | Get-NetFirewallApplicationFilter).Program -like '*\node.exe') { Enable-NetFirewallRule -Name $n }
+    }
     if (Test-Path $stateFile) { Remove-Item $stateFile -Force }
 }
 
@@ -73,7 +80,7 @@ if ($Hold) {
         $s.disabled = @(@($s.disabled) + @($blocks | ForEach-Object { $_.Name }) | Where-Object { $_ } | Select-Object -Unique)
         Save-State $s
         if (-not (Test-Rule)) {
-            New-NetFirewallRule -DisplayName $rule -Direction Inbound -Protocol TCP -LocalPort $port -Action Allow -Profile Any -RemoteAddress LocalSubnet | Out-Null
+            New-NetFirewallRule -DisplayName $rule -Direction Inbound -Protocol TCP -LocalPort $port -Program $Node -Action Allow -Profile Any -RemoteAddress LocalSubnet | Out-Null
         }
         foreach ($b in $blocks) { Disable-NetFirewallRule -Name $b.Name }
         if (-not (Test-Open)) { throw 'pravidlo se nepodarilo nastavit' }

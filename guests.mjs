@@ -72,7 +72,7 @@ export function createGuests(store) {
     if (!p) throw oops('Tahle sázka už je zavřená.');
     if (!Number.isInteger(stake) || stake < rules.MIN) throw oops(`Nejmenší sázka je ${rules.MIN} VrbCoinů.`);
     if (stake > me.balance) throw oops('Tolik VrbCoinů nemáš.');
-    if (!(p.odds >= Number(odds) * 0.95)) throw oops(`Kurz se mezitím změnil na ${p.odds.toFixed(2).replace('.', ',')}. Potvrď sázku znovu.`);
+    if (!(p.odds >= Number(odds) * 0.95)) throw oops(`Kurz se mezitím změnil na 1 : ${String(p.odds).replace('.', ',')}. Potvrď sázku znovu.`);
     store.addBet({ id: randomUUID(), player: id, match: d.m.id, market, pick, stake, odds: p.odds, at: Date.now(), seen: rules.lastSeen(d.m), label: `${k.title}: ${p.label}` });
     snap = null;
     return view(id);

@@ -40,7 +40,7 @@ class App extends React.Component {
       setup: saved.setup || { homeId: 't1', awayId: 't2', tag: 'Skupina', periods: '3', min: '5' },
       history: boot.matches, clips: boot.clips,
       match, so: live.so || null, postMatch: live.postMatch || null, lastGoal: live.lastGoal || null,
-      tab: 'zapas', help: false, edit: null, armed: null, toast: match ? 'Pokračujeme v rozehraném zápase' : null, notice: null, saveErr: null, aiErr: null, ttsErr: null,
+      tab: 'zapas', help: false, fun: false, edit: null, armed: null, toast: match ? 'Pokračujeme v rozehraném zápase' : null, notice: null, saveErr: null, aiErr: null, ttsErr: null,
       tvDoc: null, tvRoot: null,
       stream: null, camErr: null, cams: [], outs: [], outErr: null,
       commentary: { text: 'Vítejte u živého přenosu turnaje ChristmasCup!' }, goalFlash: null,
@@ -128,7 +128,7 @@ class App extends React.Component {
       '1': () => this.program.replay(5), '2': () => this.program.replay(10), '3': () => this.program.replay(15),
       's': () => this.program.toggleSlow(), 'n': () => this.program.skipNow(),
       'x': () => this.moment(), 'z': () => this.undo(),
-      'v': () => this.playSummary(), 't': () => this.program.table(), 'b': () => this.program.bets(), 'r': () => this.randomAd(), 'm': () => this.sound.toggleMusic(),
+      'v': () => this.playSummary(), 't': () => this.program.table(), 'b': () => this.program.bets(), 'p': () => this.toggleFun(), 'r': () => this.randomAd(), 'm': () => this.sound.toggleMusic(),
       'escape': () => this.back(), '?': () => this.setState({ help: !this.state.help }),
     }[k];
     if (!act || (this.state.edit && k !== 'escape')) return; // v editoru týmu zkratky neplatí
@@ -137,6 +137,7 @@ class App extends React.Component {
   }
   back() {
     if (this.state.edit) this.setState({ edit: null });
+    else if (this.state.fun) this.setState({ fun: false });
     else if (this.state.help) this.setState({ help: false });
     else if (this.state.countdown) this.setState({ countdown: null });
     else if (this.program.busy) this.program.live();
@@ -295,6 +296,14 @@ class App extends React.Component {
     m.running = false;
     this.addEvent(type, label, extra);
     this.comment({ type, label });
+  }
+  toggleFun() { if (this.state.match) this.setState({ fun: !this.state.fun }); }
+  funEvent(f, side) {
+    const m = this.state.match; if (!m) return;
+    const teamName = this.tName(side === 'h' ? m.homeId : m.awayId);
+    this.addEvent(f.type, f.name + ': ' + teamName, { side });
+    this.setState({ fun: false }); this.toast(f.name + ': ' + teamName);
+    this.comment({ type: f.type, teamName });
   }
   moment() {
     if (!this.state.match) return;
@@ -576,6 +585,7 @@ class App extends React.Component {
       qrCorner: !!guests.url && st.bets && !(m && m.running) && !(so && !so.done) && !st.goalFlash && !program.busy,
       onBets: () => program.bets(), betsOn: st.bets, onBetsOn: flip('bets'), onGuestUrl: (e) => this.setState({ guestUrl: e.target.value }),
       onClearGuests: () => this.clearGuests(), clearGuestsLabel: st.armed === 'guests' ? 'Opravdu smazat sázkaře i sázky?' : 'Smazat všechny sázkaře',
+      funOn: st.fun && !!m, onFun: () => this.toggleFun(), onFunPick: (f, side) => this.funEvent(f, side),
       onOut: (side) => this.quickEvent('out', 'Puk mimo: ' + (side === 'h' ? hn : an), { side }),
       onCeremony: () => program.ceremony(), finalDone: !!lastH && lastH.tag === 'Finále',
       // ovládání programu

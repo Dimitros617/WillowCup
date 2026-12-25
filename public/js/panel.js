@@ -1,6 +1,7 @@
 import { html, css, Fragment, React } from './lib.js';
 import { Stage, Logo } from './stage.js';
 import { CATALOG, findTeams } from './teams.js';
+import { FUN } from './fun.js';
 import { Qr, short, signed } from './scenes.js';
 
 const QUICK = [
@@ -10,7 +11,7 @@ const QUICK = [
 const KEYS = [
   ['Mezerník', 'Spustit / přerušit čas, další třetina'], ['A', 'Gól domácí'], ['L', 'Gól hosté'], ['X', 'Zajímavý moment'], ['Z', 'Vrátit poslední zápis'],
   ['1 2 3', 'Replay 5, 10, 15 sekund'], ['S', 'Zpomalit replay'], ['V', 'Souhrn'], ['N', 'Další záběr v souhrnu'], ['Esc', 'Zpět na kameru'],
-  ['T', 'Tabulka na TV'], ['B', 'Sázky na TV'], ['R', 'Reklama'], ['M', 'Hudba'], ['?', 'Tato nápověda'],
+  ['T', 'Tabulka na TV'], ['B', 'Sázky na TV'], ['P', 'Perličky'], ['R', 'Reklama'], ['M', 'Hudba'], ['?', 'Tato nápověda'],
 ];
 
 // Na světlé barvě týmu tmavé písmo, jinak bílé.
@@ -32,7 +33,8 @@ function Hra({ v }) {
     <div class="sl">
       <${Goal} name=${v.homeName} color=${v.homeColor} logo=${v.homeLogo} k="A" act=${v.onGoalH} />
       <div class="mrizka">
-        ${QUICK.map(([t, l]) => html`<${B} key=${t} cls=${t === 'timeout' ? 'siroke' : ''} onClick=${() => v.onQuick(t, l)} title="Zastaví čas a zapíše událost">${l}</>`)}
+        ${QUICK.map(([t, l]) => html`<${B} key=${t} onClick=${() => v.onQuick(t, l)} title="Zastaví čas a zapíše událost">${l}</>`)}
+        <${B} k="P" onClick=${v.onFun} title="Výmluvy, hádky a další, čas běží dál">Perličky</>
         <div class="b puk"><span>Puk mimo vystřelil:</span></div>
         <${B} onClick=${() => v.onOut('h')} title="Zastaví čas a vyhodnotí sázky">${v.homeName}</>
         <${B} onClick=${() => v.onOut('a')} title="Zastaví čas a vyhodnotí sázky">${v.awayName}</>
@@ -433,6 +435,17 @@ function EditorTymu({ t }) {
   </div></div>`;
 }
 
+// Perličky pro sázky: ťukne se na tým, čas běží dál.
+function Perlicky({ v }) {
+  return html`<div class="napoveda" onClick=${v.onFun}><div class="perlicky" role="dialog" aria-label="Perličky" onClick=${(e) => e.stopPropagation()}>
+    <p>Komu se to stalo? Zápis vyhodnotí sázky, čas běží dál. Omyl vrátíš klávesou Z.</p>
+    ${FUN.map(f => html`<div key=${f.type}><span>${f.icon} ${f.name}</span>
+      <${B} style=${{ borderColor: v.homeColor }} onClick=${() => v.onFunPick(f, 'h')}>${v.homeName}</>
+      <${B} style=${{ borderColor: v.awayColor }} onClick=${() => v.onFunPick(f, 'a')}>${v.awayName}</></div>`)}
+    <${B} k="Esc" onClick=${v.onFun}>Zavřít</>
+  </div></div>`;
+}
+
 function Napoveda({ v }) {
   return html`<div class="napoveda" onClick=${v.onHelp}><div role="dialog" aria-label="Klávesové zkratky">
     <h2>Klávesové zkratky</h2>
@@ -460,6 +473,7 @@ export function Panel({ v }) {
     </div>`}
     ${v.toast ? html`<div class="toast" role="status">${v.toast}</div>` : null}
     ${v.edit ? html`<${EditorTymu} key=${v.edit.id} t=${v.edit} />` : null}
+    ${v.funOn ? html`<${Perlicky} v=${v} />` : null}
     ${v.help ? html`<${Napoveda} v=${v} />` : null}
   </div>`;
 }

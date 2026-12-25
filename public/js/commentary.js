@@ -1,5 +1,6 @@
 // Komentář během hry: připravené hlášky a zadání pro AI.
 import * as store from './store.js';
+import { FUN } from './fun.js';
 
 const PERSONA = {
   'Mix': 'vtipný, lehce ironický a občas přehnaně epický',
@@ -33,6 +34,8 @@ export function prepared(evt, ctx) {
     final: ['Výsledek je v tabulce. Díky za skvělou podívanou, ChristmasCup pokračuje!', 'Zápas zapsán. Kdo vyzve vítěze příště?'],
     flow: ['Hra se přelévá ze strany na stranu, ' + sc + ' zatím platí.', hn + ' i ' + an + ' hledají skulinku v obraně soupeře.', 'Tempo jak v NHL, jen led je z plastu a diváci mají bačkory.'],
   };
+  const fun = FUN.find(f => f.type === t);
+  if (fun) return pick(fun.says).replace('{t}', evt.teamName);
   return pick(L[t] || L.flow);
 }
 

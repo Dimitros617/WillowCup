@@ -5,7 +5,7 @@ import { qrPath, QR_SIZE } from './qr.js';
 
 const num = (n) => Math.round(n).toLocaleString('cs-CZ');
 export const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + num(Math.abs(n));
-export const kurz = (o) => o.toFixed(2).replace('.', ',');
+export const kurz = (o) => '1 : ' + String(o).replace('.', ',');
 const tone = (n) => n > 0 ? 'plus' : n < 0 ? 'minus' : '';
 
 export function Qr({ url, size }) {
@@ -18,6 +18,20 @@ export function QrRoh({ url }) {
   return html`<div class="qr-roh"><${Qr} url=${url} size=${190} /><b>VSAĎ SI</b></div>`;
 }
 
+// Na TV se vejde šest sázek: tři hlavní a tři pro zasmání, které se střídají.
+function onTv(all) {
+  const two = all.filter(k => k.picks.length === 2), main = ['win', 'goal', 'total', 'far', 'so'].map(id => two.find(k => k.id === id)).filter(Boolean).slice(0, 3);
+  const fun = two.filter(k => k.group === 'sranda'), from = Math.floor(Date.now() / 12000) * 3;
+  return [...main, ...[0, 1, 2].slice(0, fun.length).map(i => fun[(from + i) % fun.length])];
+}
+
+// Jedna sázka na řádek: tým vlevo, tým vpravo, poměr mezi nimi. Stejný kurz stačí napsat jednou.
+function Kurz({ picks: [l, r] }) {
+  return html`<div class="sc-kurz" style=${{ borderLeftColor: l.color || '#D9A441', borderRightColor: r.color || '#D9A441' }}>
+    <span>${l.label}</span>${l.odds === r.odds ? html`<b>${kurz(l.odds)}</b>` : html`<b class="dva"><i>${kurz(l.odds)}</i><i>${kurz(r.odds)}</i></b>`}<span>${r.label}</span>
+  </div>`;
+}
+
 function Sazky({ g }) {
   const rows = g.table.slice(0, 8);
   return html`<div class="sc sc-sazky">
@@ -26,7 +40,7 @@ function Sazky({ g }) {
       ${g.url ? html`<${Qr} url=${g.url} size=${430} /><p>Naskenuj mobilem na domácí Wi-Fi</p><p class="adresa">${short(g.url)}</p>` : html`<p>Mobily zatím nejsou povolené</p>`}
     </div>
     <div class="sc-vpravo">
-      ${g.markets.length ? html`<h2>AKTUÁLNÍ KURZY</h2><div class="sc-trhy">${g.markets.map(k => html`<div key=${k.id}><h3>${k.title}</h3>${k.picks.map(p => html`<div class="sc-kurz" key=${p.id} style=${{ borderColor: p.color || '#D9A441' }}><span>${p.label}</span><b>${kurz(p.odds)}</b></div>`)}</div>`)}</div>` : null}
+      ${g.markets.length ? html`<h2>AKTUÁLNÍ KURZY</h2><div class="sc-trhy">${onTv(g.markets).map(k => html`<div key=${k.id}><h3>${k.title}</h3><${Kurz} picks=${k.picks} /></div>`)}</div>` : null}
       <h2>POŘADÍ SÁZKAŘŮ</h2>
       ${rows.length ? html`<div class="sc-poradi">${rows.map((r, i) => html`<div key=${r.name}><i>${i + 1}</i><span>${r.name}</span><b class=${tone(r.net)}>${signed(r.net)}</b></div>`)}</div>` : html`<p>Každý začíná s 1 000 VrbCoiny. Buď první!</p>`}
     </div>

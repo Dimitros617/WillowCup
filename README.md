@@ -41,10 +41,11 @@ Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V re
 
 ## Sázky z mobilu
 
-Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezdívku. Dostane 1 000 VrbCoinů a sází na vítěze, další gól, vystřelený puk a počet gólů. Je to jen hra, VrbCoiny nejdou koupit ani vyměnit za peníze.
+Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezdívku. Dostane 1 000 VrbCoinů a sází na vítěze, třetiny, góly i přesný výsledek, nebo na věci kolem stolu: kdo se vymluví na hřiště, poleze pod stůl nebo rozlije pití. Je to jen hra, VrbCoiny nejdou koupit ani vyměnit za peníze.
 
 - **Kurzy** se mění podle skóre, zbývajícího času, dřívějších výsledků a sázek ostatních. Platí kurz z chvíle vsazení.
-- **Pojistka 3 sekundy:** když hned po sázce padne gól nebo vyletí puk, vklad se vrátí. V obýváku je to totiž vidět dřív, než to někdo zapíše.
+- **Pojistka 3 sekundy:** když se to, na co sázíš, stane hned po sázce, vklad se vrátí. V obýváku je to totiž vidět dřív, než to někdo zapíše.
+- **Perličky** (`P`): věci kolem stolu zapisuje režie, ťukne na tým a čas běží dál. Tyčky, šarvátky a zraněné figurky se berou z běžných tlačítek.
 - **Půjčka:** komu dojdou VrbCoiny, půjčí si dalších 1 000, kolikrát chce. Do výsledku se nepočítá, rozhoduje jen vyhráno minus prohráno.
 - **Vrácený zápis** (`Z`) opraví i výplaty. Zahozený zápas vrátí vklady.
 

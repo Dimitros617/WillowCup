@@ -1,8 +1,20 @@
 // Pravidla sázení: kurzy, vyhodnocení a zúčtování. Nic se neukládá, všechno se
 // dopočítá ze sázek a událostí zápasu. Vrácený gól tak sám opraví i výplaty.
+import { FUN } from './public/js/fun.js';
+
 export const START = 1000, LOAN = 1000, MIN = 10, DELAY = 3000;
-const MARGIN = 1.04;      // kousek pro banku, ať se nedá vydělat sázkou na obě strany
-const DECIDES = new Set(['goal', 'out', 'soGoal', 'soMiss', 'soWin', 'end']);
+// Hezké kurzy místo setin. Zaokrouhluje se dolů, takže sázka na všechno nikdy jistě nevydělá.
+const STEPS = [1.05, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50];
+// Kdo dřív: sázka na příští událost, u které se zapisuje tým.
+const FIRST = { goal: 1, out: 1, ...Object.fromEntries(FUN.map(f => [f.type, 1])) };
+// Stane se to ještě do konce zápasu? per: obvyklý počet za minutu, dokud nejsou vlastní data.
+const AGAIN = [
+  { type: 'post', per: 0.12, icon: '🔔', title: 'Zazvoní ještě tyčka' },
+  { type: 'scrum', per: 0.06, icon: '🥊', title: 'Strhne se ještě šarvátka' },
+  { type: 'injury', per: 0.06, icon: '🩹', title: 'Zraní se ještě nějaká figurka' },
+];
+const RACE = [['goal', 'Gól'], ['save', 'Zákrok', 0.25], ['post', 'Tyčka', 0.12], ['scrum', 'Šarvátka', 0.06]];
+const WHOLE = new Set(['goal', 'soGoal', 'soMiss', 'soWin', 'end']); // mění kurz na celý zápas
 
 const goals = (m) => (m.events || []).filter(e => e.type === 'goal');
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -35,65 +47,112 @@ export function totalLine(m, history) {
   const r = rates(m, history);
   return Math.max(1, Math.round((r.h + r.a) * m.periods * m.periodMin)) - 0.5;
 }
-function chances(m, history, clock) {
-  const r = rates(m, history), left = minutesLeft(m, clock);
-  const H = poisson(r.h * left), A = poisson(r.a * left), lead = m.sh - m.sa, line = totalLine(m, history), now = goals(m).length;
-  let home = 0, tie = 0, over = 0;
-  H.forEach((x, i) => A.forEach((y, j) => {
-    const p = x * y, d = lead + i - j;
-    if (d > 0) home += p; else if (d === 0) tie += p;
-    if (now + i + j > line) over += p;
-  }));
-  const outs = [...history, m].flatMap(x => (x.events || []).filter(e => e.type === 'out' && e.side).map(e => e.side === 'h' ? x.homeId : x.awayId));
-  const oh = outs.filter(id => id === m.homeId).length + 3, oa = outs.filter(id => id === m.awayId).length + 3;
-  return { win: home + tie / 2, goal: r.h / (r.h + r.a), out: oh / (oh + oa), total: over, line };
+// Jak často se něco zapisuje za minutu.
+function pace(type, per, m, history) {
+  const K = 15, all = [...history, m];
+  const min = all.reduce((s, x) => s + (x === m ? (x.periods * x.periodMin - minutesLeft(m)) : (x.periods || 1) * (x.periodMin || 5)), 0);
+  return (all.reduce((s, x) => s + (x.events || []).filter(e => e.type === type).length, 0) + per * K) / (min + K);
+}
+// Komu se to stává častěji.
+function share(type, m, history) {
+  const ids = [...history, m].flatMap(x => (x.events || []).filter(e => e.type === type && e.side).map(e => e.side === 'h' ? x.homeId : x.awayId));
+  const h = ids.filter(id => id === m.homeId).length + 3, a = ids.filter(id => id === m.awayId).length + 3;
+  return h / (h + a);
+}
+// Pravděpodobnosti stavů po čase left (v minutách).
+function outcomes(r, left, each) {
+  const H = poisson(r.h * left), A = poisson(r.a * left);
+  H.forEach((x, i) => A.forEach((y, j) => each(x * y, i, j)));
 }
 // Peníze posouvají kurz, ale jen omezeně: jistou věc sázkami nikdo nepřevrátí.
-function price(p, mine, other) {
-  p = clamp(p, 0.004, 0.996);
-  const x = Math.log(p / (1 - p)) + 0.9 * (mine - other) / (5000 + mine + other), q = 1 / (1 + Math.exp(-x));
-  return clamp(Math.floor(100 / (q * MARGIN)) / 100, 1.01, 50);
+function price(ps, stakes) {
+  const sum = ps.reduce((a, b) => a + b, 0), all = stakes.reduce((a, b) => a + b, 0), avg = all / ps.length;
+  const w = ps.map((p, i) => Math.max(p, 0.002) * Math.exp(1.8 * (stakes[i] - avg) / (5000 + all))), ws = w.reduce((a, b) => a + b, 0);
+  return w.map(x => { const fair = ws / (x * Math.max(sum, 0.012)); return STEPS.findLast(s => s <= fair + 1e-9) || 0; });
 }
 
 // Na co se dá právě sázet. bets jsou sázky na tento zápas.
 export function markets(m, history, bets, clock = m.clock) {
   if (!m || m.over) return [];
-  const c = chances(m, history, clock), n = goals(m).length;
-  const make = (id, title, picks, p) => {
-    const on = (pick) => bets.filter(b => b.market === id && b.pick === pick && settle(b, m).state === 'open').reduce((s, b) => s + b.stake, 0);
-    const [x, y] = picks.map(k => on(k[0]));
-    return { id, title, picks: [{ id: picks[0][0], label: picks[0][1], odds: price(p, x, y) }, { id: picks[1][0], label: picks[1][1], odds: price(1 - p, y, x) }] };
+  const r = rates(m, history), left = minutesLeft(m, clock), out = [];
+  const evs = goals(m), n = evs.length, h = evs.filter(e => e.side === 'h').length, a = n - h, lead = m.sh - m.sa;
+  const add = (group, icon, id, title, picks) => {
+    const on = picks.map(k => bets.filter(b => b.market === id && b.pick === k[0] && settle(b, m).state === 'open').reduce((s, b) => s + b.stake, 0));
+    const odds = price(picks.map(k => k[2]), on);
+    if (odds.some(o => !o)) return; // skoro jisté, nemá smysl vypisovat
+    out.push({ id, group, icon, title, picks: picks.map((k, i) => ({ id: k[0], label: k[1], odds: odds[i] })) });
   };
-  const sides = [['h', null], ['a', null]], line = String(c.line).replace('.', ',');
-  const out = [make('win', 'Kdo vyhraje', sides, c.win)];
-  if (minutesLeft(m, clock) > 0) {
-    out.push(make('goal', n ? 'Kdo dá další gól' : 'Kdo dá první gól', sides, c.goal), make('out', 'Komu příště vyletí puk', sides, c.out));
-    if (m.period === 1 && !m.breakAfter && n < c.line) out.push(make('total', 'Kolik padne gólů', [['o' + c.line, 'Víc než ' + line], ['u' + c.line, 'Míň než ' + line]], c.total));
+  const sides = (p) => [['h', null, p], ['a', null, 1 - p]], yes = (p) => [['y', 'Ano', p], ['n', 'Ne', 1 - p]];
+
+  let home = 0, tie = 0, far = 0, both = 0, over = 0; const line = totalLine(m, history), score = new Map();
+  const add2 = (x, y, p) => { const k = x + '-' + y; score.set(k, (score.get(k) || 0) + p); };
+  outcomes(r, left, (p, i, j) => {
+    const d = lead + i - j, x = m.sh + i, y = m.sa + j;
+    if (d > 0) home += p; else if (d === 0) tie += p;
+    if (Math.abs(d) >= 2) far += p;
+    if (h + i > 0 && a + j > 0) both += p;
+    if (n + i + j > line) over += p;
+    if (d) add2(x, y, p); else { add2(x + 1, y, p / 2); add2(x, y + 1, p / 2); } // remízu rozhodnou nájezdy
+  });
+  add('zapas', '🏆', 'win', 'Kdo vyhraje', sides(home + tie / 2));
+  if (left <= 0) return out;
+  const g = r.h / (r.h + r.a), playing = !m.breakAfter && clock > 0;
+  add('goly', '🚨', 'goal', n ? 'Kdo dá další gól' : 'Kdo dá první gól', sides(g));
+  if (playing) {
+    const inP = evs.filter(e => e.period === m.period), ph = inP.filter(e => e.side === 'h').length, pl = ph - (inP.length - ph);
+    let w = 0, x = 0; outcomes(r, clock / 60, (p, i, j) => { const d = pl + i - j; if (d > 0) w += p; else if (d === 0) x += p; });
+    add('zapas', '⏱️', 'pw:' + m.period, `Kdo vyhraje ${m.period}. třetinu`, [['h', null, w], ['x', 'Remíza', x], ['a', null, 1 - w - x]]);
+    add('goly', '⏳', 'gp:' + m.period, `Padne ještě gól v ${m.period}. třetině`, yes(1 - Math.exp(-(r.h + r.a) * clock / 60)));
   }
+  add('zapas', '😱', 'so', 'Dojde na nájezdy', yes(tie));
+  add('zapas', '💪', 'far', 'Vyhraje někdo o dva a víc', yes(far));
+  if (m.period === 1 && playing && n < line) { const l = String(line).replace('.', ','); add('goly', '🧮', 'total', 'Kolik padne gólů', [['o' + line, 'Víc než ' + l, over], ['u' + line, 'Míň než ' + l, 1 - over]]); }
+  if (!h || !a) add('goly', '🤝', 'both', 'Dají gól oba týmy', yes(both));
+  const best = [...score].sort((x, y) => y[1] - x[1]).slice(0, 6).sort(([x], [y]) => { const [a1, a2] = x.split('-'), [b1, b2] = y.split('-'); return (b1 - b2) - (a1 - a2) || b1 - a1; });
+  add('goly', '🎯', 'score', 'Tipni přesný výsledek', best.map(([k, p]) => [k, k.replace('-', ' : '), p]));
+
+  for (const f of FUN) add('sranda', f.icon, f.type, f.title, sides(share(f.type, m, history)));
+  add('sranda', '🚀', 'out', 'Komu příště vyletí puk', sides(share('out', m, history)));
+  const race = RACE.map(([type, , per]) => type === 'goal' ? r.h + r.a : pace(type, per, m, history)), sum = race.reduce((x, y) => x + y, 0);
+  add('sranda', '🏁', 'race', 'Co se stane dřív', RACE.map(([type, label], i) => [type, label, race[i] / sum]));
+  for (const x of AGAIN) add('sranda', x.icon, 'again:' + x.type, x.title, yes(1 - Math.exp(-pace(x.type, x.per, m, history) * left)));
   return out;
 }
 
 // ---------- vyhodnocení ----------
 // Poslední událost, kterou server znal při sázce. Co se stalo po ní a do konce
 // čekání, viděl sázející dřív než appka, proto se vklad vrací.
-export const lastSeen = (m) => Math.max(0, ...(m.events || []).filter(e => DECIDES.has(e.type)).map(e => e.t));
+export const lastSeen = (m) => Math.max(0, ...(m.events || []).map(e => e.t));
 
 export function settle(b, m) {
-  if (!m) return { state: 'void', why: 'Zápas se zrušil' };
-  const events = m.events || [], from = b.at + DELAY;
-  if (events.some(e => DECIDES.has(e.type) && e.t > b.seen && e.t <= from)) return { state: 'void', why: 'Něco se stalo hned po sázce' };
-  const done = m.over || m.saved, is = (won) => ({ state: won ? 'won' : 'lost' }), none = { state: 'void', why: 'V zápase už se to nestalo' };
-  if (b.market === 'win') {
-    if (!done) return { state: 'open' };
-    if (m.sh !== m.sa) return is((m.sh > m.sa ? 'h' : 'a') === b.pick);
-    return m.saved ? { state: 'void', why: 'Zápas skončil remízou' } : { state: 'open' };
+  if (!m) return { state: 'void', why: 'zápas se zrušil' };
+  const [kind, arg] = b.market.split(':'), events = m.events || [], from = b.at + DELAY;
+  const own = kind === 'race' ? RACE.map(r => r[0]) : kind === 'again' ? [arg] : [kind], third = kind === 'pw' || kind === 'gp';
+  const matters = (e) => WHOLE.has(e.type) || own.includes(e.type) || (third && e.type === 'period');
+  if (events.some(e => matters(e) && e.t > b.seen && e.t <= from)) return { state: 'void', why: 'něco se stalo hned po sázce' };
+  const open = { state: 'open' }, is = (won) => ({ state: won ? 'won' : 'lost' }), none = { state: 'void', why: 'v zápase už se to nestalo' };
+  const done = m.over || m.saved, tied = m.sh === m.sa, yes = b.pick === 'y', next = (f) => events.find(e => e.t > from && f(e));
+  // Výsledek platí, až když je znám vítěz. Uložená remíza vrací vklad.
+  const final = (f) => !done || (tied && !m.saved) ? open : tied ? { state: 'void', why: 'zápas skončil remízou' } : is(f());
+  if (FIRST[kind]) { const e = next(x => x.type === kind && x.side); return e ? is(e.side === b.pick) : done ? none : open; }
+  switch (kind) {
+    case 'win': return final(() => (m.sh > m.sa ? 'h' : 'a') === b.pick);
+    case 'far': return final(() => (Math.abs(m.sh - m.sa) >= 2) === yes);
+    case 'score': return final(() => `${m.sh}-${m.sa}` === b.pick);
+    case 'so': return events.some(e => e.type === 'soStart') ? is(yes) : final(() => !yes);
+    case 'total': { const over = goals(m).length > Number(b.pick.slice(1)); return over || done ? is(over === (b.pick[0] === 'o')) : open; }
+    case 'both': { const all = new Set(goals(m).map(e => e.side)).size === 2; return all || done ? is(all === yes) : open; }
+    case 'race': { const e = next(x => own.includes(x.type)); return e ? is(e.type === b.pick) : done ? none : open; }
+    case 'again': { const e = next(x => x.type === arg); return e || done ? is(!!e === yes) : open; }
+    case 'gp': case 'pw': {
+      const p = Number(arg), ended = done || m.period > p || (m.period === p && m.breakAfter);
+      if (kind === 'gp') { const e = next(x => x.type === 'goal' && x.period === p); return e || ended ? is(!!e === yes) : open; }
+      if (!ended) return open;
+      const d = goals(m).filter(e => e.period === p).reduce((s, e) => s + (e.side === 'h' ? 1 : -1), 0);
+      return is((d > 0 ? 'h' : d < 0 ? 'a' : 'x') === b.pick);
+    }
   }
-  if (b.market === 'total') {
-    const line = Number(b.pick.slice(1)), over = goals(m).length > line;
-    return over || done ? is(over === (b.pick[0] === 'o')) : { state: 'open' };
-  }
-  const e = events.find(x => x.type === b.market && x.side && x.t > from);
-  return e ? is(e.side === b.pick) : done ? none : { state: 'open' };
+  return none;
 }
 
 // ---------- zúčtování ----------

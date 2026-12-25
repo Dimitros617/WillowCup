@@ -7,29 +7,33 @@ const bet = (o = {}) => ({ id: 'b1', player: 'p1', match: 'm1', market: 'win', p
 const goal = (t, side) => ({ type: 'goal', t, side });
 const odds = (m, id = 'win', h = [], b = []) => markets(m, h, b).find(x => x.id === id).picks.map(p => p.odds);
 
-test('vyrovnaný začátek má stejné kurzy a banka si nechá kousek', () => {
+test('vyrovnaný začátek má kurz přesně 1 : 2', () => {
   const [h, a] = odds(match());
-  assert.equal(h, a); assert.ok(h > 1.85 && h < 2, String(h));
+  assert.deepEqual([h, a], [2, 2]);
 });
 test('kurz sleduje skóre a zbývající čas', () => {
-  const early = odds(match({ sh: 1 })), late = odds(match({ sh: 1, period: 3, clock: 30 }));
+  const early = odds(match({ sh: 1 })), late = odds(match({ sh: 1, period: 3, clock: 60 }));
   assert.ok(early[0] < early[1] && late[0] < early[0] && late[1] > early[1], JSON.stringify([early, late]));
   assert.ok(late[0] >= 1.01 && late[1] <= 50);
 });
 test('kurz sleduje dřívější výsledky i sázky lidí', () => {
-  const past = { ...match({ id: 'm0' }), saved: true, events: Array.from({ length: 12 }, (x, i) => goal(i, 'h')) };
+  const past = { ...match({ id: 'm0' }), saved: true, events: [...Array.from({ length: 8 }, (x, i) => goal(i, 'h')), ...Array.from({ length: 5 }, (x, i) => goal(i, 'a'))] };
   const [h, a] = odds(match(), 'win', [past]); assert.ok(h < a);
   const [h2, a2] = odds(match(), 'win', [], [bet({ stake: 3000 })]); assert.ok(h2 < a2);
 });
-test('sázky na obě strany nikdy nevydělají jistě', () => {
-  for (const m of [match(), match({ sh: 3 }), match({ period: 3, clock: 5, sa: 1 })]) for (const k of markets(m, [], [])) {
-    const [x, y] = k.picks.map(p => 1 / p.odds); assert.ok(x + y > 1, k.id + JSON.stringify(k.picks));
+test('sázky na všechny možnosti nikdy nevydělají jistě', () => {
+  const crowd = ['h', 'n', 'x', 'goal'].flatMap(pick => ['win', 'goal', 'so', 'far', 'pw:1', 'race', 'both'].map(market => bet({ market, pick, stake: 7000 })));
+  for (const m of [match(), match({ sh: 3 }), match({ period: 3, clock: 5, sa: 1 }), match({ clock: 20 })]) for (const c of [[], crowd]) for (const k of markets(m, [], c)) {
+    if (k.id === 'score') continue; // nenabízí všechny výsledky
+    assert.ok(k.picks.reduce((s, p) => s + 1 / p.odds, 0) >= 1 - 1e-9, k.id + JSON.stringify(k.picks));
   }
 });
 test('co je kdy otevřené', () => {
   const ids = (m) => markets(m, [], []).map(x => x.id).join();
-  assert.equal(ids(match()), 'win,goal,out,total');
-  assert.equal(ids(match({ period: 2 })), 'win,goal,out');
+  const all = [...new Set([...ids(match()).split(','), ...ids(match({ clock: 40, periods: 1 })).split(',')])];
+  for (const id of ['win', 'goal', 'out', 'total', 'pw:1', 'gp:1', 'so', 'far', 'both', 'score', 'race', 'excuse', 'crawl', 'again:post']) assert.ok(all.includes(id), id);
+  assert.ok(!ids(match({ period: 2 })).includes('total')); assert.ok(!ids(match({ breakAfter: true, clock: 0 })).includes('pw:'));
+  assert.ok(!ids(match({ sh: 9, period: 3, clock: 20 })).split(',').includes('win')); // rozhodnutý zápas
   assert.equal(ids(match({ over: true })), '');
   assert.equal(minutesLeft(match({ breakAfter: true, clock: 0 })), 10);
 });
@@ -62,4 +66,26 @@ test('zúčtování: půjčka se odečte a vrácený gól vrátí i výplatu', (
   assert.deepEqual(r.map(x => [x.name, x.won, x.lost, x.open, x.net, x.balance]), [['Děda', 150, 0, 50, 150, 2100], ['Eva', 0, 400, 0, -400, 600]]);
   r = accounts(players, bets, () => match());
   assert.deepEqual(r.map(x => [x.net, x.open]), [[0, 150], [0, 400]]);
+});
+test('nové kategorie se vyhodnotí správně', () => {
+  const s = (market, pick, o, b = {}) => settle(bet({ market, pick, ...b }), match(o)).state;
+  const g = (t, side, period = 1) => ({ ...goal(t, side), period }), ev = (type, t, side) => ({ type, t, side });
+  assert.equal(s('excuse', 'a', { events: [ev('excuse', 20000, 'a')] }), 'won');
+  assert.equal(s('excuse', 'a', { over: true }), 'void');
+  assert.equal(s('excuse', 'a', { events: [ev('excuse', 11000, 'a')] }), 'void');
+  assert.equal(s('excuse', 'a', { events: [ev('post', 11000)] }), 'open'); // cizí událost nevadí
+  assert.equal(s('pw:1', 'h', { events: [g(20000, 'h')] }), 'open');
+  assert.equal(s('pw:1', 'h', { events: [g(20000, 'h')], breakAfter: true }), 'won');
+  assert.equal(s('pw:1', 'x', { events: [g(20000, 'h'), g(30000, 'a'), g(40000, 'a', 2)], period: 2 }), 'won');
+  assert.equal(s('gp:1', 'n', { events: [g(40000, 'a', 2)], period: 2 }), 'won');
+  assert.equal(s('gp:1', 'y', { events: [g(20000, 'a')] }), 'won');
+  assert.equal(s('so', 'y', { over: true, events: [ev('soStart', 50000)] }), 'won');
+  assert.equal(s('so', 'n', { over: true }), 'open');
+  assert.equal(s('so', 'n', { over: true, sh: 1 }), 'won');
+  assert.equal(s('far', 'y', { over: true, sh: 1 }), 'lost');
+  assert.equal(s('both', 'y', { events: [g(5000, 'h'), g(20000, 'a')] }, { seen: 5000 }), 'won');
+  assert.equal(s('score', '3-2', { saved: true, sh: 3, sa: 2 }), 'won');
+  assert.equal(s('race', 'post', { events: [ev('post', 20000), g(30000, 'h')] }), 'won');
+  assert.equal(s('again:post', 'n', { over: true, sh: 1 }), 'won');
+  assert.equal(s('again:post', 'y', { events: [ev('post', 9000)], over: true }, { seen: 9000 }), 'lost');
 });
