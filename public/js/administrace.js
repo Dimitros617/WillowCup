@@ -17,7 +17,7 @@ function Pole({ tag, value, onChange, ...rest }) {
   }, [mine, value]);
   return React.createElement(tag, { ...rest, value: mine ?? value, onChange: (e) => { setMine(e.target.value); onChange(e); } });
 }
-onElement((type, props, ...kids) => (type === 'input' || type === 'select') && props && props.onChange && 'value' in props
+onElement((type, props, ...kids) => (type === 'input' || type === 'select' || type === 'textarea') && props && props.onChange && 'value' in props
   ? React.createElement(Pole, { ...props, tag: type }, ...kids) : React.createElement(type, props, ...kids));
 
 const link = { id: null, no: 0, waiting: new Map(), queue: Promise.resolve(), onFail: () => {} };

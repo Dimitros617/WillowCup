@@ -95,11 +95,11 @@ export function openStore(dir) {
     deleteVerdict(id) { q('DELETE FROM verdicts WHERE id = ?').run(id); },
     // Nerozhodnuté vlastní sázky zůstanou vypsané pro další hosty.
     clearGuests() { db.exec("DELETE FROM bets; DELETE FROM players; DELETE FROM customs WHERE 'vlastni:' || id IN (SELECT market FROM verdicts); DELETE FROM verdicts;"); },
-    // Týmy s logy, zápasy a záběry. Hudba a reklamy zůstávají.
+    // Týmy s logy a fotkami, zápasy a záběry. Hudba a reklamy zůstávají.
     // Nastavení a časy refrénů zůstávají stejně jako hudba, ke které patří. Ruční zásahy do tabulky ne.
     resetTournament() {
       const { prefs } = this.all().state || {};
-      for (const { id } of q("SELECT id FROM media WHERE kind = 'logo'").all()) this.deleteMedia(id);
+      for (const { id } of q("SELECT id FROM media WHERE kind IN ('logo', 'foto')").all()) this.deleteMedia(id);
       dropClips(q('SELECT id FROM clips').all());
       db.exec('DELETE FROM matches; DELETE FROM state; DELETE FROM bets; DELETE FROM players; DELETE FROM customs; DELETE FROM verdicts;');
       if (prefs) this.saveState({ prefs: { ...prefs, manual: {} } });

@@ -16,6 +16,16 @@ export const HITS = [
 const CUT = 25; // délka, kterou dávaly dřívější verze, když ji nikdo neurčil
 
 // První verze sady začínala o 4 s dřív. Posune jen začátky, které nikdo neměnil.
+// Písně, ze kterých si tým vybírá gólovou. tracks je hudba z databáze, builtin vestavěné skladby.
+export function songGroups(tracks, cuts, builtin) {
+  const yt = (video, name, cut) => ({ video, name, cut });
+  const mine = tracks.map(t => t.yt ? yt(t.yt, t.name, cuts[t.yt]) : { track: t.id, name: t.name });
+  return [
+    { id: 'hity', label: 'Stadionové hity', songs: HITS.map(h => yt(h.video, h.name, cuts[h.video] || { from: h.from })) },
+    { id: 'moje', label: 'Moje hudba', songs: mine.filter(s => !HITS.some(h => h.video === s.video)) },
+    { id: 'vestavene', label: 'Vestavěné', songs: builtin.map(t => ({ track: t.id, name: t.name })) },
+  ].filter(g => g.songs.length);
+}
 export const HITS_VERSION = 4;
 // Dřív se refrén po 25 s utnul. Teď hraje do konce písničky, jen vlastní délka zůstává.
 export const toEnd = (cut) => cut && cut.len === CUT ? { from: cut.from } : cut;

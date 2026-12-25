@@ -26,6 +26,8 @@ export function createRemote({ enabled, saveMedia, maxFile = MAX_FILE }) {
   setInterval(() => { all({ ping: 1 }); if (panel) send(panel, { ping: 1 }); }, 4000).unref();
 
   return {
+    // Zpráva pro režii odjinud než z tabletu. false, když režie není otevřená.
+    toPanel(msg) { if (!panel) return false; send(panel, msg); return true; },
     // Režie na tomto počítači.
     async panel(req, res) {
       // Cizí web otevřený ve stejném prohlížeči by jinak mohl režii od tabletu odpojit.

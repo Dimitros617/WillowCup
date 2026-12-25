@@ -7,13 +7,13 @@ import { Sound } from './sound.js';
 import { Program } from './program.js';
 import { Panel } from './panel.js';
 import { Stage } from './stage.js';
-import { abbrOf, canRename } from './teams.js';
+import { abbrOf, canRename, PALETTE, MAX, newCode, withCodes } from './teams.js';
 import { TRACKS } from './music.js';
 import { SPOTS } from './spots.js';
 import { Remote, mediaItem } from './dalka.js';
-import { HITS, HITS_VERSION, moveCuts, fillCuts, toEnd, seconds, clock } from './hity.js';
+import { HITS, HITS_VERSION, moveCuts, fillCuts, songGroups, toEnd, seconds, clock } from './hity.js';
 
-const PALETTE = ['#E5484D', '#3E7BFA', '#2EBD85', '#EAB308', '#A855F7', '#F97316', '#14B8A6', '#EC4899', '#94A3B8'];
+
 const TAGS = ['Skupina', 'Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'];
 const whole = (x, max) => Math.max(0, Math.min(max, Math.trunc(Number(x)) || 0));
 const AUTO_MS = 5000; // odpočet před automatickým souhrnem
@@ -49,7 +49,7 @@ class App extends React.Component {
     this.state = {
       ...prefs,
       oaiKey: keys.oaiKey || '', elKey: keys.elKey || '',
-      teams: (saved.teams && saved.teams.length) ? saved.teams : PALETTE.slice(0, 6).map((color, i) => ({ id: 't' + (i + 1), name: 'Tým ' + (i + 1), color })),
+      teams: withCodes((saved.teams && saved.teams.length) ? saved.teams : PALETTE.slice(0, 6).map((color, i) => ({ id: 't' + (i + 1), name: 'Tým ' + (i + 1), color }))),
       setup: saved.setup || { homeId: 't1', awayId: 't2', tag: 'Skupina', min: '5' },
       history: boot.matches, clips: boot.clips,
       match, so: live.so || null, postMatch: live.postMatch || null, lastGoal: live.lastGoal || null,
@@ -290,10 +290,25 @@ class App extends React.Component {
   tColor(id) { const t = this.state.teams.find(t => t.id === id); return t ? t.color : '#94A3B8'; }
   tLogo(id) { const t = this.state.teams.find(t => t.id === id); return t ? t.logo : null; }
   setTeam(id, patch) {
-    if ('name' in patch) patch = { ...patch, name: String(patch.name).slice(0, 40) };
+    patch = { ...patch }; for (const k of Object.keys(MAX)) if (k in patch) patch[k] = String(patch[k]).slice(0, MAX[k]);
     if ('color' in patch && !(typeof patch.color === 'string' && /^#[0-9a-f]{6}$/i.test(patch.color))) return; // vadná barva by rozbila kreslení
     this.put({ teams: this.state.teams.map(t => t.id === id ? { ...t, ...patch } : t) });
   }
+  // Úprava, kterou poslal tým z mobilu. Hodnoty už ověřil server.
+  teamFromPhone({ id, patch }) {
+    const t = this.state.teams.find(t => t.id === id); if (!t) return;
+    if (patch.song && patch.song.video) this.sound.broken.delete('yt-music-' + patch.song.video);
+    this.setTeam(id, patch);
+    const what = { photo: 'fotku', logo: 'logo', color: 'barvu', song: 'gólovou píseň', name: 'jméno' }[Object.keys(patch)[0]] || 'popis';
+    this.toast(`${t.name}: tým si z mobilu změnil ${what}`);
+  }
+  // Co o sobě napsaly dva týmy, podklad pro komentář.
+  crews(m) { return [m.homeId, m.awayId].map(id => this.state.teams.find(t => t.id === id)).filter(Boolean).map(({ name, players, info }) => ({ name, players, info })); }
+  // Odebraná fotka se smaže i z disku, pokud ji nemá jiný tým.
+  dropPhoto(team) {
+    if (team.photo && !this.state.teams.some(t => t.id !== team.id && t.photo === team.photo)) store.deleteMedia(team.photo).catch(this.failed('Fotku se nepodařilo smazat'));
+  }
+  tPhoto(id) { const t = this.state.teams.find(t => t.id === id); return t ? t.photo : null; }
   editTeam(id) { this.setState({ edit: { id, busy: false, err: null }, armed: null }); }
   // Logo se stáhne do databáze, takže na TV funguje i bez internetu.
   async setLogo(url, patch = {}) {
@@ -328,7 +343,7 @@ class App extends React.Component {
   }
   matchCard(title, score) {
     const r = this.rec(this.state.match);
-    return { title, sub: r.tag, h: { name: r.homeName, color: r.homeColor, logo: r.homeLogo }, a: { name: r.awayName, color: r.awayColor, logo: r.awayLogo }, score: score ? r.sh + ' : ' + r.sa : 'VS' };
+    return { title, sub: r.tag, h: { name: r.homeName, color: r.homeColor, logo: r.homeLogo, photo: this.tPhoto(r.homeId) }, a: { name: r.awayName, color: r.awayColor, logo: r.awayLogo, photo: this.tPhoto(r.awayId) }, score: score ? r.sh + ' : ' + r.sa : 'VS' };
   }
   // Délka v minutách, nebo null, když nejde použít.
   length() { const min = String(this.state.setup.min).trim(); return /^\d{1,2}$/.test(min) && Number(min) >= 1 && Number(min) <= 30 ? Number(min) : null; }
@@ -395,7 +410,7 @@ class App extends React.Component {
     clearTimeout(this.goalTO);
     this.setState({
       countdown: null,
-      goalFlash: { name, logo: this.tLogo(side === 'h' ? m.homeId : m.awayId), color: this.tColor(side === 'h' ? m.homeId : m.awayId), line: this.tName(m.homeId) + '\u2003' + m.sh + ' : ' + m.sa + '\u2003' + this.tName(m.awayId) },
+      goalFlash: { name, photo: this.tPhoto(side === 'h' ? m.homeId : m.awayId), logo: this.tLogo(side === 'h' ? m.homeId : m.awayId), color: this.tColor(side === 'h' ? m.homeId : m.awayId), line: this.tName(m.homeId) + '\u2003' + m.sh + ' : ' + m.sa + '\u2003' + this.tName(m.awayId) },
       lastGoal: { line: name + ' · ' + this.fmt(m.clock) },
     }, () => this.persist());
     this.goalTO = setTimeout(() => this.setState({ goalFlash: null }), 4600);
@@ -510,6 +525,7 @@ class App extends React.Component {
     const r = this.rec(m), sc = r.sh + ':' + r.sa;
     return {
       home: r.homeName, away: r.awayName, sc, persona: this.state.persona,
+      teams: this.crews(m),
       situ: this.state.match ? 'Stav: ' + r.homeName + ' ' + sc + ' ' + r.awayName + ', na hodinách zbývá ' + this.fmt(m.clock) + ' (' + m.tag + ').' : 'Zápas skončil: ' + r.homeName + ' ' + sc + ' ' + r.awayName + '.',
       evs: m.events.slice(-6).map(e => e.clock + ' ' + e.label).join('; '),
       stand: this.standings().slice(0, 6).map((x, i) => (i + 1) + '. ' + x.name + ' ' + x.b + 'b').join(', '),
@@ -590,13 +606,7 @@ class App extends React.Component {
   }
   // Seznam k vyťukání v okně týmu. Kousek z YouTube se převezme tak, jak je nastavený v Médiích.
   songGroups() {
-    const { tracks, cuts } = this.state, yt = (video, name, cut) => ({ video, name, cut });
-    const mine = tracks.map(t => t.yt ? yt(t.yt, t.name, cuts[t.yt]) : { track: t.id, name: t.name });
-    return [
-      { id: 'hity', label: 'Stadionové hity', songs: HITS.map(h => yt(h.video, h.name, cuts[h.video] || { from: h.from })) },
-      { id: 'moje', label: 'Moje hudba', songs: mine.filter(s => !HITS.some(h => h.video === s.video)) },
-      { id: 'vestavene', label: 'Vestavěné', songs: TRACKS.map(t => ({ track: t.id, name: t.name })) },
-    ].filter(g => g.songs.length);
+    return songGroups(this.state.tracks, this.state.cuts, TRACKS);
   }
   pickSong(id, group, n) {
     const g = this.songGroups().find(g => g.id === group), song = g && g.songs[n]; if (!song) return;
@@ -830,10 +840,10 @@ class App extends React.Component {
       postLine: st.postMatch ? (r => r.homeName + ' ' + r.sh + ' : ' + r.sa + ' ' + r.awayName)(this.rec(st.postMatch)) : '',
       evLogOn: evSrc.length > 0, evRows: [...evSrc].reverse().map(e => ({ when: e.clock, label: e.label })),
       // turnaj
-      teamRows: st.teams.map(t => ({ id: t.id, name: t.name, color: t.color, logo: t.logo, onName: (e) => this.setTeam(t.id, { name: e.target.value }), onEdit: () => this.editTeam(t.id) })),
+      teamRows: st.teams.map(t => ({ id: t.id, code: t.code, name: t.name, color: t.color, logo: t.logo, onName: (e) => this.setTeam(t.id, { name: e.target.value }), onEdit: () => this.editTeam(t.id) })),
       onAddTeam: () => {
         const id = 'tm' + Date.now();
-        this.put({ teams: [...st.teams, { id, name: 'Nový tým', color: PALETTE[st.teams.length % PALETTE.length] }] });
+        this.put({ teams: [...st.teams, { id, name: 'Nový tým', color: PALETTE[st.teams.length % PALETTE.length], code: newCode(st.teams) }] });
         this.editTeam(id);
       },
       edit: edited ? {
@@ -844,6 +854,10 @@ class App extends React.Component {
         onPick: (c) => this.setLogo(c.logo, { color: c.color, ...(canRename(edited.name) ? { name: c.name } : {}) }),
         onUrl: (url) => this.setLogo(url),
         onNoLogo: () => this.setTeam(edited.id, { logo: null }),
+        onNoPhoto: () => { this.setTeam(edited.id, { photo: null }); this.dropPhoto(edited); },
+        onPlayers: (e) => this.setTeam(edited.id, { players: e.target.value }), onInfo: (e) => this.setTeam(edited.id, { info: e.target.value }),
+        codeUrl: guests.url ? guests.url + '#' + edited.code : null,
+        codeLabel: st.armed === 'code' ? 'Opravdu? Tým se odhlásí' : 'Nový kód', onNewCode: () => this.confirm('code', () => this.setTeam(edited.id, { code: newCode(this.state.teams) })),
         songBusy: !!st.songEdit && st.songEdit.id === edited.id && st.songEdit.busy, songErr: st.songEdit && st.songEdit.id === edited.id ? st.songEdit.err : null,
         songs: this.songGroups().map(g => ({ id: g.id, label: g.label, songs: g.songs.map(s => ({ name: s.name, on: !!edited.song && (s.video ? s.video === edited.song.video : s.track === edited.song.track) })) })),
         onPickSong: (group, n) => this.pickSong(edited.id, group, n),
@@ -860,6 +874,7 @@ class App extends React.Component {
         } : null,
         delLabel: st.armed === 'team' ? 'Opravdu smazat?' : 'Smazat tým', canDel: st.teams.length > 2 && !(m && [m.homeId, m.awayId].includes(edited.id)),
         onDel: () => this.confirm('team', () => {
+          this.dropPhoto(edited);
           const free = (id) => id === edited.id ? null : id, old = this.state.manual.slots || {};
           this.put({ teams: this.state.teams.filter(x => x.id !== edited.id), edit: null, manual: { ...this.state.manual, slots: Object.fromEntries(Object.entries(old).map(([k, s]) => [k, { homeId: free(s.homeId), awayId: free(s.awayId) }])) } });
         }),

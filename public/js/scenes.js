@@ -1,6 +1,6 @@
 // Celoplošné obrazovky pro TV: sázky a slavnostní vyhlášení.
 import { html, React } from './lib.js';
-import { Logo } from './stage.js';
+import { Logo, Foto } from './stage.js';
 import { qrPath, QR_SIZE } from './qr.js';
 
 const num = (n) => Math.round(n).toLocaleString('cs-CZ');
@@ -75,7 +75,7 @@ function Stupne({ places, shown }) {
     <div class="stupne">${order.map(i => {
       const t = places[i], on = i >= places.length - shown;
       return html`<div key=${i} class=${'stupen s' + (i + 1) + (on ? ' on' : '')}>
-        <div class="stupen-tym">${on ? html`${t.logo ? html`<${Logo} id=${t.logo} size=${i ? 150 : 200} />` : html`<div class="medaile" style=${{ background: t.color }}></div>`}<b>${t.name}</b>` : null}</div>
+        <div class="stupen-tym">${on ? html`${t.photo ? html`<${Foto} id=${t.photo} width=${i ? 290 : 330} />` : t.logo ? html`<${Logo} id=${t.logo} size=${i ? 150 : 200} />` : html`<div class="medaile" style=${{ background: t.color }}></div>`}<b>${t.name}</b>` : null}</div>
         <div class="stupen-blok" style=${on ? { borderTopColor: t.color } : {}}>${i + 1}</div>
       </div>`;
     })}</div>

@@ -37,6 +37,15 @@ Nápovědu ukáže `?` nebo `F1`. Když při replayi nebo souhrnu spustíš čas
 
 V záložce **Turnaj** klikni u týmu na **Upravit**. Barvu vybereš z nabídky nebo vlastní. Logo jde vzít z katalogu (NHL, česká extraliga, vlajky národních týmů), nebo vložit adresu obrázku z internetu. **Gólovou píseň** vyťukáš ze seznamu (stadionové hity, tvoje hudba, vestavěné skladby), nebo vložíš odkaz na YouTube, klidně s časem (Sdílet, Začít v): po gólu týmu zazní výkřik a hned po něm ona, i s vypnutým Auto DJ. Začátek a délku jde upravit. Vlastní jméno týmu výběr z katalogu nepřepíše.
 
+### Tým na mobilu
+
+Každý tým má čtyřmístný **kód**, vidíš ho v záložce **Turnaj**. Někdo z týmu ho napíše na mobilu na stránce sázek, nebo naskenuje QR kód z **Upravit**, **Mobil, fotka a popis**. Pak si tým sám nastaví jméno, fotku, barvu, logo, gólovou píseň, sestavu a pár vět o sobě. Sázet může ze stejného mobilu taky.
+
+- **Fotka** se ukáže před zápasem, u gólu a při vyhlášení vítězů. Nevhodnou odebereš v úpravě týmu.
+- **Sestavu a popis** používá komentátor. Se zapnutou AI se posílají Claude spolu se stavem zápasu, s hlasem z internetu je dostane i služba, která text čte.
+- **Nový kód** tým na všech mobilech odhlásí. Po 10 špatných pokusech se mobil na 5 minut zablokuje.
+- Úpravy se ukládají, jen když je na počítači otevřená režie.
+
 Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V repozitáři nejsou, patří klubům.
 
 ## Rozpis zápasů
@@ -67,7 +76,7 @@ Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezd�
 - **Průběh a turnaj:** v **Průběh** je časová osa zápasu, v **Turnaj** rozpis, tabulka, pavouk a výsledky. Ťuknutí na odehraný zápas ukáže jeho průběh.
 - **QR kód v rohu TV:** v záložce **Sázky** nastavíš **Pořád**, **Mimo hru** nebo **Vypnuto**.
 - **Kurzy** se mění podle skóre, zbývajícího času, dřívějších výsledků a sázek ostatních. Platí kurz z chvíle vsazení. Vlastní vklady host ve svém kurzu nevidí, na televizi se proto může o kousek lišit.
-- **Nechtěná sázka:** v **Moje sázky** jde do minuty zrušit a vrátí se celý vklad. Neplatí, když od vsazení uběhly víc než 3 sekundy hry nebo se stalo něco, co mění její šance.
+- **Nechtěná sázka:** v **Tikety** jde do minuty zrušit a vrátí se celý vklad. Neplatí, když od vsazení uběhly víc než 3 sekundy hry nebo se stalo něco, co mění její šance.
 - **Pojistka 3 sekundy:** když se to, na co sázíš, stane hned po sázce, vklad se vrátí. V obýváku je to totiž vidět dřív, než to někdo zapíše.
 - **Perličky** (`P`): věci kolem stolu zapisuje režie, ťukne na tým a čas běží dál. Tyčky, šarvátky a zraněné figurky se berou z běžných tlačítek.
 - **Ruční rozhodnutí:** záložka **Sázky** ukazuje zábavné sázky, na které někdo čeká. Ťukni na to, co se stalo, nebo vklady vrať. Rozhodnutí jde vzít zpět.

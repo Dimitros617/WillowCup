@@ -42,13 +42,19 @@ export function Logo({ id, color, size }) {
     : color ? html`<div style=${{ width: 7, height: Math.min(26, size), borderRadius: 2, flexShrink: 0, background: color }}></div>` : null;
 }
 
+// Fotka týmu z mobilu, v rohu s logem.
+export function Foto({ id, logo, width }) {
+  return html`<span class="foto-tymu" style=${{ width, height: Math.round(width * 2 / 3) }}><img src=${'/files/' + id} alt="" />${logo ? html`<${Logo} id=${logo} size=${Math.round(width / 4)} />` : null}</span>`;
+}
+
 // Celoplošný titulek se dvěma týmy: začátek zápasu, prodloužení a souhrn.
 function Card({ c }) {
-  return html`<div class="karta-tv">
+  const tym = (t) => html`<div>${t.photo ? html`<${Foto} id=${t.photo} logo=${t.logo} width=${500} />` : html`<${Logo} id=${t.logo} size=${220} />`}${t.name}</div>`;
+  return html`<div class=${'karta-tv' + (c.h.photo || c.a.photo ? ' s-fotkou' : '')}>
     <div class="karta-pul leva" style=${css(`background:linear-gradient(100deg,${c.h.color},#0A1524 85%);`)}></div>
     <div class="karta-pul prava" style=${css(`background:linear-gradient(260deg,${c.a.color},#0A1524 85%);`)}></div>
     <div class="karta-titul">${c.title}</div>
-    <div class="karta-tymy"><div><${Logo} id=${c.h.logo} size=${220} />${c.h.name}</div><b>${c.score}</b><div><${Logo} id=${c.a.logo} size=${220} />${c.a.name}</div></div>
+    <div class="karta-tymy">${tym(c.h)}<b>${c.score}</b>${tym(c.a)}</div>
     <div class="karta-pod">${c.sub}</div>
   </div>`;
 }
@@ -138,10 +144,10 @@ export function Stage({ v, main }) {
 ` : null}
     ${v.countdown ? html`<div class=${'odpocet' + (v.qrCorner ? ' vedle-qr' : '')}><span>SOUHRN ZA</span><b key=${v.countdown}>${v.countdown}</b></div>` : null}
     ${v.goalOn ? html`
-      <div class="gol" key=${v.goal.line}>
+      <div class=${'gol' + (v.goal.photo ? ' s-fotkou' : '')} key=${v.goal.line}>
         <div class="gol-pas" style=${css(`background:${v.goal.color};`)}></div>
         <div class="gol-text">
-          <${Logo} id=${v.goal.logo} size=${250} />
+          ${v.goal.photo ? html`<${Foto} id=${v.goal.photo} logo=${v.goal.logo} width=${420} />` : html`<${Logo} id=${v.goal.logo} size=${250} />`}
           <div>
           <div class="gol-nadpis">GÓÓÓL!</div>
           <div class="gol-tym">${v.goal.name}</div>

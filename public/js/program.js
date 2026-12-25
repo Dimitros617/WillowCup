@@ -137,7 +137,7 @@ export class Program {
   // Stupně vítězů odspodu, nejlepší góly turnaje a nakonec zúčtování sázkařů.
   async ceremony() {
     const { app } = this, { sound } = app, { teams, history, manual } = app.state;
-    const ids = podium(teams, history, manual), places = ids.map(id => ({ name: app.tName(id), color: app.tColor(id), logo: app.tLogo(id) }));
+    const ids = podium(teams, history, manual), places = ids.map(id => ({ name: app.tName(id), color: app.tColor(id), logo: app.tLogo(id), photo: app.tPhoto(id) }));
     if (!places.length) { app.toast('Nejdřív odehrajte aspoň jeden zápas'); return; }
     const run = this.start();
     sound.stopMusic(); this.party = true;
@@ -232,7 +232,7 @@ export class Program {
   async prepare(rec) {
     await this.app.camera.settled();
     const plan = planSummary(rec.events || [], e => this.hasClip(e.id));
-    const ctx = { home: rec.homeName, away: rec.awayName, sh: rec.sh, sa: rec.sa, persona: this.app.state.persona };
+    const ctx = { home: rec.homeName, away: rec.awayName, sh: rec.sh, sa: rec.sa, persona: this.app.state.persona, teams: this.app.crews(rec) };
     const frame = frameTexts(ctx);
     let texts = { ...frame, clips: plan.map(p => clipText(p.ev)) };
     if (this.app.state.ai && plan.length) {

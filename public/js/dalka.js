@@ -29,6 +29,7 @@ export class Remote {
     if (msg.replaced) { this.es.close(); this.count = 0; this.app.replaced(); return; } // režie se otevřela v jiném okně
     if ('tablets' in msg) { if (msg.tablets) this.sent = {}; this.count = msg.tablets; this.app.forceUpdate(); return; } // překreslení obrazovku i pošle
     if (msg.media) return this.app.mediaAdded(msg.media);
+    if (msg.team) return this.app.teamFromPhone(msg.team);
     if (msg.key) return this.app.key({ key: String(msg.key.key), code: String(msg.key.code), preventDefault() {} });
     if (msg.path) this.call(msg);
   }

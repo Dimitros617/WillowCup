@@ -15,6 +15,17 @@ export const CATALOG = [
 ];
 const ALL = CATALOG.flatMap(g => g.teams);
 
+export const PALETTE = ['#E5484D', '#3E7BFA', '#2EBD85', '#EAB308', '#A855F7', '#F97316', '#14B8A6', '#EC4899', '#94A3B8'];
+export const MAX = { name: 40, players: 120, info: 400 }; // délky textů, které o sobě tým píše
+// Čtyřmístný kód, kterým se tým přihlásí na mobilu. Každý tým má jiný.
+export function newCode(teams) {
+  for (;;) {
+    const code = String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
+    if (!teams.some(t => t.code === code)) return code;
+  }
+}
+export const withCodes = (teams) => teams.reduce((out, t) => [...out, /^\d{4}$/.test(t.code) ? t : { ...t, code: newCode([...teams, ...out]) }], []);
+
 export const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 // Hledá bez diakritiky, ve jménu i ve zkratce.
 export function findTeams(group, text) {

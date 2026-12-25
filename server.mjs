@@ -47,6 +47,19 @@ async function readJson(req) {
   return JSON.parse(Buffer.concat(parts).toString('utf8'));
 }
 
+async function saveLogo(link) {
+  const { body, type } = await fetchLogo(link);
+  // Stejný obrázek se uloží jen jednou.
+  const logo = 'logo-' + createHash('sha256').update(body).digest('hex').slice(0, 24);
+  return store.saveMedia(logo, 'logo', 'logo', type, [body]);
+}
+// Gólová píseň týmu, do playlistu se nepřidává.
+async function findSong(link) {
+  if (!parseLink(link).video) throw new Error('odkaz vede na playlist, vlož odkaz na jednu písničku');
+  const { videos: [song], from } = await lookup(link);
+  return { ...song, from: from || 0 };
+}
+
 // Vrací data pro odpověď, nebo undefined, když cesta neexistuje.
 async function api(req, url) {
   const [, , what, id] = url.pathname.split('/');
@@ -75,24 +88,14 @@ async function api(req, url) {
       return store.saveMedia(id, q.get('kind') === 'ad' ? 'ad' : 'music', String(q.get('name')), type, req);
     }
     case 'DELETE media/id': store.deleteMedia(id); return {};
-    case 'POST logos': {
-      const { body, type } = await fetchLogo((await readJson(req)).url);
-      // Stejný obrázek se uloží jen jednou.
-      const logo = 'logo-' + createHash('sha256').update(body).digest('hex').slice(0, 24);
-      return store.saveMedia(logo, 'logo', 'logo', type, [body]);
-    }
+    case 'POST logos': return saveLogo((await readJson(req)).url);
     case 'POST youtube': {
       const { url: link, kind, songs } = await readJson(req);
       const k = kind === 'ad' ? 'ad' : 'music', { videos, skipped, from } = songs ? await checkSongs(songs) : await lookup(link), added = [];
       for (const v of videos) added.push(await store.saveMedia(`yt-${k}-${v.video}`, k, v.name, 'text/x-youtube', [Buffer.from(v.video)]));
       return { added, skipped, from };
     }
-    case 'POST song': { // gólová píseň týmu, do playlistu se nepřidává
-      const { url: link } = await readJson(req);
-      if (!parseLink(link).video) throw new Error('odkaz vede na playlist, vlož odkaz na jednu písničku');
-      const { videos: [song], from } = await lookup(link);
-      return { ...song, from: from || 0 };
-    }
+    case 'POST song': return findSong((await readJson(req)).url);
     case 'POST ai': return { text: await askClaude(await readJson(req)) };
     case 'DELETE tournament': store.resetTournament(); guests.touched(); return {};
   }
@@ -200,7 +203,7 @@ server.listen(PORT, '127.0.0.1', async () => {
   remote = createRemote({ enabled: () => guests.tablet(), saveMedia: store.saveMedia });
   try {
     const pages = await guestPages();
-    await guests.listen(GUEST_PORT, LAN ? '0.0.0.0' : '127.0.0.1', { media: sendFile, tablet: remote.tablet, page: (res, p) => { const f = path.join(ROOT, p); return pages.has(f) ? sendPage(res, f, pages.get(f)) : notFound(res); }, notFound });
+    await guests.listen(GUEST_PORT, LAN ? '0.0.0.0' : '127.0.0.1', { media: sendFile, tablet: remote.tablet, team: (t) => remote.toPanel({ team: t }), logo: saveLogo, song: findSong, page: (res, p) => { const f = path.join(ROOT, p); return pages.has(f) ? sendPage(res, f, pages.get(f)) : notFound(res); }, notFound });
   } catch (e) { guestErr = e.code === 'EADDRINUSE' ? `port ${GUEST_PORT} používá jiný program` : e.message; console.log('Sázky z mobilu neběží: ' + guestErr); }
   console.log(`ChristmasCup běží na ${URL_}\nToto okno nech otevřené. Ukončíš ho klávesami Ctrl+C.`);
   if (open) openBrowser();

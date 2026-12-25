@@ -1,6 +1,6 @@
 import { html, css, Fragment, React, ink, useFokus } from './lib.js';
-import { Stage, Logo } from './stage.js';
-import { CATALOG, findTeams, plain } from './teams.js';
+import { Stage, Logo, Foto } from './stage.js';
+import { CATALOG, MAX, findTeams, plain } from './teams.js';
 import { FUN, mince } from './fun.js';
 import { Ikona } from './ikony.js';
 import { OpravaTabulky, OpravaZapasu, PavoukRezie } from './upravy.js';
@@ -158,8 +158,10 @@ function Turnaj({ v, open }) {
       ${v.teamRows.map(tr => html`<div key=${tr.id} class="tym">
         <button class="tym-znak" onClick=${tr.onEdit} title="Barva a logo" aria-label=${'Upravit tým ' + tr.name} style=${{ background: tr.color }}><${Logo} id=${tr.logo} size=${40} /></button>
         <input value=${tr.name} onChange=${tr.onName} aria-label="Jméno týmu" />
+        <span class="kod" title="Kód, kterým se tým přihlásí na mobilu"><small>Kód</small>${tr.code}</span>
         <button class="b" onClick=${tr.onEdit}>Upravit</button>
       </div>`)}
+      <p class="kod-rada">Dej každému týmu jeho kód. Na mobilu si pak sám nastaví fotku, barvu, logo, píseň a popis.</p>
     </div>
     <${Rozpis} v=${v} all />
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;`)}>
@@ -508,6 +510,20 @@ function PisenTymu({ t }) {
   </>`;
 }
 
+// Kód pro mobil, fotka a co o sobě tým napsal.
+function PopisTymu({ t }) {
+  return html`<${Fragment}>
+    <div class="kod-tymu">
+      ${t.codeUrl ? html`<${Qr} url=${t.codeUrl} size=${150} />` : null}
+      <div><strong>${t.code}</strong><p>${t.codeUrl ? 'Tým naskenuje QR kód, nebo na stránce sázek napíše tohle číslo.' : 'Tohle číslo tým napíše na mobilu na stránce sázek.'}</p>
+        <button class="b" onClick=${t.onNewCode}>${t.codeLabel}</button></div>
+    </div>
+    ${t.photo ? html`<div class="kod-tymu"><${Foto} id=${t.photo} width=${240} /><button class="b" onClick=${t.onNoPhoto}>Odebrat fotku</button></div>` : html`<p class="pisen-nic">Fotku tým vyfotí na mobilu. Ukáže se před zápasem, u gólu a při vyhlášení.</p>`}
+    <label class="popis">Kdo hraje<input value=${t.players || ''} onChange=${t.onPlayers} maxLength=${MAX.players} placeholder="Děda, Petr a Jana" /></label>
+    <label class="popis">O týmu<textarea rows="3" value=${t.info || ''} onChange=${t.onInfo} maxLength=${MAX.info} placeholder="Podklad pro komentátora: přezdívky, rivalové, slavné prohry…"></textarea></label>
+  </>`;
+}
+
 // Úprava týmu. Všechno platí hned, zavření nic neruší.
 function EditorTymu({ t }) {
   const [group, setGroup] = React.useState('nhl'), [tab, setTab] = React.useState('logo');
@@ -526,8 +542,8 @@ function EditorTymu({ t }) {
       ${t.palette.map(c => html`<button key=${c} class=${c.toLowerCase() === t.color.toLowerCase() ? 'on' : ''} style=${{ background: c }} onClick=${() => t.onColor(c)} aria-label=${'Barva ' + c}></button>`)}
       <label class="vlastni"><input type="color" value=${t.color} onChange=${(e) => t.onColor(e.target.value)} />Vlastní</label>
     </div>
-    <div class="volby dve" role="group" aria-label="Co nastavit">${[['logo', 'Logo'], ['pisen', 'Gólová píseň']].map(([id, label]) => html`<${B} key=${id} cls=${tab === id ? 'on' : ''} aria-pressed=${tab === id} onClick=${() => setTab(id)}>${label}</>`)}</div>
-    ${tab === 'pisen' ? html`<${PisenTymu} key=${t.id} t=${t} />` : html`<${Fragment}>
+    <div class="volby" role="group" aria-label="Co nastavit">${[['logo', 'Logo'], ['pisen', 'Gólová píseň'], ['popis', 'Mobil, fotka a popis']].map(([id, label]) => html`<${B} key=${id} cls=${tab === id ? 'on' : ''} aria-pressed=${tab === id} onClick=${() => setTab(id)}>${label}</>`)}</div>
+    ${tab === 'pisen' ? html`<${PisenTymu} key=${t.id} t=${t} />` : tab === 'popis' ? html`<${PopisTymu} t=${t} />` : html`<${Fragment}>
     <form class="rada" onSubmit=${(e) => { e.preventDefault(); if (url.trim()) t.onUrl(url); }}>
       <input value=${url} onChange=${(e) => setUrl(e.target.value)} placeholder="Vlož adresu obrázku z internetu (https://…)" aria-label="Adresa obrázku" />
       <button class="b" disabled=${t.busy || !url.trim()}>${t.busy ? 'Stahuji…' : 'Použít'}</button>

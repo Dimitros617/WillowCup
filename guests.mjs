@@ -3,17 +3,22 @@
 import http from 'node:http';
 import dgram from 'node:dgram';
 import { networkInterfaces } from 'node:os';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import * as rules from './bets.mjs';
 import { pickOf } from './public/js/fun.js';
 import { standings, bracket, schedule } from './public/js/rules.js';
+import { CATALOG, MAX } from './public/js/teams.js';
+import { songGroups } from './public/js/hity.js';
+import { TRACKS } from './public/js/music.js';
+import { imageType } from './logo.mjs';
 
-const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/style.css', '/js/sazky.js': '/js/sazky.js', '/js/lib.js': '/js/lib.js', '/js/ikony.js': '/js/ikony.js', '/js/hokejista.js': '/js/hokejista.js', '/js/turnaj.js': '/js/turnaj.js' };
+const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/style.css', '/js/sazky.js': '/js/sazky.js', '/js/lib.js': '/js/lib.js', '/js/ikony.js': '/js/ikony.js', '/js/hokejista.js': '/js/hokejista.js', '/js/turnaj.js': '/js/turnaj.js', '/js/tym.js': '/js/tym.js' };
 // Režie na tabletu. Ovládat jde, jen když je to v nastavení zapnuté, viz dalka.mjs.
 for (const f of ['administrace', 'panel', 'upravy', 'stage', 'teams', 'fun', 'scenes', 'qr', 'youtube']) PAGES[`/js/${f}.js`] = `/js/${f}.js`;
 PAGES['/administrace'] = '/administrace.html';
 const ASSETS = /^\/(fonts\/[\w-]+\.woff2|js\/reklamy\/\w+\.js|vendor\/[\w.-]+\.js)$/;
 const MAX_PLAYERS = 100, MAX_PER_DEVICE = 5;
+const MAX_PHOTO = 8e6, MAX_WRONG = 10, WRONG_FOR = 300000;
 const LONG_UPLOAD = 3600000; // velké video z tabletu jde přes Wi-Fi i desítky minut
 const clean = (x) => String(x ?? '').normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim();
 const oops = (text) => Object.assign(new Error(text), { user: true });
@@ -33,6 +38,7 @@ export async function addresses(port) {
 export function createGuests(store) {
   let snap = null, liveAt = 0;
   const devices = new Map(); // adresa → sázkaři, které založila
+  const wrong = new Map(); // adresa → špatné kódy týmu
   // Zápasy, sázky a účty pohromadě. Počítá se znovu jen po změně.
   function data() {
     if (snap) return snap;
@@ -155,6 +161,73 @@ export function createGuests(store) {
     return view(id);
   }
 
+  // ---------- tým na mobilu ----------
+  // Kód má jen čtyři číslice, zkoušet je popořadě proto nejde.
+  function teamBy(code, from) {
+    const w = wrong.get(from), now = Date.now(), fresh = w && now < w.until;
+    if (fresh && w.n >= MAX_WRONG) throw oops('Moc špatných pokusů. Zkus to za pět minut.');
+    const t = /^\d{4}$/.test(code) && [...data().teams.values()].find(t => t.code === code);
+    if (t) return t;
+    wrong.set(from, { n: fresh ? w.n + 1 : 1, until: now + WRONG_FOR });
+    throw Object.assign(oops('Tenhle kód žádný tým nemá.'), { code: 403 });
+  }
+  const myTeam = (t) => ({ id: t.id, name: t.name, color: t.color, logo: t.logo || null, photo: t.photo || null, players: t.players || '', info: t.info || '', song: t.song ? { key: t.song.video || t.song.track, name: t.song.name } : null });
+  function songs() {
+    const all = store.all(), tracks = all.media.filter(m => m.kind === 'music').map(m => m.type === 'text/x-youtube' ? { id: m.id, name: m.name, yt: m.id.slice(-11) } : { id: m.id, name: m.name });
+    return songGroups(tracks, all.state?.prefs?.cuts || {}, TRACKS);
+  }
+  // Týmy patří režii, sem se úprava jen předá. Hotovo je, až se vrátí uložená.
+  async function change(id, patch, files) {
+    if (!files.team({ id, patch })) throw oops('Na počítači není otevřená režie, zkus to za chvíli.');
+    const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    for (let i = 0; i < 50; i++) {
+      await new Promise(r => setTimeout(r, 80));
+      const t = data().teams.get(id);
+      if (t && Object.entries(patch).every(([k, v]) => same(t[k], v))) return myTeam(t);
+    }
+    throw oops('Režie změnu nepotvrdila, zkus to znovu.');
+  }
+  async function editTeam(t, b, files) {
+    const patch = {};
+    if ('name' in b) {
+      patch.name = clean(b.name).slice(0, MAX.name);
+      if (patch.name.length < 2) throw oops('Jméno týmu musí mít aspoň 2 znaky.');
+      if ([...data().teams.values()].some(x => x.id !== t.id && x.name.toLocaleLowerCase('cs') === patch.name.toLocaleLowerCase('cs'))) throw oops('Takhle už se jmenuje jiný tým.');
+    }
+    if ('color' in b) { if (!/^#[0-9a-f]{6}$/i.test(b.color)) throw oops('Tuhle barvu neznám.'); patch.color = b.color; }
+    for (const k of ['players', 'info']) if (k in b) patch[k] = clean(b[k]).slice(0, MAX[k]);
+    if (b.photo === null) patch.photo = null;
+    if (b.logo === null) patch.logo = null;
+    else if ('logo' in b) {
+      if (!CATALOG.some(g => g.teams.some(x => x.logo === b.logo))) throw oops('Tohle logo v katalogu není.');
+      try { patch.logo = (await files.logo(b.logo)).id; } catch (e) { throw oops('Logo se nepodařilo stáhnout: ' + e.message + '.'); }
+    }
+    if (b.song === null) patch.song = null;
+    else if ('song' in b) {
+      patch.song = songs().flatMap(g => g.songs).find(s => (s.video || s.track) === b.song);
+      if (!patch.song) throw oops('Tahle písnička už v seznamu není.');
+    } else if (b.songUrl) {
+      try { const { video, name, from } = await files.song(String(b.songUrl)); patch.song = { video, name, ...(from ? { cut: { from } } : {}) }; }
+      catch (e) { throw oops('Píseň se nepodařilo nastavit: ' + e.message + '.'); }
+    }
+    if (!Object.keys(patch).length) throw oops('Není co uložit.');
+    const out = await change(t.id, patch, files);
+    if (patch.photo === null) tidy(t.photo);
+    return out;
+  }
+  // Fotka, kterou už žádný tým nemá, na disku zbytečně nezůstane.
+  function tidy(id) { if (id && ![...data().teams.values()].some(t => t.photo === id)) store.deleteMedia(id); }
+  async function upload(t, req, what, files) {
+    const parts = []; let size = 0;
+    for await (const c of req) { size += c.length; if (size > MAX_PHOTO) throw oops('Obrázek je moc velký.'); parts.push(c); }
+    const file = Buffer.concat(parts), type = imageType(file), logo = what === 'logo';
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(type)) throw oops('Tohle není fotka, zkus jinou.');
+    const id = (logo ? 'logo-' : 'foto-') + createHash('sha256').update(file).digest('hex').slice(0, 24);
+    await store.saveMedia(id, logo ? 'logo' : 'foto', logo ? 'logo' : 'foto', type, [file]);
+    if (logo) return change(t.id, { logo: id }, files);
+    try { return await change(t.id, { photo: id }, files); } finally { tidy(id); if (t.photo !== id) tidy(t.photo); }
+  }
+
   async function body(req) {
     let text = '';
     for await (const c of req) { text += c; if (text.length > 2000) throw oops('Moc dlouhý požadavek.'); }
@@ -170,18 +243,20 @@ export function createGuests(store) {
     if (path.startsWith('/api/')) {
       let code = 200, out;
       try {
-        const id = req.headers.authorization?.replace(/^Bearer /, '') || null;
-        const act = { 'GET /api/view': () => view(id), 'GET /api/cup': () => cup(url.searchParams.get('match')), 'POST /api/join': async () => join(await body(req), req.socket.remoteAddress || ''), 'POST /api/bet': async () => bet(id, await body(req)), 'POST /api/cancel': async () => cancel(id, await body(req)), 'POST /api/loan': () => loan(id) }[`${req.method} ${path}`];
+        const id = req.headers.authorization?.replace(/^Bearer /, '') || null, tym = () => teamBy(String(req.headers['x-tym'] || ''), req.socket.remoteAddress || '');
+        const act = { 'GET /api/view': () => view(id), 'GET /api/cup': () => cup(url.searchParams.get('match')), 'POST /api/join': async () => join(await body(req), req.socket.remoteAddress || ''), 'POST /api/bet': async () => bet(id, await body(req)), 'POST /api/cancel': async () => cancel(id, await body(req)), 'POST /api/loan': () => loan(id),
+          'GET /api/tym': () => myTeam(tym()), 'POST /api/tym': async () => editTeam(tym(), await body(req), files), 'POST /api/tym/obrazek': () => upload(tym(), req, url.searchParams.get('co'), files),
+          'GET /api/pisne': () => { tym(); return songs().map(g => ({ ...g, songs: g.songs.map(s => ({ key: s.video || s.track, name: s.name })) })); } }[`${req.method} ${path}`];
         if (act) out = await act(); else { code = 404; out = { error: 'neznámý požadavek' }; }
       } catch (e) {
-        code = e.code === 401 ? 401 : e.user ? 400 : 500; out = { error: e.user ? e.message : 'Něco se pokazilo, zkus to znovu.' };
+        code = e.code === 401 || e.code === 403 ? e.code : e.user ? 400 : 500; out = { error: e.user ? e.message : 'Něco se pokazilo, zkus to znovu.' };
         if (!e.user) console.error('Chyba sázek:', e.message);
       }
       res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(out)); return;
     }
     if (req.method !== 'GET') { res.writeHead(405); res.end(); return; }
-    if (/^\/files\/logo-[0-9a-f]+$/.test(path)) return files.media(req, res, path.slice(7));
+    if (/^\/files\/(logo|foto)-[0-9a-f]+$/.test(path)) return files.media(req, res, path.slice(7));
     const page = Object.hasOwn(PAGES, path) ? PAGES[path] : ASSETS.test(path) ? path : null;
     return page ? files.page(res, page) : files.notFound(res);
   }
