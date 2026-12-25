@@ -2,7 +2,10 @@ import htm from '../vendor/htm.module.js';
 
 export const { React, ReactDOM } = window;
 export const { Fragment } = React;
-export const html = htm.bind(React.createElement);
+let make = React.createElement;
+// Tablet si tudy upravuje pole pro psaní, viz administrace.js.
+export const onElement = (f) => { make = f; };
+export const html = htm.bind((...a) => make(...a));
 
 // Zápis stylů jako text ("color:red;gap:4px") převede na objekt pro React.
 const cache = new Map();

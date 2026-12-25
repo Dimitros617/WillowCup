@@ -43,7 +43,7 @@ function Hra({ v }) {
     </div>
 
     <div class="stred">
-      <div class="nahled-obal"><div class="nahled"><${Stage} v=${v} main=${!v.tvOn} /></div></div>
+      ${v.remote ? html`<p class="na-tv">${v.periodDisplay.toLowerCase()}${v.statusChip ? ', ' + v.statusChip.toLowerCase() : ''}<b>Na TV: ${(v.onAir || 'kamera').toLowerCase()}</b></p>` : html`<div class="nahled-obal"><div class="nahled"><${Stage} v=${v} main=${!v.tvOn} /></div></div>`}
       <div class="cas">
         <${B} onClick=${v.onMinus10} title="Ubere 10 sekund">−10 s</>
         <div class="hodiny"><b>${v.scoreH}</b><time>${v.clockDisplay}</time><b>${v.scoreA}</b></div>
@@ -90,7 +90,7 @@ function Priprava({ v }) {
   const teams = v.teamOpts.map(o => html`<option key=${o.id} value=${o.id}>${o.name}</option>`);
   return html`<div class="priprava">
     <div class="sloupec">
-      <div class="nahled"><${Stage} v=${v} main=${!v.tvOn} /></div>
+      ${v.remote ? null : html`<div class="nahled"><${Stage} v=${v} main=${!v.tvOn} /></div>`}
       ${v.countdown ? html`<div class="rada">
         <${B} cls="gold" k="V" onClick=${v.onSummary}>Pustit souhrn hned (${v.countdown})</>
         <${B} k="Esc" onClick=${v.onCancelCountdown}>Zrušit souhrn</>
@@ -294,8 +294,24 @@ function Kamera({ v }) {
   </div>`;
 }
 
+// Režie na tabletu v domácí síti.
+function Tablet({ v }) {
+  const url = v.guests.url && v.guests.url + 'administrace';
+  return html`<div class="karta">
+    <h2>Ovládání z tabletu</h2>
+    ${!v.tablet ? html`<p>Tablet na domácí Wi-Fi bude ovládat všechno, co je tady. Kamera, zvuk i TV dál poběží na tomto počítači.</p>`
+      : url ? html`<div class="sazky-karta"><${Qr} url=${url} size=${170} /><div>
+        <p>Naskenuj kód tabletem, nebo na něm otevři <b>${short(url)}</b>.</p>
+        <p>Heslo tu není: kdo je na tvojí Wi-Fi a zná adresu, může ovládat zápas i mazat data. Tenhle kód hostům neukazuj.</p>
+        <p>${v.tablets ? 'Připojeno tabletů: ' + v.tablets : 'Zatím není připojený žádný tablet.'}</p>
+      </div></div>` : html`<p>${v.guests.lan ? 'Počítač není připojený k žádné síti.' : 'Tablet se zatím nepřipojí. Ukonči appku, spusť ji přes start.bat a potvrď povolení pro domácí síť.'}</p>`}
+    <${B} cls=${v.tablet ? 'on' : ''} onClick=${v.onTablet}>Ovládání z tabletu: ${v.tablet ? 'zapnuto' : 'vypnuto'}</>
+  </div>`;
+}
+
 function Dalsi({ v }) {
   return html`<${Fragment}>
+    ${v.remote ? null : html`<${Tablet} v=${v} />`}
     <${Kamera} v=${v} />
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>PŘENOS</div>
@@ -331,7 +347,7 @@ function Dalsi({ v }) {
             <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Nejlépe zní „Google čeština" (Chrome) nebo „Microsoft … Online Natural" (Edge).</div>
           ` : null}
           ${v.engOpenAI ? html`
-            <input type="password" value=${v.oaiKey} onChange=${v.onOaiKey} placeholder="OpenAI API klíč (sk-…)" title="Klíč se ukládá jen v tomto prohlížeči a posílá přímo do OpenAI" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />
+            ${v.remote ? html`<p>API klíč se zadává jen na počítači.</p>` : html`<input type="password" value=${v.oaiKey} onChange=${v.onOaiKey} placeholder="OpenAI API klíč (sk-…)" title="Klíč se ukládá jen v tomto prohlížeči a posílá přímo do OpenAI" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />`}
             <select value=${v.oaiVoice} onChange=${v.onOaiVoice} title="Hlas OpenAI (model gpt-4o-mini-tts, česky umí přirozeně)" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)}>
               <option value="ash">Ash – hlubší, komentátorský</option>
               <option value="onyx">Onyx – mužský, klidný</option>
@@ -345,7 +361,7 @@ function Dalsi({ v }) {
             <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Klíč vytvoříš na platform.openai.com → API keys. Hlas dostane instrukci mluvit jako nadšený hokejový komentátor.</div>
           ` : null}
           ${v.engEleven ? html`
-            <input type="password" value=${v.elKey} onChange=${v.onElKey} placeholder="ElevenLabs API klíč" title="Klíč se ukládá jen v tomto prohlížeči a posílá přímo do ElevenLabs" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />
+            ${v.remote ? html`<p>API klíč se zadává jen na počítači.</p>` : html`<input type="password" value=${v.elKey} onChange=${v.onElKey} placeholder="ElevenLabs API klíč" title="Klíč se ukládá jen v tomto prohlížeči a posílá přímo do ElevenLabs" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />`}
             <input value=${v.elVoiceId} onChange=${v.onElVoiceId} placeholder="Voice ID (nepovinné – jinak hlas Liam)" title="ID hlasu z Voice Library / My Voices → ⋯ → Copy voice ID" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />
             <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Model eleven_multilingual_v2 s velmi přirozenou češtinou. Klíč najdeš na elevenlabs.io → Profile → API keys.</div>
           ` : null}
@@ -420,7 +436,7 @@ function Sazky({ v }) {
     <div class="karta">
       <h2>Připojení mobilů</h2>
       ${g.url ? html`<div class="sazky-karta"><${Qr} url=${g.url} size=${170} /><div>
-        <p>Host připojený na tvoji Wi-Fi naskenuje kód, nebo otevře <b>${short(g.url)}</b>. Vidí jen sázky, do režie se nedostane.</p>
+        <p>Host připojený na tvoji Wi-Fi naskenuje kód, nebo otevře <b>${short(g.url)}</b>. Vidí jen sázky${v.tablet ? '' : ', do režie se nedostane'}.</p>
         ${g.urls.length > 1 ? html`<label>Když se mobil nepřipojí, zkus jinou adresu<select value=${g.url} onChange=${v.onGuestUrl}>${g.urls.map(u => html`<option key=${u} value=${u}>${short(u)}</option>`)}</select></label>` : null}
       </div></div>` : html`<p>${g.err ? 'Sázky z mobilu neběží: ' + g.err + '.' : g.lan ? 'Počítač není připojený k žádné síti.' : 'Mobily se zatím nepřipojí. Ukonči appku, spusť ji přes start.bat a jednou potvrď povolení pro domácí síť.'}</p>`}
       <${B} cls=${v.scene && v.scene.kind === 'bets' ? 'on' : ''} k="B" onClick=${v.onBets}>${v.scene && v.scene.kind === 'bets' ? 'Skrýt sázky z TV' : 'Ukázat sázky na TV'}</>
@@ -496,7 +512,7 @@ function Napoveda({ v }) {
 }
 
 export function Panel({ v }) {
-  return html`<div class="rezie">
+  return html`<div class=${'rezie' + (v.remote ? ' dalka' : '')}>
     <header>
       <div class="logo">CC</div>
       <nav>${v.tabs.map(t => html`<button key=${t.k} class=${t.on ? 'on' : ''} aria-current=${t.on ? 'page' : null} onClick=${t.act}>${t.label}</button>`)}</nav>

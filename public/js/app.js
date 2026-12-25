@@ -10,6 +10,7 @@ import { Stage } from './stage.js';
 import { abbrOf, canRename } from './teams.js';
 import { TRACKS } from './music.js';
 import { SPOTS } from './spots.js';
+import { Remote, mediaItem } from './dalka.js';
 
 const PALETTE = ['#E5484D', '#3E7BFA', '#2EBD85', '#EAB308', '#A855F7', '#F97316', '#14B8A6', '#EC4899', '#94A3B8'];
 const TAGS = ['Skupina', 'Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'];
@@ -19,7 +20,7 @@ const AUTO_MS = 5000; // odpočet před automatickým souhrnem
 const PREFS = {
   tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
-  outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true, qr: 'auto',
+  outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true, qr: 'auto', tablet: false,
 };
 const pickPrefs = (o) => Object.fromEntries(Object.keys(PREFS).map(k => [k, o[k] == null ? PREFS[k] : o[k]]));
 
@@ -52,6 +53,7 @@ class App extends React.Component {
     this.sound = new Sound(this);
     this.camera = new Camera(this);
     this.program = new Program(this);
+    this.remote = new Remote(this);
     this.lastComment = Date.now();
   }
 
@@ -75,9 +77,13 @@ class App extends React.Component {
     if (this.state.toast) this.toast(this.state.toast);
     this.persist();
     this.camera.init();
+    this.remote.start();
     this.keepAwake();
     document.addEventListener('visibilitychange', () => this.keepAwake());
   }
+  componentDidUpdate() { this.remote.publish(this.vals); }
+  // Soubor nahraný z tabletu.
+  mediaAdded(m) { const key = m.kind === 'ad' ? 'vids' : 'tracks'; this.setState(s => ({ [key]: [...s[key], mediaItem(m)] })); }
   // Kurzy a pořadí sázkařů počítá server, sem se jen načítají.
   async loadGuests() {
     if (this.guestBusy) return;
@@ -589,6 +595,7 @@ class App extends React.Component {
       guests, scene: st.scene, strip: win && guests.table.length ? win.picks : null,
       // Kód v rohu. Na obrazovce sázek je velký a vyhlášení patří vítězům.
       qrCorner: !!guests.url && (st.qr === 'on' ? !st.scene : st.qr === 'auto' && st.bets && !(m && m.running) && !(so && !so.done) && !st.goalFlash && !program.busy),
+      tablet: st.tablet, onTablet: flip('tablet'), tablets: this.remote.count,
       qrMode: st.qr, onQrMode: (qr) => this.put({ qr }),
       onBets: () => program.bets(), betsOn: st.bets, onBetsOn: flip('bets'), onGuestUrl: (e) => this.setState({ guestUrl: e.target.value }),
       onDecide: (k, pick) => this.betAction('Sázku se nepodařilo rozhodnout', () => store.decideBet({ match: k.match, market: k.market, pick })),
@@ -713,7 +720,7 @@ class App extends React.Component {
   }
 
   render() {
-    const v = this.renderVals();
+    const v = this.vals = this.renderVals();
     return html`<${Fragment}>
       <${Panel} v=${v} />
       ${this.state.tvRoot ? ReactDOM.createPortal(html`<${Stage} v=${v} main=${true} />`, this.state.tvRoot) : null}

@@ -39,10 +39,17 @@ V záložce **Turnaj** klikni u týmu na **Upravit**. Barvu vybereš z nabídky 
 
 Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V repozitáři nejsou, patří klubům.
 
+## Ovládání z tabletu
+
+V **Nastavení** zapni **Ovládání z tabletu** a naskenuj tam zobrazený QR kód, nebo na tabletu otevři adresu počítače s `/administrace`. Tablet pak ovládá zápas, turnaj, sázky, média i nastavení. Kamera, zvuk a TV dál běží na počítači a režie tam musí zůstat otevřená. API klíče se zadávají jen na počítači.
+
+Heslo tu není: ovládat může každý, kdo je na stejné Wi-Fi a zná adresu. Ve výchozím stavu je ovládání vypnuté.
+
 ## Sázky z mobilu
 
 Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezdívku. Dostane 1 000 VrbCoinů a sází na vítěze, třetiny, góly i přesný výsledek, nebo na věci kolem stolu: kdo se vymluví na hřiště, poleze pod stůl nebo rozlije pití. Je to jen hra, VrbCoiny nejdou koupit ani vyměnit za peníze.
 
+- **Průběh a turnaj:** v **Průběh** je časová osa zápasu, v **Turnaj** tabulka, pavouk a výsledky. Ťuknutí na odehraný zápas ukáže jeho průběh.
 - **QR kód v rohu TV:** v záložce **Sázky** nastavíš **Pořád**, **Mimo hru** nebo **Vypnuto**.
 - **Kurzy** se mění podle skóre, zbývajícího času, dřívějších výsledků a sázek ostatních. Platí kurz z chvíle vsazení.
 - **Nechtěná sázka:** v **Moje sázky** jde do minuty zrušit a vrátí se celý vklad. Neplatí, když se mezitím stalo něco, co mění její šance.

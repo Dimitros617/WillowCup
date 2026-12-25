@@ -12,6 +12,7 @@ const TVARY = {
   naskok: 'M5 20v-5M12 20v-9M19 20V4',
   pocet: 'M9.5 4l-2 16M16.5 4l-2 16M4 9h16.5M3.5 15H20',
   oba: kruh(9, 12, 6) + kruh(15, 12, 6),
+  tiket: 'M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 6v2M14 11v2M14 16v2',
   terc: kruh(12, 12, 9) + kruh(12, 12, 5) + kruh(12, 12, 1),
   vystrel: 'M7 17L19 5M11 5h8v8M4 21h7',
   vlajka: 'M5 21V4h14l-3.5 4.5L19 13H5',

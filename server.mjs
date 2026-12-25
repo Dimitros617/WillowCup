@@ -22,6 +22,7 @@ const { askClaude } = await import('./ai.mjs');
 const { fetchLogo } = await import('./logo.mjs');
 const { lookup } = await import('./youtube.mjs');
 const { createGuests, addresses } = await import('./guests.mjs');
+const { createRemote } = await import('./dalka.mjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, 'public');
@@ -34,7 +35,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
-let store = null, guests = null, guestErr = null;
+let store = null, guests = null, remote = null, guestErr = null;
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 
 async function readJson(req) {
@@ -53,7 +54,7 @@ async function api(req, url) {
   if (id && !/^[\w-]{1,64}$/.test(id)) throw new Error('neplatné id');
   switch (`${req.method} ${what}${id ? '/id' : ''}`) {
     case 'GET all': return store.all();
-    case 'PUT state': store.saveState(await readJson(req)); guests.touched(true); return {};
+    case 'PUT state': store.saveState(await readJson(req)); guests.touched(true); remote.check(); return {};
     case 'PUT matches/id': store.saveMatch(id, await readJson(req)); guests.touched(); return {};
     case 'DELETE matches/id': store.deleteMatch(id); guests.touched(); return {};
     case 'GET guests': return { lan: LAN && !guestErr, err: guestErr, urls: await addresses(GUEST_PORT), ...guests.board() };
@@ -122,6 +123,7 @@ async function handle(req, res) {
     res.writeHead(403); res.end(); return;
   }
   const url = new URL(req.url, URL_);
+  if (url.pathname === '/api/dalka') return remote.panel(req, res);
   if (url.pathname.startsWith('/api/')) {
     let code = 200, out;
     try {
@@ -172,6 +174,7 @@ function openBrowser() {
     `--user-data-dir=${path.join(env.LOCALAPPDATA || ROOT, 'WillowCup', 'browser')}`,
     '--no-first-run', '--no-default-browser-check', '--start-maximized',
     '--autoplay-policy=no-user-gesture-required',
+    '--disable-popup-blocking', // TV okno jde otevřít i z tabletu
     '--disable-background-timer-throttling',
     '--disable-backgrounding-occluded-windows',
     '--disable-renderer-backgrounding',
@@ -188,9 +191,10 @@ server.listen(PORT, '127.0.0.1', async () => {
   // Až po obsazení portu, aby databázi neotevřely dvě kopie najednou.
   store = openStore(process.env.WILLOWCUP_DATA || path.join(HERE, 'data'));
   guests = createGuests(store);
+  remote = createRemote({ enabled: () => guests.tablet(), saveMedia: store.saveMedia });
   try {
     const pages = await guestPages();
-    await guests.listen(GUEST_PORT, LAN ? '0.0.0.0' : '127.0.0.1', { media: sendFile, page: (res, p) => { const f = path.join(ROOT, p); return pages.has(f) ? sendPage(res, f, pages.get(f)) : notFound(res); }, notFound });
+    await guests.listen(GUEST_PORT, LAN ? '0.0.0.0' : '127.0.0.1', { media: sendFile, tablet: remote.tablet, page: (res, p) => { const f = path.join(ROOT, p); return pages.has(f) ? sendPage(res, f, pages.get(f)) : notFound(res); }, notFound });
   } catch (e) { guestErr = e.code === 'EADDRINUSE' ? `port ${GUEST_PORT} používá jiný program` : e.message; console.log('Sázky z mobilu neběží: ' + guestErr); }
   console.log(`ChristmasCup běží na ${URL_}\nToto okno nech otevřené. Ukončíš ho klávesami Ctrl+C.`);
   if (open) openBrowser();

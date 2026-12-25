@@ -28,6 +28,19 @@ export function podium(teams, history) {
   return [...final, ...(third && !final.includes(third) ? [third] : [])];
 }
 
+// Pavouk play-off. Do finále a o 3. místo se týmy doplní podle semifinále.
+export function bracket(history, live) {
+  const find = (tag) => {
+    const m = live && live.tag === tag ? live : [...history].reverse().find(x => x.tag === tag);
+    if (!m) return { tag, state: 'wait', homeId: null, awayId: null, win: null };
+    return { tag, state: m === live ? 'live' : 'done', match: m, homeId: m.homeId, awayId: m.awayId, win: m === live || m.sh === m.sa ? null : m.sh > m.sa ? 'h' : 'a' };
+  };
+  const [s1, s2, bronze, final] = ['Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'].map(find);
+  const side = (s, won) => s.win ? ((s.win === 'h') === won ? s.homeId : s.awayId) : null;
+  for (const [g, won] of [[final, true], [bronze, false]]) if (g.state === 'wait') { g.homeId = side(s1, won); g.awayId = side(s2, won); }
+  return [s1, s2, bronze, final];
+}
+
 export function playerStats(teams, history, match) {
   const s = {};
   teams.forEach(x => { s[x.id] = { name: x.name, color: x.color, logo: x.logo, z: 0, v: 0, g: 0 }; });

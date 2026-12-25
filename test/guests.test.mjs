@@ -45,6 +45,12 @@ test('host se přihlásí, vsadí, zkrachuje a půjčí si; do režie se nedosta
     assert.deepEqual([b.me.balance, b.me.open, b.me.broke, b.me.bets[0].label], [0, 1000, true, 'Kdo vyhraje: Vlci']);
     assert.equal((await call('POST', '/api/loan', { token })).json.me.balance, 1000);
 
+    put(live({ sh: 1, events: [{ id: 'e1', t: 5, type: 'goal', side: 'h', label: 'Gól', clock: '04:10', period: 1, sh: 1, sa: 0, tajne: 'x' }] }));
+    const cup = (await call('GET', '/api/cup')).json;
+    assert.deepEqual([cup.detail.live, cup.detail.home.name, cup.table.length, cup.matches.length, cup.bracket.length], [true, 'Vlci', 2, 0, 4]);
+    assert.deepEqual(cup.detail.events, [{ id: 'e1', type: 'goal', label: 'Gól', clock: '04:10', period: 1, side: 'h', sh: 1, sa: 0 }]);
+    assert.equal((await call('GET', '/api/cup?match=nic')).json.detail, null);
+
     put(live({ over: true, sa: 1 }));
     const end = (await call('GET', '/api/view', { token })).json;
     assert.deepEqual([end.me.net, end.me.balance, end.markets.length], [-1000, 1000, 0]);

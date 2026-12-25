@@ -2,6 +2,7 @@
 import { html, React, ReactDOM } from './lib.js';
 import { Ikona } from './ikony.js';
 import { Hokejista, HO, rekni } from './hokejista.js';
+import { Prubeh, Turnaj } from './turnaj.js';
 
 const { useState, useEffect, useLayoutEffect, useRef } = React;
 const KEY = 'vrbcoin';
@@ -202,9 +203,9 @@ function App() {
       ${off ? html`<div class="zprava" role="alert">${off}</div>` : null}
       ${msg && !pick ? html`<div class=${'zprava' + (msg.ok ? ' ok' : '')} role="status">${msg.text}</div>` : null}
       ${me.broke ? html`<div class="pujcka"><p>Došly ti VrbCoiny. Dostaneš dalších 1 000, na konci turnaje se odečtou.</p><button class="hl" onClick=${async () => { const from = me.balance; if (await act('loan', {}, 'Máš dalších 1 000 VrbCoinů.')) setGift({ from, to: from + 1000 }); }}>Chci další VrbCoiny</button></div>` : null}
-      ${tab === 'sazet' ? html`<${Nabidka} v=${v} sel=${sel} onPick=${(s) => { setMsg(null); setSel(s); }} />` : tab === 'tikety' ? html`<${Tikety} me=${me} onCancel=${(b) => act('cancel', { bet: b.id }, `Sázka je zrušená, máš zpátky ${num(b.stake)} VrbCoinů.`)} />` : html`<${Poradi} v=${v} />`}
+      ${tab === 'sazet' ? html`<${Nabidka} v=${v} sel=${sel} onPick=${(s) => { setMsg(null); setSel(s); }} />` : tab === 'tikety' ? html`<${Tikety} me=${me} onCancel=${(b) => act('cancel', { bet: b.id }, `Sázka je zrušená, máš zpátky ${num(b.stake)} VrbCoinů.`)} />` : tab === 'prubeh' ? html`<${Prubeh} api=${api} />` : tab === 'turnaj' ? html`<${Turnaj} api=${api} />` : html`<${Poradi} v=${v} />`}
     </div>
-    <nav class="dole">${[['sazet', 'Sázet'], ['tikety', 'Moje sázky' + (waiting ? ` (${waiting})` : '')], ['poradi', 'Pořadí']].map(([id, label]) => html`<button key=${id} class=${tab === id ? 'on' : ''} aria-current=${tab === id ? 'page' : null} onClick=${() => { setTab(id); scrollTo(0, 0); }}>${label}</button>`)}</nav>
+    <nav class="dole">${[['sazet', 'Sázet', 'terc'], ['tikety', 'Moje sázky', 'tiket'], ['prubeh', 'Průběh', 'hodiny'], ['turnaj', 'Turnaj', 'pohar'], ['poradi', 'Pořadí', 'naskok']].map(([id, label, icon]) => html`<button key=${id} class=${tab === id ? 'on' : ''} aria-current=${tab === id ? 'page' : null} onClick=${() => { setTab(id); scrollTo(0, 0); }}><${Ikona} id=${icon} />${label}${id === 'tikety' && waiting ? html`<em aria-label=${'čeká ' + waiting}>${waiting}</em>` : null}</button>`)}</nav>
     ${pick && !me.broke ? html`<${Tiket} key=${sel.market + sel.pick} market=${market} pick=${pick} from=${sel.from} me=${me} min=${v.min} delay=${v.delay} err=${off || (msg && !msg.ok && msg.text)} onClose=${close} onBet=${async (b) => { if (await act('bet', b, `Vsazeno ${num(b.stake)} VrbCoinů.`)) setSel(null); }} />` : null}
     ${gift ? html`<${Nadilka} from=${gift.from} to=${gift.to} onClose=${() => setGift(null)} />` : null}
     ${result && result.on ? html`<${Vysledek} key=${result.no} bets=${result.bets} balance=${result.balance} onClose=${() => setResult(r => ({ ...r, on: false }))} />` : null}

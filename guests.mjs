@@ -5,8 +5,12 @@ import dgram from 'node:dgram';
 import { networkInterfaces } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import * as rules from './bets.mjs';
+import { standings, bracket } from './public/js/rules.js';
 
-const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/style.css', '/js/sazky.js': '/js/sazky.js', '/js/lib.js': '/js/lib.js', '/js/ikony.js': '/js/ikony.js', '/js/hokejista.js': '/js/hokejista.js' };
+const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/style.css', '/js/sazky.js': '/js/sazky.js', '/js/lib.js': '/js/lib.js', '/js/ikony.js': '/js/ikony.js', '/js/hokejista.js': '/js/hokejista.js', '/js/turnaj.js': '/js/turnaj.js' };
+// Režie na tabletu. Ovládat jde, jen když je to v nastavení zapnuté, viz dalka.mjs.
+for (const f of ['administrace', 'panel', 'stage', 'teams', 'fun', 'scenes', 'qr', 'youtube']) PAGES[`/js/${f}.js`] = `/js/${f}.js`;
+PAGES['/administrace'] = '/administrace.html';
 const ASSETS = /^\/(fonts\/[\w-]+\.woff2|vendor\/[\w.-]+\.js)$/;
 const MAX_PLAYERS = 100;
 const clean = (x) => String(x ?? '').normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim();
@@ -34,7 +38,7 @@ export function createGuests(store) {
     if (live && !matches.has(live.id)) matches.set(live.id, live);
     const bets = store.bets(), verdicts = store.verdicts(), decided = new Set(verdicts.map(v => v.market));
     return snap = {
-      m: live && !matches.get(live.id).saved ? live : null, so: s.live?.so, on: s.prefs?.bets !== false, teams, bets, verdicts, customs: store.customs().filter(c => !decided.has(rules.CUSTOM + c.id)), matches,
+      m: live && !matches.get(live.id).saved ? live : null, so: s.live?.so, on: s.prefs?.bets !== false, tablet: s.prefs?.tablet === true, teams, bets, verdicts, customs: store.customs().filter(c => !decided.has(rules.CUSTOM + c.id)), matches,
       history: all.matches, rows: rules.accounts(store.players(), bets, (id) => matches.get(id), verdicts),
     };
   }
@@ -85,6 +89,19 @@ export function createGuests(store) {
       me: me && { name: me.name, balance: me.balance, loans: me.loans, won: me.won, lost: me.lost, net: me.net, open: me.open, broke: me.balance < rules.MIN, bets: me.bets.slice(-30).reverse().map(({ match, market, by, ...b }) => ({ ...b, undo: b.state === 'open' ? undoSeconds(d, b.id) : 0 })) },
     };
   }
+  // Průběh a výsledky turnaje. Bez id zápasu platí ten, co se hraje, jinak poslední odehraný.
+  function cup(id) {
+    const d = data(), history = d.history;
+    const side = (m, s) => d.teams.has(m[s + 'Id']) ? team(d, m[s + 'Id']) : { name: m[s + 'Name'] || '?', color: m[s + 'Color'] || '#94A3B8', logo: null };
+    const brief = (m) => ({ id: m.id, tag: m.tag || 'Zápas', home: side(m, 'home'), away: side(m, 'away'), sh: m.sh, sa: m.sa, so: !!m.so, date: m.date || m.startedAt || 0, live: m === d.m });
+    const m = id ? d.matches.get(id) : d.m || history.at(-1);
+    return {
+      table: standings([...d.teams.values()], history).map(({ id, logo, ...r }) => r),
+      bracket: bracket(history, d.m).map(({ match, homeId, awayId, ...g }) => ({ ...g, id: match?.id, sh: match?.sh, sa: match?.sa, home: match ? side(match, 'home') : homeId && team(d, homeId), away: match ? side(match, 'away') : awayId && team(d, awayId) })),
+      matches: [...history].reverse().map(brief),
+      detail: m ? { ...brief(m), events: (m.events || []).map(e => ({ id: e.id, type: e.type, label: String(e.label || ''), clock: e.clock, period: e.period, side: e.side || null, sh: e.sh, sa: e.sa })) } : null,
+    };
+  }
   function join({ name }) {
     name = clean(name);
     if (name.length < 2 || name.length > 16) throw oops('Přezdívka musí mít 2 až 16 znaků.');
@@ -126,12 +143,14 @@ export function createGuests(store) {
   async function handle(req, res, port, files) {
     const host = req.headers.host || '', origin = req.headers.origin;
     if (!new RegExp(`^(localhost|[\\d.]+):${port}$`).test(host) || (origin && origin !== 'http://' + host)) { res.writeHead(403); res.end(); return; }
-    const path = new URL(req.url, 'http://x').pathname;
+    const url = new URL(req.url, 'http://x'), path = url.pathname;
+    if (path.startsWith('/administrace/api/')) return files.tablet(req, res, url);
+    if (path === '/administrace/') { res.writeHead(302, { Location: '/administrace' }); res.end(); return; }
     if (path.startsWith('/api/')) {
       let code = 200, out;
       try {
         const id = req.headers.authorization?.replace(/^Bearer /, '') || null;
-        const act = { 'GET /api/view': () => view(id), 'POST /api/join': async () => join(await body(req)), 'POST /api/bet': async () => bet(id, await body(req)), 'POST /api/cancel': async () => cancel(id, await body(req)), 'POST /api/loan': () => loan(id) }[`${req.method} ${path}`];
+        const act = { 'GET /api/view': () => view(id), 'GET /api/cup': () => cup(url.searchParams.get('match')), 'POST /api/join': async () => join(await body(req)), 'POST /api/bet': async () => bet(id, await body(req)), 'POST /api/cancel': async () => cancel(id, await body(req)), 'POST /api/loan': () => loan(id) }[`${req.method} ${path}`];
         if (act) out = await act(); else { code = 404; out = { error: 'neznámý požadavek' }; }
       } catch (e) {
         code = e.code === 401 ? 401 : e.user ? 400 : 500; out = { error: e.user ? e.message : 'Něco se pokazilo, zkus to znovu.' };
@@ -147,6 +166,7 @@ export function createGuests(store) {
   }
 
   return {
+    tablet: () => data().tablet,
     touched(state) { snap = null; if (state) liveAt = Date.now(); },
     // Co potřebuje režie a TV.
     board() { const d = data(); return { markets: open(d), table: table(d), pending: pending(d), decided: decided(d) }; },
