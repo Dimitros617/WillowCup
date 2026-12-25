@@ -1,3 +1,4 @@
+import { Ikona } from './ikony.js';
 import { html, css, Fragment, React } from './lib.js';
 
 import { Youtube } from './youtube.js';
@@ -43,7 +44,7 @@ function Spot({ ad: { spot, step } }) {
   const end = step >= spot.lines.length;
   return html`<div class=${'spot' + (end ? ' konec' : '')} style=${{ '--barva': spot.color }}>
     <div class="spot-paprsky"></div>
-    <div class="spot-ikona" key=${end ? 'k' : 'i'}>${spot.icon}</div>
+    <div class="spot-ikona" key=${end ? 'k' : 'i'}><${Ikona} id=${spot.icon} /></div>
     ${end ? html`<div class="spot-znacka">${spot.brand}</div><div class="spot-slogan">${spot.slogan}</div>`
       : html`<div class="spot-veta" key=${step}>${spot.lines[step]}</div>`}
   </div>`;
@@ -192,7 +193,7 @@ export function Stage({ v, main }) {
         <div style=${css(`position:absolute;top:18px;left:18px;background:#D9A441;color:#0A1524;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:3px;`)}>REKLAMNÍ PŘESTÁVKA</div>
       </div>
     ` : null}
-    ${v.ytMusic ? html`<div class="yt-hudba">${main ? html`<${Youtube} key=${v.ytMusic.no} ...${v.ytMusic} />` : html`<div>♪ HRAJE NA TV</div>`}<p>♪ ${v.ytMusic.name}</p></div>` : null}
+    ${v.ytMusic ? html`<div class="yt-hudba">${main ? html`<${Youtube} key=${v.ytMusic.no} ...${v.ytMusic} />` : html`<div><${Ikona} id=nota />HRAJE NA TV</div>`}<p><${Ikona} id=nota />${v.ytMusic.name}</p></div>` : null}
     ${v.showStart ? html`
       <div style=${css(`position:absolute;inset:0;z-index:8;background:radial-gradient(ellipse at 50% 35%,#0E1E33 0%,#060B13 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;`)}>
         <div style=${css(`width:88px;height:88px;border-radius:14px;background:#D9A441;color:#0A1524;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:42px;box-shadow:0 14px 50px rgba(217,164,65,.35);`)}>CC</div>

@@ -89,3 +89,16 @@ test('nové kategorie se vyhodnotí správně', () => {
   assert.equal(s('again:post', 'n', { over: true, sh: 1 }), 'won');
   assert.equal(s('again:post', 'y', { events: [ev('post', 9000)], over: true }, { seen: 9000 }), 'lost');
 });
+test('ruční rozhodnutí', () => {
+  const v = (o) => [{ id: 'v', match: 'm', market: 'crawl', pick: 'a', at: 60000, ...o }];
+  const s = (b, m, x) => settle(bet({ match: 'm', market: 'crawl', pick: 'a', ...b }), match(m), v(x));
+  assert.equal(s().state, 'won'); assert.equal(s({ pick: 'h' }).state, 'lost'); assert.equal(s({}, {}, { pick: null }).state, 'void');
+  assert.equal(s({}, { over: true }).state, 'won'); // i po zápase
+  assert.equal(s({ at: 70000 }).state, 'open'); // sázka po rozhodnutí čeká na další
+  assert.equal(s({ at: 58000 }).state, 'void');
+  assert.equal(s({}, { events: [{ type: 'crawl', side: 'h', t: 30000 }] }).state, 'lost'); // hra rozhodla dřív
+  assert.equal(s({}, { events: [{ type: 'crawl', side: 'h', t: 90000 }] }).state, 'won');
+  assert.equal(s({}, {}, { match: 'jiný' }).state, 'open');
+  assert.equal(settle(bet({ match: '', market: 'vlastni:x', pick: 'p1' }), null).state, 'open');
+  assert.equal(settle(bet({ match: '', market: 'vlastni:x', pick: 'p1' }), null, v({ match: '', market: 'vlastni:x', pick: 'p1' })).state, 'won');
+});

@@ -61,6 +61,10 @@ export const playable = (m) => m.type === 'text/x-youtube' ? { id: m.id, name: m
 export const deleteMedia = (id) => api('DELETE', 'media/' + id);
 export const guests = () => api('GET', 'guests');
 export const clearGuests = () => api('DELETE', 'guests');
+export const decideBet = (v) => api('POST', 'verdicts', JSON.stringify(v));
+export const undecideBet = (id) => api('DELETE', 'verdicts/' + id);
+export const addCustomBet = (c) => api('POST', 'customs', JSON.stringify(c));
+export const closeCustomBet = (id, closed) => api('PUT', 'customs/' + id, JSON.stringify({ closed }));
 export const askAi = async (q) => (await api('POST', 'ai', JSON.stringify(q))).text;
 // Po smazání se už nic neukládá, jinak by doběhlý zápis stará data vrátil.
 export async function resetTournament() {

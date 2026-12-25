@@ -1,5 +1,6 @@
 // Mobil hosta: skóre, kurzy, sázky a pořadí. Všechno počítá server.
 import { html, React, ReactDOM } from './lib.js';
+import { Ikona } from './ikony.js';
 
 const { useState, useEffect, useLayoutEffect, useRef } = React;
 const KEY = 'vrbcoin';
@@ -120,14 +121,16 @@ function Tiket({ market, pick, from, me, min, delay, err, onBet, onClose }) {
 
 const GROUPS = [['zapas', 'Zápas'], ['goly', 'Góly'], ['sranda', 'Pro zasmání']];
 const COLORS = { y: 'ano', n: 'ne' };
-const SHAPE = { 2: '', 3: ' tri', 4: ' vic', 6: ' vic sest' };
+const SHAPE = { 2: '', 3: ' tri', 4: ' vic', 5: ' vic sest', 6: ' vic sest' };
 function Nabidka({ v, sel, onPick }) {
   const [group, setGroup] = useState('zapas');
-  const here = v.markets.filter(k => (k.group || 'zapas') === group);
+  // Mimo zápas zbývají jen sázky vypsané režií, prázdné druhy se schovají.
+  const has = (id) => v.markets.some(k => (k.group || 'zapas') === id), groups = v.markets.some(k => !k.id.startsWith('vlastni:')) ? GROUPS : GROUPS.filter(([id]) => has(id));
+  const now = groups.some(([id]) => id === group) ? group : 'sranda', here = v.markets.filter(k => (k.group || 'zapas') === now);
   if (!v.markets.length) return html`<p>${!v.on ? 'Sázky jsou teď vypnuté.' : v.match ? 'Na tenhle zápas už se nesází.' : 'Sázky se otevřou se začátkem zápasu.'}</p>`;
-  return html`<div class="druhy">${GROUPS.map(([id, label]) => html`<button key=${id} class=${id === group ? 'on' : ''} aria-pressed=${id === group} onClick=${() => { setGroup(id); scrollTo(0, 0); }}>${label}</button>`)}</div>
+  return html`<div class="druhy">${groups.map(([id, label]) => html`<button key=${id} class=${id === now ? 'on' : ''} aria-pressed=${id === now} onClick=${() => { setGroup(id); scrollTo(0, 0); }}>${label}</button>`)}</div>
     ${here.map(k => html`<section class="trh" key=${k.id}>
-      <h2>${k.icon} ${k.title}</h2>
+      <h2><${Ikona} id=${k.icon} />${k.title}</h2>
       <div class=${'pruh' + (SHAPE[k.picks.length] ?? ' vic')}>${k.picks.map(p => html`<button key=${p.id} class=${(COLORS[p.id] || '') + (sel && sel.market === k.id && sel.pick === p.id ? ' on' : '')} style=${p.color ? { '--b': p.color, '--i': ink(p.color) } : {}} disabled=${v.me.broke} onClick=${(e) => { const q = e.currentTarget.getBoundingClientRect(), s = getComputedStyle(e.currentTarget); onPick({ market: k.id, pick: p.id, from: { x: q.x, y: q.y, w: q.width, h: q.height, bg: s.backgroundColor, ink: s.color } }); }}>${p.label}<b>${kurz(p.odds)}</b></button>`)}</div>
     </section>`)}
     ${here.length ? null : html`<p>Tady už je rozhodnuto. Zkus jiný druh sázek.</p>`}`;
@@ -164,7 +167,7 @@ function App() {
   useEffect(() => {
     if (!v || !v.me) return;
     const was = wait.current || waitingIds(), fresh = v.me.bets.filter(b => was.has(b.id) && (b.state === 'won' || b.state === 'lost'));
-    wait.current = new Set(v.me.bets.filter(b => b.state === 'open').map(b => b.id)); saveWaiting(wait.current);
+    wait.current = new Set(v.me.bets.filter(b => b.state === 'open' || b.undecided).map(b => b.id)); saveWaiting(wait.current);
     if (fresh.length) setResult(r => ({ no: (r ? r.no : 0) + 1, balance: v.me.balance, bets: [...fresh, ...(r && r.on ? r.bets.filter(b => !fresh.some(x => x.id === b.id)) : [])], on: true }));
   }, [v]);
   const act = async (path, body, good) => {

@@ -47,7 +47,7 @@ class App extends React.Component {
       // co běží na TV, viz program.js
       replay: null, reel: null, ad: null, card: null, scene: null, intermission: false, wipe: null, countdown: null,
       tracks: media('music'), vids: media('ad'), nowPlaying: null, ytMusic: null, uploading: 0, ytBusy: null, ytErr: {},
-      guests: { lan: false, err: null, urls: [], markets: [], table: [] }, guestUrl: null,
+      guests: { lan: false, err: null, urls: [], markets: [], table: [], pending: [], decided: [] }, guestUrl: null,
     };
     this.sound = new Sound(this);
     this.camera = new Camera(this);
@@ -87,6 +87,11 @@ class App extends React.Component {
       if (text !== this.guestText) { this.guestText = text; this.setState({ guests: g }); }
     } catch (e) {} // výpadek serveru hlásí ukládání
     this.guestBusy = false;
+  }
+  // Úprava sázek na serveru a hned nový stav. Vrátí true, když se povedla.
+  async betAction(what, act) {
+    try { await act(); while (this.guestBusy) await new Promise(r => setTimeout(r, 40)); await this.loadGuests(); return true; }
+    catch (e) { this.failed(what)(e); return false; }
   }
   clearGuests() {
     this.confirm('guests', () => { store.clearGuests().then(() => this.loadGuests()).catch(this.failed('Sázkaře se nepodařilo smazat')); });
@@ -309,7 +314,7 @@ class App extends React.Component {
     if (!this.state.match) return;
     if (!this.state.stream) { this.toast('Kamera neběží, moment nejde uložit'); return; }
     this.addEvent('moment', 'Zajímavý moment');
-    this.toast('★ Moment uložen do souhrnu');
+    this.toast('Moment uložen do souhrnu');
   }
   goal(side) {
     const m = this.state.match; if (!m || (this.state.so && !this.state.so.done)) return;
@@ -584,6 +589,10 @@ class App extends React.Component {
       guests, scene: st.scene, strip: win && guests.table.length ? win.picks : null,
       qrCorner: !!guests.url && st.bets && !(m && m.running) && !(so && !so.done) && !st.goalFlash && !program.busy,
       onBets: () => program.bets(), betsOn: st.bets, onBetsOn: flip('bets'), onGuestUrl: (e) => this.setState({ guestUrl: e.target.value }),
+      onDecide: (k, pick) => this.betAction('Sázku se nepodařilo rozhodnout', () => store.decideBet({ match: k.match, market: k.market, pick })),
+      onUndecide: (id) => this.betAction('Rozhodnutí se nepodařilo vrátit', () => store.undecideBet(id)),
+      onCustom: (c) => this.betAction('Sázku se nepodařilo vypsat', () => store.addCustomBet(c)),
+      onCloseCustom: (k) => this.betAction('Sázku se nepodařilo upravit', () => store.closeCustomBet(k.custom, !k.closed)),
       onClearGuests: () => this.clearGuests(), clearGuestsLabel: st.armed === 'guests' ? 'Opravdu smazat sázkaře i sázky?' : 'Smazat všechny sázkaře',
       funOn: st.fun && !!m, onFun: () => this.toggleFun(), onFunPick: (f, side) => this.funEvent(f, side),
       onOut: (side) => this.quickEvent('out', 'Puk mimo: ' + (side === 'h' ? hn : an), { side }),
@@ -689,7 +698,7 @@ class App extends React.Component {
           const ac = a.lang && a.lang.toLowerCase().indexOf('cs') === 0 ? 0 : 1;
           const bc = b.lang && b.lang.toLowerCase().indexOf('cs') === 0 ? 0 : 1;
           return ac - bc || a.name.localeCompare(b.name);
-        }).map(v => ({ id: v.name, label: (v.lang && v.lang.toLowerCase().indexOf('cs') === 0 ? '★ ' : '') + v.name + ' (' + v.lang + ')' }));
+        }).map(v => ({ id: v.name, label: v.name + ' (' + v.lang + ')' }));
         return [{ id: '', label: 'Automaticky (první český hlas)' }, ...opts];
       })(),
       voiceSel: st.voiceName, onVoicePick: pref('voiceName'),

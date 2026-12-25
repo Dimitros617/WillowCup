@@ -58,6 +58,10 @@ async function api(req, url) {
     case 'DELETE matches/id': store.deleteMatch(id); guests.touched(); return {};
     case 'GET guests': return { lan: LAN && !guestErr, err: guestErr, urls: await addresses(GUEST_PORT), ...guests.board() };
     case 'DELETE guests': guests.clear(); return {};
+    case 'POST verdicts': guests.decide(await readJson(req)); return {};
+    case 'DELETE verdicts/id': guests.undecide(id); return {};
+    case 'POST customs': guests.addCustom(await readJson(req)); return {};
+    case 'PUT customs/id': guests.closeCustom(id, !!(await readJson(req)).closed); return {};
     case 'PUT clips/id': return store.saveClip(id, String(q.get('match')), Number(q.get('at')) || 0, req);
     case 'DELETE clips/id': store.deleteClip(id); return {};
     case 'DELETE clips':

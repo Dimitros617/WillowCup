@@ -52,6 +52,20 @@ test('host se přihlásí, vsadí, zkrachuje a půjčí si; do režie se nedosta
     put(live(), { prefs: { bets: false } }); assert.equal((await call('GET', '/api/view')).json.markets.length, 0);
     store.saveState({ teams, live: { match: live({ running: true }) } }); const g2 = createGuests(store); assert.equal(g2.board().markets.length, 0);
     put(null); assert.deepEqual([(await call('GET', '/api/view', { token })).json.me.balance], [2000]);
-    g.clear(); assert.equal((await call('GET', '/api/view', { token })).code, 401);
+    // Vlastní sázka bez zápasu: vypsat, vsadit, uzavřít, rozhodnout a vzít zpět.
+    for (const c of [{ title: 'x', picks: ['a', 'b'] }, { title: 'Kdo usne', picks: ['a'] }, { title: 'Kdo usne', picks: ['a', 'A'] }, { title: 'Kdo usne' }]) assert.throws(() => g.addCustom(c));
+    g.addCustom({ title: ' Kdo usne první ', picks: ['Děda', 'Strejda', ''] });
+    const k = (await call('GET', '/api/view', { token })).json.markets[0]; assert.deepEqual([k.title, k.picks.map(p => p.odds)], ['Kdo usne první', [2, 2]]);
+    const own = { market: k.id, pick: 'p0', odds: 2 }, bal = async () => (await call('GET', '/api/view', { token })).json.me.balance;
+    assert.equal((await bet(own)).code, 200); assert.equal(await bal(), 1900);
+    const [w] = g.board().pending; assert.deepEqual([w.count, w.stake], [1, 100]);
+    g.closeCustom(w.custom, true); assert.equal((await bet(own)).code, 400);
+    assert.throws(() => g.decide({ match: '', market: w.market, pick: 'p9' }));
+    const now = Date.now; Date.now = () => now() + 5000;
+    try { g.decide({ match: '', market: w.market, pick: 'p0' }); } finally { Date.now = now; }
+    assert.equal(await bal(), 2100); assert.deepEqual(g.board().decided[0].winners, [{ name: 'Děda', won: 100 }]); assert.equal(g.board().pending.length, 0);
+    g.undecide(g.board().decided[0].id); assert.equal(await bal(), 1900);
+    assert.equal((await call('POST', '/api/verdicts', { token, body: {} })).code, 404); // host rozhodovat nesmí
+    g.clear(); assert.equal(g.board().pending.length, 1); assert.equal((await call('GET', '/api/view', { token })).code, 401);
   } finally { srv.close(); srv.closeAllConnections(); store.close(); rmSync(dir, { recursive: true, force: true }); }
 });

@@ -6,9 +6,10 @@ import { networkInterfaces } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import * as rules from './bets.mjs';
 
-const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/style.css', '/js/sazky.js': '/js/sazky.js', '/js/lib.js': '/js/lib.js' };
+const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/style.css', '/js/sazky.js': '/js/sazky.js', '/js/lib.js': '/js/lib.js', '/js/ikony.js': '/js/ikony.js' };
 const ASSETS = /^\/(fonts\/[\w-]+\.woff2|vendor\/[\w.-]+\.js)$/;
 const MAX_PLAYERS = 100;
+const clean = (x) => String(x ?? '').normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim();
 const oops = (text) => Object.assign(new Error(text), { user: true });
 
 // Adresa, přes kterou počítač chodí do sítě. Nic se neodesílá, jen se zjistí cesta.
@@ -31,10 +32,10 @@ export function createGuests(store) {
     const all = store.all(), s = all.state || {}, live = s.live?.match || null, teams = new Map((s.teams || []).map(t => [t.id, t]));
     const matches = new Map(all.matches.map(m => [m.id, { ...m, saved: true }]));
     if (live && !matches.has(live.id)) matches.set(live.id, live);
-    const bets = store.bets();
+    const bets = store.bets(), verdicts = store.verdicts(), decided = new Set(verdicts.map(v => v.market));
     return snap = {
-      m: live && !matches.get(live.id).saved ? live : null, so: s.live?.so, on: s.prefs?.bets !== false, teams, bets,
-      history: all.matches, rows: rules.accounts(store.players(), bets, (id) => matches.get(id)),
+      m: live && !matches.get(live.id).saved ? live : null, so: s.live?.so, on: s.prefs?.bets !== false, teams, bets, verdicts, customs: store.customs().filter(c => !decided.has(rules.CUSTOM + c.id)), matches,
+      history: all.matches, rows: rules.accounts(store.players(), bets, (id) => matches.get(id), verdicts),
     };
   }
   const team = (d, id) => { const t = d.teams.get(id) || {}; return { name: t.name || '?', color: t.color || '#94A3B8', logo: t.logo || null }; };
@@ -42,9 +43,30 @@ export function createGuests(store) {
   const silent = (m) => m.running && Date.now() - liveAt > 10000;
   const clock = (m) => m.running && !silent(m) ? Math.max(0, m.clock - (Date.now() - liveAt) / 1000) : m.clock;
   function open(d) {
-    if (!d.m || !d.on || silent(d.m) || d.so) return [];
-    return rules.markets(d.m, d.history, d.bets.filter(b => b.match === d.m.id), clock(d.m))
+    if (!d.on) return [];
+    const own = d.customs.filter(c => !c.closed).map(c => rules.customMarket(c, d.bets));
+    if (!d.m || silent(d.m) || d.so) return own;
+    const all = rules.markets(d.m, d.history, d.bets.filter(b => b.match === d.m.id), clock(d.m), d.verdicts)
       .map(k => ({ ...k, picks: k.picks.map(p => p.label ? p : { ...p, ...(t => ({ label: t.name, color: t.color }))(team(d, p.id === 'h' ? d.m.homeId : d.m.awayId)) }) }));
+    return [...own, ...all];
+  }
+  // Co může režie rozhodnout: vlastní sázky a zábavné sázky z tohoto a posledního zápasu, na které někdo čeká.
+  function pending(d) {
+    const waiting = d.rows.flatMap(r => r.bets).filter(b => b.state === 'open' || b.undecided), out = [];
+    const add = (match, market, k, picks, rest) => {
+      const bs = waiting.filter(b => b.match === match && b.market === market);
+      out.push({ match, market, icon: k.icon, title: k.title, picks, count: bs.length, stake: bs.reduce((s, b) => s + b.stake, 0), ...rest });
+    };
+    for (const c of d.customs) add('', rules.CUSTOM + c.id, { icon: 'hvezda', title: c.title }, c.picks, { custom: c.id, closed: c.closed });
+    for (const m of new Set([d.m, d.history.at(-1)].filter(Boolean))) for (const k of rules.FUNNY) {
+      if (!waiting.some(b => b.match === m.id && b.market === k.id)) continue;
+      add(m.id, k.id, k, k.picks.map(p => { if (p.label) return p; const t = team(d, p.id === 'h' ? m.homeId : m.awayId); return { id: p.id, label: t.name, color: t.color }; }), { past: m !== d.m });
+    }
+    return out;
+  }
+  function decided(d) {
+    const bets = d.rows.flatMap(r => r.bets.map(b => ({ ...b, name: r.name })));
+    return d.verdicts.slice(-8).reverse().map(v => ({ id: v.id, label: v.label, void: !v.pick, count: bets.filter(b => b.by === v.id).length, winners: bets.filter(b => b.by === v.id && b.state === 'won').map(b => ({ name: b.name, won: b.win - b.stake })) }));
   }
   const table = (d) => d.rows.map(({ name, won, lost, loans, net, balance, open, count }) => ({ name, won, lost, loans, net, balance, open, count }));
   const mine = (d, id) => { const r = d.rows.find(x => x.id === id); if (!r) throw Object.assign(oops('Zadej znovu svoji přezdívku.'), { code: 401 }); return r; };
@@ -54,11 +76,11 @@ export function createGuests(store) {
     return {
       match: m && { home: team(d, m.homeId), away: team(d, m.awayId), sh: m.sh, sa: m.sa, clock: Math.ceil(clock(m)), period: m.period, periods: m.periods, tag: m.tag, running: !!m.running && !silent(m), over: !!m.over, pause: !!m.breakAfter, so: !!d.so },
       on: d.on, markets: open(d), table: table(d), min: rules.MIN, delay: rules.DELAY,
-      me: me && { name: me.name, balance: me.balance, loans: me.loans, won: me.won, lost: me.lost, net: me.net, open: me.open, broke: me.balance < rules.MIN, bets: me.bets.slice(-30).reverse() },
+      me: me && { name: me.name, balance: me.balance, loans: me.loans, won: me.won, lost: me.lost, net: me.net, open: me.open, broke: me.balance < rules.MIN, bets: me.bets.slice(-30).reverse().map(({ match, market, by, ...b }) => b) },
     };
   }
   function join({ name }) {
-    name = String(name ?? '').normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim();
+    name = clean(name);
     if (name.length < 2 || name.length > 16) throw oops('Přezdívka musí mít 2 až 16 znaků.');
     const rows = data().rows;
     if (rows.some(r => r.name.toLocaleLowerCase('cs') === name.toLocaleLowerCase('cs'))) throw oops('Tuhle přezdívku už někdo má, zkus jinou.');
@@ -73,7 +95,7 @@ export function createGuests(store) {
     if (!Number.isInteger(stake) || stake < rules.MIN) throw oops(`Nejmenší sázka je ${rules.MIN} VrbCoinů.`);
     if (stake > me.balance) throw oops('Tolik VrbCoinů nemáš.');
     if (!(p.odds >= Number(odds) * 0.95)) throw oops(`Kurz se mezitím změnil na 1 : ${String(p.odds).replace('.', ',')}. Potvrď sázku znovu.`);
-    store.addBet({ id: randomUUID(), player: id, match: d.m.id, market, pick, stake, odds: p.odds, at: Date.now(), seen: rules.lastSeen(d.m), label: `${k.title}: ${p.label}` });
+    store.addBet({ id: randomUUID(), player: id, match: market.startsWith(rules.CUSTOM) ? '' : d.m.id, market, pick, stake, odds: p.odds, at: Date.now(), seen: d.m ? rules.lastSeen(d.m) : 0, label: `${k.title}: ${p.label}` });
     snap = null;
     return view(id);
   }
@@ -115,7 +137,22 @@ export function createGuests(store) {
   return {
     touched(state) { snap = null; if (state) liveAt = Date.now(); },
     // Co potřebuje režie a TV.
-    board() { const d = data(); return { markets: open(d), table: table(d) }; },
+    board() { const d = data(); return { markets: open(d), table: table(d), pending: pending(d), decided: decided(d) }; },
+    decide({ match, market, pick }) {
+      const k = pending(data()).find(x => x.match === match && x.market === market), p = k && k.picks.find(x => x.id === pick);
+      if (!k || (pick !== null && !p)) throw oops('Tahle sázka už je rozhodnutá.');
+      store.addVerdict({ id: randomUUID(), match, market, pick, at: Date.now(), label: `${k.title}: ${p ? p.label : 'vklady vráceny'}` }); snap = null;
+    },
+    undecide(id) { store.deleteVerdict(id); snap = null; },
+    addCustom({ title, picks }) {
+      title = clean(title); picks = (Array.isArray(picks) ? picks : []).map(clean).filter(Boolean);
+      if (title.length < 3 || title.length > 60) throw oops('Otázka musí mít 3 až 60 znaků.');
+      if (picks.length < 2 || picks.length > 6) throw oops('Zadej 2 až 6 možností.');
+      if (picks.some(p => p.length > 24)) throw oops('Možnost může mít nejvýš 24 znaků.');
+      if (new Set(picks.map(p => p.toLocaleLowerCase('cs'))).size < picks.length) throw oops('Každá možnost musí být jiná.');
+      store.addCustom({ id: randomUUID(), title, picks: picks.map((label, i) => ({ id: 'p' + i, label })), at: Date.now() }); snap = null;
+    },
+    closeCustom(id, closed) { store.closeCustom(id, closed); snap = null; },
     clear() { store.clearGuests(); snap = null; },
     listen(port, host, files) {
       const s = http.createServer((req, res) => { handle(req, res, port, files).catch(() => { if (res.headersSent) res.destroy(); else files.notFound(res); }); });

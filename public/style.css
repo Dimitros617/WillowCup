@@ -142,7 +142,7 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .spot::after{content:'';position:absolute;inset:0;background:radial-gradient(circle,transparent 35%,rgba(0,0,0,.6));}
 .spot>*{position:relative;z-index:1;}
 .spot-paprsky{position:absolute;inset:-60%;z-index:0;background:repeating-conic-gradient(rgba(255,255,255,.1) 0 9deg,transparent 9deg 18deg);animation:toc 40s linear infinite;}
-.spot-ikona{font:200px/1.15 'Segoe UI Emoji',sans-serif;filter:drop-shadow(0 16px 30px rgba(0,0,0,.45));animation:golText .6s cubic-bezier(.2,1.6,.4,1) both;}
+.spot-ikona{font-size:200px;line-height:1.15;color:#FFF;filter:drop-shadow(0 16px 30px rgba(0,0,0,.45));animation:golText .6s cubic-bezier(.2,1.6,.4,1) both;}
 .spot-veta{max-width:1300px;padding:0 40px;font-weight:700;font-size:88px;line-height:1.08;text-shadow:0 5px 22px rgba(0,0,0,.55);animation:zdola .45s both;}
 .spot-znacka{max-width:1400px;padding:14px 50px;background:#F2F6FB;color:#0A1524;font-style:italic;font-weight:700;font-size:118px;line-height:1.05;border-radius:16px;box-shadow:0 20px 70px rgba(0,0,0,.5);animation:golText .5s .1s both;}
 .spot-slogan{font-weight:600;font-size:64px;text-shadow:0 4px 18px rgba(0,0,0,.6);animation:zdola .5s .5s both;}
@@ -273,6 +273,9 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .sc>.konfety{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
 .konfety i{position:absolute;top:-40px;animation:pad linear infinite;}
 @keyframes pad{to{transform:translate(60px,980px) rotate(900deg);}}
+/* Ikony */
+.ikona{width:1.15em;height:1.15em;margin-right:.4em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+.spot-ikona .ikona{width:1em;height:1em;margin:0;stroke-width:1.5;}
 /* Perličky */
 .napoveda>.perlicky{width:min(860px,94vw);max-width:none;display:flex;flex-direction:column;gap:8px;}
 .perlicky p{margin:0 0 6px;}
@@ -281,6 +284,14 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 /* Sázky v režii */
 .sazky-karta{display:flex;gap:18px;align-items:flex-start;}
 .sazky-karta>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;}
+.rozhodnout{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid #1C2C40;}
+.rozhodnout h3{margin:0;font-size:17px;font-weight:600;color:#F2F6FB;}
+.moznosti{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;}
+.moznosti .b{min-height:56px;border-width:0 0 0 8px;overflow-wrap:anywhere;}
+.vedlejsi .b{min-height:44px;border-width:1px;font-size:14px;}
+.rozhodnute>div{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #1C2C40;font-size:15px;}
+.rozhodnute small{display:block;margin-top:3px;font-size:13px;color:#8FA3BC;}
+.rozhodnute .b{min-height:44px;padding:0 16px;font-size:14px;}
 .sazkari div{display:grid;grid-template-columns:1fr 90px 90px;gap:8px;padding:9px 0;border-bottom:1px solid #1C2C40;font-size:15px;}
 .sazkari b{text-align:right;font-variant-numeric:tabular-nums;}
 .sazkari .plus{color:#5BD6A5;}.sazkari .minus{color:#F08085;}

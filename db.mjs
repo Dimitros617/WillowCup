@@ -16,6 +16,8 @@ export function openStore(dir) {
     CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL, loans INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS bets (id TEXT PRIMARY KEY, player TEXT NOT NULL, match TEXT NOT NULL, market TEXT NOT NULL, pick TEXT NOT NULL, stake INTEGER NOT NULL, odds REAL NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL, label TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS customs (id TEXT PRIMARY KEY, title TEXT NOT NULL, picks TEXT NOT NULL, closed INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS verdicts (id TEXT PRIMARY KEY, match TEXT NOT NULL, market TEXT NOT NULL, pick TEXT, at INTEGER NOT NULL, label TEXT NOT NULL);
   `);
   const q = (sql) => db.prepare(sql);
   const file = (id) => path.join(files, id);
@@ -79,12 +81,20 @@ export function openStore(dir) {
     addPlayer({ id, name, at }) { q('INSERT INTO players VALUES (?, ?, 0, ?)').run(id, name, at); },
     addLoan(id) { q('UPDATE players SET loans = loans + 1 WHERE id = ?').run(id); },
     addBet(b) { q('INSERT INTO bets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(b.id, b.player, b.match, b.market, b.pick, b.stake, b.odds, b.at, b.seen, b.label); },
-    clearGuests() { db.exec('DELETE FROM bets; DELETE FROM players;'); },
+    // Sázky vypsané režií a ruční rozhodnutí. pick NULL znamená vrácené vklady.
+    customs: () => q('SELECT id, title, picks, closed FROM customs ORDER BY at').all().map(c => ({ ...c, picks: JSON.parse(c.picks), closed: !!c.closed })),
+    addCustom({ id, title, picks, at }) { q('INSERT INTO customs VALUES (?, ?, ?, 0, ?)').run(id, title, JSON.stringify(picks), at); },
+    closeCustom(id, closed) { q('UPDATE customs SET closed = ? WHERE id = ?').run(closed ? 1 : 0, id); },
+    verdicts: () => q('SELECT * FROM verdicts ORDER BY at').all(),
+    addVerdict(v) { q('INSERT INTO verdicts VALUES (?, ?, ?, ?, ?, ?)').run(v.id, v.match, v.market, v.pick, v.at, v.label); },
+    deleteVerdict(id) { q('DELETE FROM verdicts WHERE id = ?').run(id); },
+    // Nerozhodnuté vlastní sázky zůstanou vypsané pro další hosty.
+    clearGuests() { db.exec("DELETE FROM bets; DELETE FROM players; DELETE FROM customs WHERE 'vlastni:' || id IN (SELECT market FROM verdicts); DELETE FROM verdicts;"); },
     // Týmy s logy, zápasy a záběry. Hudba a reklamy zůstávají.
     resetTournament() {
       for (const { id } of q("SELECT id FROM media WHERE kind = 'logo'").all()) this.deleteMedia(id);
       dropClips(q('SELECT id FROM clips').all());
-      db.exec('DELETE FROM matches; DELETE FROM state; DELETE FROM bets; DELETE FROM players;');
+      db.exec('DELETE FROM matches; DELETE FROM state; DELETE FROM bets; DELETE FROM players; DELETE FROM customs; DELETE FROM verdicts;');
     },
   };
 }

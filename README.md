@@ -46,6 +46,8 @@ Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezd�
 - **Kurzy** se mění podle skóre, zbývajícího času, dřívějších výsledků a sázek ostatních. Platí kurz z chvíle vsazení.
 - **Pojistka 3 sekundy:** když se to, na co sázíš, stane hned po sázce, vklad se vrátí. V obýváku je to totiž vidět dřív, než to někdo zapíše.
 - **Perličky** (`P`): věci kolem stolu zapisuje režie, ťukne na tým a čas běží dál. Tyčky, šarvátky a zraněné figurky se berou z běžných tlačítek.
+- **Ruční rozhodnutí:** záložka **Sázky** ukazuje zábavné sázky, na které někdo čeká. Ťukni na to, co se stalo, nebo vklady vrať. Rozhodnutí jde vzít zpět.
+- **Vlastní sázka:** v záložce **Sázky** napiš otázku a 2 až 6 možností. Funguje i mimo zápas, sázení uzavřeš a výsledek rozhodneš ručně.
 - **Půjčka:** komu dojdou VrbCoiny, půjčí si dalších 1 000, kolikrát chce. Do výsledku se nepočítá, rozhoduje jen vyhráno minus prohráno.
 - **Vrácený zápis** (`Z`) opraví i výplaty. Zahozený zápas vrátí vklady.
 

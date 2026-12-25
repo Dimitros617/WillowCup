@@ -2,6 +2,7 @@ import { html, css, Fragment, React } from './lib.js';
 import { Stage, Logo } from './stage.js';
 import { CATALOG, findTeams } from './teams.js';
 import { FUN } from './fun.js';
+import { Ikona } from './ikony.js';
 import { Qr, short, signed } from './scenes.js';
 
 const QUICK = [
@@ -62,8 +63,8 @@ function Hra({ v }) {
         ${v.reelOn ? html`<${B} k="N" onClick=${v.onSkip}>Další záběr</>` : null}
         <${B} cls="red" k="Esc" onClick=${v.onLive}>${v.onAir} → zpět na kameru</>
       </div>` : html`<div class="rada">
-        <${B} k="X" onClick=${v.onMoment} title="Uloží záběr do souhrnu, čas běží dál">★ Zajímavý moment</>
-        <${B} k="Z" onClick=${v.onUndo} disabled=${!v.lastEvent} title="Vrátí poslední zápis">↩ ${v.lastEvent || 'Zatím nic k vrácení'}</>
+        <${B} k="X" onClick=${v.onMoment} title="Uloží záběr do souhrnu, čas běží dál"><${Ikona} id=hvezda />Zajímavý moment</>
+        <${B} k="Z" onClick=${v.onUndo} disabled=${!v.lastEvent} title="Vrátí poslední zápis"><${Ikona} id=zpet />${v.lastEvent || 'Zatím nic k vrácení'}</>
       </div>`}
     </div>
 
@@ -253,7 +254,7 @@ function Media({ v }) {
       ${v.trackRows.map((t, i) => html`<${Fragment} key=${i}>
         <div style=${css(`display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #14243A;`)}>
           <button onClick=${t.onPlay} title="Pustí tuto skladbu" style=${css(`padding:5px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-size:12px;font-weight:700;cursor:pointer;`)}>Přehrát</button>
-          <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${t.yt ? '▶ ' : ''}${t.name}</div>
+          <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${t.yt ? html`<${Ikona} id=prehrat />` : null}${t.name}</div>
           <button onClick=${t.onDel} title="Odebere skladbu z playlistu" style=${css(`width:24px;height:24px;flex:0 0 24px;border-radius:6px;border:1px solid #4A2630;background:transparent;color:#F08085;font-size:13px;cursor:pointer;line-height:1;`)}>×</button>
         </div>
       </>`)}
@@ -273,7 +274,7 @@ function Media({ v }) {
       ${v.vidRows.map((v, i) => html`<${Fragment} key=${i}>
         <div style=${css(`display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #14243A;`)}>
           <button onClick=${v.onPlay} title="Přehraje toto video přes přenos" style=${css(`padding:5px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-size:12px;font-weight:700;cursor:pointer;`)}>Přehrát</button>
-          <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${v.yt ? '▶ ' : ''}${v.name}</div>
+          <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${v.yt ? html`<${Ikona} id=prehrat />` : null}${v.name}</div>
           <button onClick=${v.onDel} title="Odebere video ze seznamu" style=${css(`width:24px;height:24px;flex:0 0 24px;border-radius:6px;border:1px solid #4A2630;background:transparent;color:#F08085;font-size:13px;cursor:pointer;line-height:1;`)}>×</button>
         </div>
       </>`)}
@@ -376,6 +377,42 @@ function Dalsi({ v }) {
   </>`;
 }
 
+// Kdo sázku vyhrál, rozhodne režie jedním ťuknutím. Omyl jde vrátit.
+const bets = (n) => n === 1 ? '1 sázka' : n > 1 && n < 5 ? n + ' sázky' : n + ' sázek';
+function Rozhodnout({ v }) {
+  const { pending = [], decided = [] } = v.guests, [busy, setBusy] = React.useState(false);
+  const run = async (f) => { setBusy(true); await f(); setBusy(false); };
+  return html`<div class="karta">
+    <h2>Rozhodnout sázky</h2>
+    <p>Ťukni na to, co se stalo, a výhry se hned vyplatí. Co zapíšeš při hře nebo přes Perličky, se rozhodne samo.</p>
+    ${pending.length ? pending.map(k => html`<div class="rozhodnout" key=${k.match + k.market}>
+      <h3><${Ikona} id=${k.icon} />${k.title}</h3>
+      <p>${k.count ? `${bets(k.count)}, ve hře ${k.stake.toLocaleString('cs-CZ')} VrbCoinů` : 'Zatím nikdo nevsadil'}${k.past ? ', minulý zápas' : ''}${k.closed ? ', sázení uzavřeno' : ''}</p>
+      <div class="moznosti">${k.picks.map(p => html`<${B} key=${p.id} disabled=${busy} style=${{ borderColor: p.color || '#D9A441' }} onClick=${() => run(() => v.onDecide(k, p.id))}>${p.label}</>`)}</div>
+      <div class="moznosti vedlejsi">${k.custom ? html`<${B} disabled=${busy} onClick=${() => run(() => v.onCloseCustom(k))}>${k.closed ? 'Znovu otevřít sázení' : 'Uzavřít sázení'}</>` : null}<${B} disabled=${busy} onClick=${() => run(() => v.onDecide(k, null))}>${k.count ? 'Vrátit vklady' : 'Zrušit sázku'}</></div>
+    </div>`) : html`<p>Teď není co rozhodovat. Zábavná sázka se tu objeví, jakmile na ni někdo vsadí.</p>`}
+    ${decided.length ? html`<h2>Rozhodnuté ručně</h2><div class="rozhodnute">${decided.map(x => html`<div key=${x.id}><span>${x.label}<small>${x.void ? 'Vklady jsou zpátky.' : x.winners.length ? 'Vyhráli: ' + x.winners.map(w => `${w.name} ${signed(w.won)}`).join(', ') : x.count ? 'Nikdo netrefil.' : 'Nikdo nevsadil.'}</small></span><${B} disabled=${busy} onClick=${() => run(() => v.onUndecide(x.id))}>Vrátit</></div>`)}</div>` : null}
+  </div>`;
+}
+
+function VlastniSazka({ v }) {
+  const [title, setTitle] = React.useState(''), [picks, setPicks] = React.useState(['Ano', 'Ne']), [busy, setBusy] = React.useState(false);
+  const good = title.trim().length >= 3 && picks.filter(p => p.trim()).length >= 2;
+  const send = async (e) => { e.preventDefault(); setBusy(true); if (await v.onCustom({ title, picks })) { setTitle(''); setPicks(['Ano', 'Ne']); } setBusy(false); };
+  return html`<form class="karta" onSubmit=${send}>
+    <h2>Vypsat vlastní sázku</h2>
+    <p>Hosté ji uvidí v mobilu mezi sázkami Pro zasmání, i když se zrovna nehraje.</p>
+    <label>Otázka<input value=${title} maxLength="60" placeholder="Kdo sní nejvíc cukroví" onChange=${(e) => setTitle(e.target.value)} /></label>
+    <label>Možnosti</label>
+    <div class="moznosti">${picks.map((p, i) => html`<input key=${i} value=${p} maxLength="24" aria-label=${'Možnost ' + (i + 1)} placeholder=${'Možnost ' + (i + 1)} onChange=${(e) => setPicks(picks.map((x, j) => j === i ? e.target.value : x))} />`)}</div>
+    <div class="moznosti vedlejsi">
+      <${B} type="button" disabled=${picks.length > 5} onClick=${() => setPicks([...picks, ''])}>Přidat možnost</>
+      <${B} type="button" disabled=${picks.length < 3} onClick=${() => setPicks(picks.slice(0, -1))}>Ubrat možnost</>
+    </div>
+    <${B} cls="on" type="submit" disabled=${!good || busy}>Vypsat sázku</>
+  </form>`;
+}
+
 // Sázky hostů z mobilu.
 function Sazky({ v }) {
   const g = v.guests;
@@ -389,6 +426,8 @@ function Sazky({ v }) {
       <${B} cls=${v.scene && v.scene.kind === 'bets' ? 'on' : ''} k="B" onClick=${v.onBets}>${v.scene && v.scene.kind === 'bets' ? 'Skrýt sázky z TV' : 'Ukázat sázky na TV'}</>
       <${B} cls=${v.betsOn ? 'on' : ''} onClick=${v.onBetsOn}>Sázení: ${v.betsOn ? 'zapnuto' : 'vypnuto'}</>
     </div>
+    <${Rozhodnout} v=${v} />
+    <${VlastniSazka} v=${v} />
     <div class="karta">
       <h2>Sázkaři</h2>
       ${g.table.length ? html`<div class="sazkari">${g.table.map(r => html`<div key=${r.name}><span>${r.name}</span><b>${r.balance.toLocaleString('cs-CZ')}</b><b class=${r.net > 0 ? 'plus' : r.net < 0 ? 'minus' : ''}>${signed(r.net)}</b></div>`)}</div><p>Vlevo zůstatek, vpravo čistá výhra nebo prohra bez půjček.</p>
@@ -439,7 +478,7 @@ function EditorTymu({ t }) {
 function Perlicky({ v }) {
   return html`<div class="napoveda" onClick=${v.onFun}><div class="perlicky" role="dialog" aria-label="Perličky" onClick=${(e) => e.stopPropagation()}>
     <p>Komu se to stalo? Zápis vyhodnotí sázky, čas běží dál. Omyl vrátíš klávesou Z.</p>
-    ${FUN.map(f => html`<div key=${f.type}><span>${f.icon} ${f.name}</span>
+    ${FUN.map(f => html`<div key=${f.type}><span><${Ikona} id=${f.icon} />${f.name}</span>
       <${B} style=${{ borderColor: v.homeColor }} onClick=${() => v.onFunPick(f, 'h')}>${v.homeName}</>
       <${B} style=${{ borderColor: v.awayColor }} onClick=${() => v.onFunPick(f, 'a')}>${v.awayName}</></div>`)}
     <${B} k="Esc" onClick=${v.onFun}>Zavřít</>
