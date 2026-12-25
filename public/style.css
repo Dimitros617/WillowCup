@@ -227,3 +227,52 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 @keyframes wcPulse{0%,100%{opacity:1;}50%{opacity:.2;}}
 @keyframes wcFlash{0%,100%{opacity:1;}50%{opacity:.35;}}
 @keyframes wcSlideUp{from{transform:translateY(16px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+
+/* Sázky a vyhlášení na TV */
+.qr{display:block;background:#FFF;border-radius:10px;}
+.qr-roh{position:absolute;top:18px;right:18px;z-index:9;padding:10px 10px 6px;border-radius:14px;background:#D9A441;color:#0A1524;text-align:center;font:italic 700 28px/1.2 'Barlow Condensed',sans-serif;letter-spacing:3px;box-shadow:0 10px 34px rgba(0,0,0,.5);animation:zdola .4s both;}
+.sc{position:absolute;inset:0;z-index:7;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#16304F 0%,#0A1524 65%);color:#F2F6FB;font-family:'Barlow Condensed',sans-serif;}
+.sc h1{margin:0;font-style:italic;font-weight:700;font-size:78px;line-height:1;letter-spacing:4px;color:#F4D998;}
+.sc h2{margin:0;font-weight:700;font-size:30px;letter-spacing:2px;color:#D9A441;}
+.sc p{margin:0;font-size:30px;font-weight:600;color:#B9C8DA;}
+.sc .plus{color:#5BD6A5;}.sc .minus{color:#F08085;}
+.sc-sazky{display:grid;grid-template-columns:560px 1fr;gap:50px;padding:50px 60px;}
+.sc-vlevo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;}
+.sc .adresa{font-size:42px;font-weight:700;color:#F2F6FB;}
+.sc-vpravo{display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0;}
+.sc-trhy{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;margin-bottom:12px;}
+.sc-trhy h3{margin:0 0 4px;font-size:25px;font-weight:600;color:#B9C8DA;}
+.sc-kurz{display:flex;justify-content:space-between;gap:14px;padding:4px 14px;margin-bottom:5px;border-left:7px solid;background:rgba(5,10,18,.55);font-size:29px;font-weight:600;}
+.sc-kurz span,.sc-poradi span,.uctovani span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sc-kurz b{color:#F4D998;}
+.sc-poradi{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:6px 24px;}
+.sc-poradi div{display:grid;grid-template-columns:34px 1fr auto;gap:8px;min-width:0;font-size:32px;font-weight:600;}
+.sc-poradi i,.uctovani i{font-style:normal;color:#8FA3BC;}
+.sc-stupne,.sc-kral{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:60px 60px 0;}
+.stupne{display:flex;align-items:flex-end;gap:18px;}
+.stupen{width:420px;text-align:center;}
+.stupen-tym{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:16px;padding:0 6px 18px;font-size:50px;font-weight:700;line-height:1.02;overflow-wrap:anywhere;}
+.stupen.on .stupen-tym{animation:golText .6s cubic-bezier(.2,1.6,.4,1) both;}
+.s1 .stupen-tym{font-size:66px;color:#F4D998;}
+.medaile{width:110px;height:110px;border-radius:50%;border:8px solid rgba(255,255,255,.85);}
+.stupen-blok{display:grid;place-items:start center;padding-top:14px;background:linear-gradient(#1E3A5C,#0A1524);border-top:12px solid #2A3E58;font-size:120px;line-height:1;font-weight:700;color:#DDE7F2;}
+.s1 .stupen-blok{height:330px;}.s2 .stupen-blok{height:240px;}.s3 .stupen-blok{height:170px;}
+.sc-kral{justify-content:center;gap:22px;padding:30px 60px;}
+.kral{display:flex;align-items:baseline;gap:34px;font-size:104px;font-weight:700;line-height:1;animation:golText .6s cubic-bezier(.2,1.6,.4,1) both;}
+.kral b{font-size:74px;}
+.uctovani{width:1240px;font-size:32px;font-weight:600;}
+.uctovani div{display:grid;grid-template-columns:56px 1fr 180px 190px 160px 200px;padding:6px 18px;border-top:1px solid #23364E;}
+.uctovani b{text-align:right;font-variant-numeric:tabular-nums;}
+.uctovani .hlavicka{border:none;font-size:22px;letter-spacing:1px;color:#8FA3BC;}
+.sc-stupne>*,.sc-kral>*{position:relative;z-index:1;}
+.sc>.konfety{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
+.konfety i{position:absolute;top:-40px;animation:pad linear infinite;}
+@keyframes pad{to{transform:translate(60px,980px) rotate(900deg);}}
+/* Sázky v režii */
+.sazky-karta{display:flex;gap:18px;align-items:flex-start;}
+.sazky-karta>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;}
+.sazkari div{display:grid;grid-template-columns:1fr 90px 90px;gap:8px;padding:9px 0;border-bottom:1px solid #1C2C40;font-size:15px;}
+.sazkari b{text-align:right;font-variant-numeric:tabular-nums;}
+.sazkari .plus{color:#5BD6A5;}.sazkari .minus{color:#F08085;}
+.mrizka .siroke{grid-column:1/-1;}
+.mrizka .puk{grid-column:1/-1;min-height:0;align-items:flex-end;border:none;background:none;color:#9FB1C6;font-size:14px;cursor:default;}

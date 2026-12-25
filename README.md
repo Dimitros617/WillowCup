@@ -1,6 +1,6 @@
 # ChristmasCup
 
-Živý přenos rodinného stiga hokeje: GoPro nad hřištěm, čistý obraz na televizi, režie na notebooku. Přechody, replaye a automatické souhrny jako v televizi. Všechno běží lokálně, bez instalace dalších balíčků.
+Živý přenos rodinného stiga hokeje: GoPro nad hřištěm, čistý obraz na televizi, režie na notebooku. Přechody, replaye a automatické souhrny jako v televizi. Hosté sázejí z mobilu virtuální VrbCoiny. Všechno běží lokálně, bez instalace dalších balíčků.
 
 ## Zapojení
 
@@ -28,7 +28,8 @@ Při zápase je všechno na jedné obrazovce. Velké tlačítko uprostřed nabí
 | `X` | zajímavý moment (čas běží dál) | `T` | tabulka na TV |
 | `Z` | vrátit poslední zápis | `R` | reklama |
 | `1` `2` `3` | replay 5, 10, 15 s | `M` | hudba |
-| `S` | zpomalit replay | `Esc` | zpět na kameru |
+| `S` | zpomalit replay | `B` | sázky na TV |
+| `Esc` | zpět na kameru | | |
 
 Nápovědu ukáže `?` nebo `F1`. Když při replayi nebo souhrnu spustíš čas, TV se sama vrátí na kameru.
 
@@ -37,6 +38,23 @@ Nápovědu ukáže `?` nebo `F1`. Když při replayi nebo souhrnu spustíš čas
 V záložce **Turnaj** klikni u týmu na **Upravit**. Barvu vybereš z nabídky nebo vlastní. Logo jde vzít z katalogu (NHL, česká extraliga, vlajky národních týmů), nebo vložit adresu obrázku z internetu. Vlastní jméno týmu výběr z katalogu nepřepíše.
 
 Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V repozitáři nejsou, patří klubům.
+
+## Sázky z mobilu
+
+Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezdívku. Dostane 1 000 VrbCoinů a sází na vítěze, další gól, vystřelený puk a počet gólů. Je to jen hra, VrbCoiny nejdou koupit ani vyměnit za peníze.
+
+- **Kurzy** se mění podle skóre, zbývajícího času, dřívějších výsledků a sázek ostatních. Platí kurz z chvíle vsazení.
+- **Pojistka 3 sekundy:** když hned po sázce padne gól nebo vyletí puk, vklad se vrátí. V obýváku je to totiž vidět dřív, než to někdo zapíše.
+- **Půjčka:** komu dojdou VrbCoiny, půjčí si dalších 1 000, kolikrát chce. Do výsledku se nepočítá, rozhoduje jen vyhráno minus prohráno.
+- **Vrácený zápis** (`Z`) opraví i výplaty. Zahozený zápas vrátí vklady.
+
+Při spuštění se `start.bat` zeptá na povolení portu 4180 ve firewallu Windows. Platí jen pro zařízení ve stejné síti a jen dokud je okno appky otevřené, pak se firewall sám vrátí do původního stavu. Když povolení odmítneš, appka jede bez mobilů. Mobily se dostanou jen k sázkám, režie zůstává na tomto počítači. Wi-Fi pro hosty často spojení mezi zařízeními blokuje, použij hlavní síť.
+
+Kdyby se počítač vypnul dřív než appka, vrátí firewall `uklid-firewall.bat`.
+
+## Vyhlášení vítězů
+
+Tlačítko **Vyhlášení vítězů** je po zápase na záložce **Zápas** a v záložce **Turnaj**. Na TV se odhalí 3., 2. a 1. místo, pustí se nejlepší góly turnaje a nakonec zúčtování sázkařů. O pořadí rozhoduje finále a zápas o 3. místo, bez nich tabulka skupiny. Část přeskočíš klávesou `N`, ukončíš `Esc`.
 
 ## Hudba a reklamy
 
@@ -69,11 +87,14 @@ Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a sou
 
 ## Pro vývoj
 
-`npm test` spustí testy. Jiný port nastaví proměnná `PORT`, jinou složku s daty `WILLOWCUP_DATA`.
+`npm test` spustí testy. Jiný port nastaví proměnná `PORT` (mobily pak mají port o 7 vyšší), do sítě se otevře jen s parametrem `--lan`, jinou složku s daty `WILLOWCUP_DATA`.
 
 | Soubor | Co dělá |
 |---|---|
 | `server.mjs` | server na localhostu, otevře prohlížeč |
+| `firewall.ps1` | dočasné povolení portu pro mobily |
+| `guests.mjs` | server pro mobily hostů |
+| `bets.mjs` | kurzy, vyhodnocení sázek a zúčtování |
 | `db.mjs` | databáze a soubory |
 | `ai.mjs` | texty přes Claude Code |
 | `logo.mjs` | stažení loga z internetu |
@@ -85,6 +106,8 @@ Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a sou
 | `public/js/summary.js` | výběr záběrů a texty souhrnu |
 | `public/js/camera.js`, `sound.js` | kamera a záběry, zvuk a hlas |
 | `public/js/stage.js` | obraz pro televizi |
+| `public/js/scenes.js`, `qr.js` | sázky a vyhlášení na TV, QR kód |
+| `public/sazky.html`, `public/js/sazky.js` | stránka pro mobil hosta |
 | `public/js/panel.js` | režie |
 | `public/js/recorder.js` | průběžný záznam pro replaye a sestřih |
 | `public/js/rules.js` | tabulka, statistiky, nájezdy |

@@ -14,6 +14,8 @@ export function openStore(dir) {
     CREATE TABLE IF NOT EXISTS matches (id TEXT PRIMARY KEY, date INTEGER NOT NULL, tag TEXT, home TEXT, away TEXT, sh INTEGER, sa INTEGER, data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS clips (id TEXT PRIMARY KEY, match_id TEXT NOT NULL, at REAL NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL, loans INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS bets (id TEXT PRIMARY KEY, player TEXT NOT NULL, match TEXT NOT NULL, market TEXT NOT NULL, pick TEXT NOT NULL, stake INTEGER NOT NULL, odds REAL NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL, label TEXT NOT NULL);
   `);
   const q = (sql) => db.prepare(sql);
   const file = (id) => path.join(files, id);
@@ -71,11 +73,18 @@ export function openStore(dir) {
     mediaType: (id) => q('SELECT type FROM media WHERE id = ?').get(id)?.type,
     hasClip: (id) => !!q('SELECT 1 FROM clips WHERE id = ?').get(id),
     deleteMedia(id) { rmSync(file(id), { force: true }); q('DELETE FROM media WHERE id = ?').run(id); },
+    // Sázkaři a jejich sázky. Zůstatky se neukládají, počítá je bets.mjs.
+    players: () => q('SELECT id, name, loans FROM players ORDER BY created').all(),
+    bets: () => q('SELECT * FROM bets ORDER BY at').all(),
+    addPlayer({ id, name, at }) { q('INSERT INTO players VALUES (?, ?, 0, ?)').run(id, name, at); },
+    addLoan(id) { q('UPDATE players SET loans = loans + 1 WHERE id = ?').run(id); },
+    addBet(b) { q('INSERT INTO bets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(b.id, b.player, b.match, b.market, b.pick, b.stake, b.odds, b.at, b.seen, b.label); },
+    clearGuests() { db.exec('DELETE FROM bets; DELETE FROM players;'); },
     // Týmy s logy, zápasy a záběry. Hudba a reklamy zůstávají.
     resetTournament() {
       for (const { id } of q("SELECT id FROM media WHERE kind = 'logo'").all()) this.deleteMedia(id);
       dropClips(q('SELECT id FROM clips').all());
-      db.exec('DELETE FROM matches; DELETE FROM state;');
+      db.exec('DELETE FROM matches; DELETE FROM state; DELETE FROM bets; DELETE FROM players;');
     },
   };
 }

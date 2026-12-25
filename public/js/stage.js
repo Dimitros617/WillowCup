@@ -1,6 +1,7 @@
 import { html, css, Fragment, React } from './lib.js';
 
 import { Youtube } from './youtube.js';
+import { Scene, QrRoh, kurz } from './scenes.js';
 
 const { useEffect, useRef, useState } = React;
 
@@ -132,6 +133,12 @@ export function Stage({ v, main }) {
     <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2.5px;color:#D9A441;`)}>${v.commentLabel}</div>
     <div style=${css(`font-size:23px;font-weight:500;color:#F2F6FB;line-height:1.18;max-height:54px;overflow:hidden;margin-top:2px;`)}>${v.commentText}</div>
   </div>
+  ${v.strip ? html`
+    <div style=${css(`display:flex;flex-direction:column;justify-content:center;padding:0 20px;border-left:1px solid #1C2E44;`)}>
+      <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2.5px;color:#7E93AC;`)}>KURZ NA VÍTĚZE</div>
+      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:22px;color:#F4D998;margin-top:2px;white-space:nowrap;`)}>${v.homeAbbr} ${kurz(v.strip[0].odds)} ${v.awayAbbr} ${kurz(v.strip[1].odds)}</div>
+    </div>
+  ` : null}
   ${v.lastGoalOn ? html`
     <div style=${css(`display:flex;flex-direction:column;justify-content:center;padding:0 20px;border-left:1px solid #1C2E44;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2.5px;color:#7E93AC;`)}>POSLEDNÍ GÓL</div>
@@ -193,6 +200,8 @@ export function Stage({ v, main }) {
         <div style=${css(`font-size:15px;font-weight:600;letter-spacing:3px;color:#7E93AC;`)}>RODINNÝ STIGA HOKEJ · ŽIVÝ PŘENOS</div>
       </div>
     ` : null}
+    ${v.scene ? html`<${Scene} s=${v.scene} guests=${v.guests} />` : null}
+    ${v.qrCorner ? html`<${QrRoh} url=${v.guests.url} />` : null}
     ${v.card ? html`<${Card} c=${v.card} />` : null}
     ${v.wipe ? html`
       <div class=${'predel ' + v.wipe} key=${v.wipe}>

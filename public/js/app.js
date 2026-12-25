@@ -19,7 +19,7 @@ const AUTO_MS = 5000; // odpočet před automatickým souhrnem
 const PREFS = {
   tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
-  outId: '', camId: '', camLabel: '', packMusic: true, packAds: true,
+  outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true,
 };
 const pickPrefs = (o) => Object.fromEntries(Object.keys(PREFS).map(k => [k, o[k] == null ? PREFS[k] : o[k]]));
 
@@ -45,8 +45,9 @@ class App extends React.Component {
       stream: null, camErr: null, cams: [], outs: [], outErr: null,
       commentary: { text: 'Vítejte u živého přenosu turnaje ChristmasCup!' }, goalFlash: null,
       // co běží na TV, viz program.js
-      replay: null, reel: null, ad: null, card: null, intermission: false, wipe: null, countdown: null,
+      replay: null, reel: null, ad: null, card: null, scene: null, intermission: false, wipe: null, countdown: null,
       tracks: media('music'), vids: media('ad'), nowPlaying: null, ytMusic: null, uploading: 0, ytBusy: null, ytErr: {},
+      guests: { lan: false, err: null, urls: [], markets: [], table: [] }, guestUrl: null,
     };
     this.sound = new Sound(this);
     this.camera = new Camera(this);
@@ -69,12 +70,26 @@ class App extends React.Component {
     store.onSaveStatus(err => { if (err !== this.state.saveErr) this.setState({ saveErr: err }); });
     this.lastT = Date.now();
     this.iv = setInterval(() => this.tick(), 250);
+    this.guestIv = setInterval(() => this.loadGuests(), 1000);
     if (this.state.outId) this.sound.applyOutput();
     if (this.state.toast) this.toast(this.state.toast);
     this.persist();
     this.camera.init();
     this.keepAwake();
     document.addEventListener('visibilitychange', () => this.keepAwake());
+  }
+  // Kurzy a pořadí sázkařů počítá server, sem se jen načítají.
+  async loadGuests() {
+    if (this.guestBusy) return;
+    this.guestBusy = true;
+    try {
+      const g = await store.guests(), text = JSON.stringify(g);
+      if (text !== this.guestText) { this.guestText = text; this.setState({ guests: g }); }
+    } catch (e) {} // výpadek serveru hlásí ukládání
+    this.guestBusy = false;
+  }
+  clearGuests() {
+    this.confirm('guests', () => { store.clearGuests().then(() => this.loadGuests()).catch(this.failed('Sázkaře se nepodařilo smazat')); });
   }
   // Tablet se během třetiny bez dotyku nesmí uspat.
   async keepAwake() {
@@ -113,7 +128,7 @@ class App extends React.Component {
       '1': () => this.program.replay(5), '2': () => this.program.replay(10), '3': () => this.program.replay(15),
       's': () => this.program.toggleSlow(), 'n': () => this.program.skipNow(),
       'x': () => this.moment(), 'z': () => this.undo(),
-      'v': () => this.playSummary(), 't': () => this.program.table(), 'r': () => this.randomAd(), 'm': () => this.sound.toggleMusic(),
+      'v': () => this.playSummary(), 't': () => this.program.table(), 'b': () => this.program.bets(), 'r': () => this.randomAd(), 'm': () => this.sound.toggleMusic(),
       'escape': () => this.back(), '?': () => this.setState({ help: !this.state.help }),
     }[k];
     if (!act || (this.state.edit && k !== 'escape')) return; // v editoru týmu zkratky neplatí
@@ -275,10 +290,10 @@ class App extends React.Component {
     this.persist(); this.forceUpdate(); return ev;
   }
   fmt(s) { return rules.fmtClock(s); }
-  quickEvent(type, label) {
+  quickEvent(type, label, extra) {
     const m = this.state.match; if (!m) return;
     m.running = false;
-    this.addEvent(type, label);
+    this.addEvent(type, label, extra);
     this.comment({ type, label });
   }
   moment() {
@@ -530,6 +545,8 @@ class App extends React.Component {
     const rec = this.summaryRec();
     const keep = this.lastMatchId();
     const oldClips = st.clips.filter(c => c.matchId !== keep);
+    const guests = { ...st.guests, url: st.guests.lan ? (st.guests.urls.includes(st.guestUrl) ? st.guestUrl : st.guests.urls[0]) : null };
+    const win = guests.markets.find(k => k.id === 'win');
     const gb = (cs) => (cs.reduce((n, c) => n + c.size, 0) / 1e9).toFixed(1).replace('.', ',') + ' GB';
 
     return {
@@ -549,13 +566,20 @@ class App extends React.Component {
       lastGoalOn: !!st.lastGoal, lastGoalLine: st.lastGoal ? st.lastGoal.line : '',
       commentLabel: 'KOMENTÁŘ · STUDIO CHRISTMASCUP', commentText: st.commentary.text,
       wipe: st.wipe, card: st.card, reel: st.reel, adOn: !!st.ad,
-      replayOn: !!st.replay, replayBadge: (st.reel ? 'SOUHRN' : 'REPLAY') + (st.replay && st.replay.slow ? ' · ZPOMALENĚ' : ''),
+      replayOn: !!st.replay, replayBadge: (st.reel ? st.reel.badge || 'SOUHRN' : 'REPLAY') + (st.replay && st.replay.slow ? ' · ZPOMALENĚ' : ''),
       intermissionOn: st.intermission,
       countdown: st.countdown ? Math.max(1, Math.ceil((st.countdown.at - Date.now()) / 1000)) : 0,
       standRows: this.standings().map((r, i) => ({ pos: i + 1, name: r.name, color: r.color, logo: r.logo, z: r.z, v: r.v, r: r.r, p: r.p, sk: r.gf + ':' + r.ga, b: r.b })),
       lastResultLine: lastH ? ('Poslední zápas: ' + this.tName(lastH.homeId) + ' ' + lastH.sh + ':' + lastH.sa + ' ' + this.tName(lastH.awayId) + (lastH.so ? ' po nájezdech' : '')) : '',
+      // sázky a vyhlášení
+      guests, scene: st.scene, strip: win && guests.table.length ? win.picks : null,
+      qrCorner: !!guests.url && st.bets && !(m && m.running) && !(so && !so.done) && !st.goalFlash && !program.busy,
+      onBets: () => program.bets(), betsOn: st.bets, onBetsOn: flip('bets'), onGuestUrl: (e) => this.setState({ guestUrl: e.target.value }),
+      onClearGuests: () => this.clearGuests(), clearGuestsLabel: st.armed === 'guests' ? 'Opravdu smazat sázkaře i sázky?' : 'Smazat všechny sázkaře',
+      onOut: (side) => this.quickEvent('out', 'Puk mimo: ' + (side === 'h' ? hn : an), { side }),
+      onCeremony: () => program.ceremony(), finalDone: !!lastH && lastH.tag === 'Finále',
       // ovládání programu
-      onAir: st.reel ? 'SOUHRN' + (st.reel.of ? ' ' + Math.max(1, st.reel.n) + '/' + st.reel.of : '') : st.replay ? 'REPLAY' : st.ad ? 'REKLAMA' : st.intermission ? 'TABULKA' : st.card ? 'TITULEK' : '',
+      onAir: st.reel ? 'SOUHRN' + (st.reel.of ? ' ' + Math.max(1, st.reel.n) + '/' + st.reel.of : '') : st.replay ? 'REPLAY' : st.ad ? 'REKLAMA' : st.intermission ? 'TABULKA' : st.scene ? (st.scene.kind === 'bets' ? 'SÁZKY' : 'VYHLÁŠENÍ') : st.card ? 'TITULEK' : '',
       liveReplay: !!st.replay && st.replay.mode === 'live', slow: !!st.replay && st.replay.slow, reelOn: !!st.reel,
       onSlow: () => program.toggleSlow(), onSkip: () => program.skipNow(), onLive: () => program.live(),
       onReplay: (s) => program.replay(s), canReplay: camera.canReplay(),
@@ -580,7 +604,7 @@ class App extends React.Component {
       onSOGoal: () => this.soShot(true), onSOMiss: () => this.soShot(false),
       soWinner: soW && m ? this.tName(soW === 'h' ? m.homeId : m.awayId) : '', onSOFinish: () => this.soFinish(),
       // navigace
-      tab: st.tab, tabs: [['zapas', 'Zápas'], ['turnaj', 'Turnaj'], ['hudba', 'Média'], ['nastaveni', 'Nastavení']].map(([k, label]) => ({ k, label, on: st.tab === k, act: () => this.setState({ tab: k }) })),
+      tab: st.tab, tabs: [['zapas', 'Zápas'], ['turnaj', 'Turnaj'], ['sazky', 'Sázky'], ['hudba', 'Média'], ['nastaveni', 'Nastavení']].map(([k, label]) => ({ k, label, on: st.tab === k, act: () => this.setState({ tab: k }) })),
       help: st.help, onHelp: () => this.setState({ help: !st.help }),
       // nový zápas
       hasMatch: !!m,
@@ -663,7 +687,7 @@ class App extends React.Component {
       onTtsTest: () => { this.setState({ ttsErr: null }); sound.voices.clear(); sound.speak('Vítejte u přenosu ChristmasCup! Puk je ve hře a my se máme na co těšit.'); },
       personaSel: st.persona, onPersona: pref('persona'),
       sirenLabel: 'Siréna, buzzer a zvuk přechodů: ' + (st.siren ? 'zapnuto' : 'vypnuto'), onSiren: flip('siren'),
-      resetLabel: st.armed === 'reset' ? 'Opravdu smazat týmy, zápasy i záběry?' : 'Smazat všechna data turnaje', onResetData: () => this.resetData(),
+      resetLabel: st.armed === 'reset' ? 'Opravdu smazat týmy, zápasy, záběry i sázky?' : 'Smazat všechna data turnaje', onResetData: () => this.resetData(),
     };
   }
 

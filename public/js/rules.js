@@ -19,6 +19,15 @@ export function standings(teams, history) {
   return Object.values(t).sort((a, b) => b.b - a.b || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf);
 }
 
+// Stupně vítězů, id týmů od prvního. Rozhoduje finále, bez něj tabulka skupiny.
+export function podium(teams, history) {
+  const last = (tag) => { const h = [...history].reverse().find(x => x.tag === tag); return h && h.sh !== h.sa ? (h.sh > h.sa ? [h.homeId, h.awayId] : [h.awayId, h.homeId]) : null; };
+  const table = standings(teams, history).filter(t => t.z).map(t => t.id), final = last('Finále');
+  if (!final) return table.slice(0, 3);
+  const bronze = last('O 3. místo'), third = bronze ? bronze[0] : table.find(id => !final.includes(id));
+  return [...final, ...(third && !final.includes(third) ? [third] : [])];
+}
+
 export function playerStats(teams, history, match) {
   const s = {};
   teams.forEach(x => { s[x.id] = { name: x.name, color: x.color, logo: x.logo, z: 0, v: 0, g: 0 }; });

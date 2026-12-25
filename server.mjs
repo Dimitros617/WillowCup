@@ -21,17 +21,20 @@ const { openStore } = await import('./db.mjs');
 const { askClaude } = await import('./ai.mjs');
 const { fetchLogo } = await import('./logo.mjs');
 const { lookup } = await import('./youtube.mjs');
+const { createGuests, addresses } = await import('./guests.mjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, 'public');
 const PORT = Number(process.env.PORT) || 4173;
+// Port pro mobily hostů. Do sítě se otevře jen s --lan, jinak zůstane na tomto počítači.
+const GUEST_PORT = PORT + 7, LAN = process.argv.includes('--lan');
 const URL_ = `http://localhost:${PORT}/`;
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
-let store = null;
+let store = null, guests = null, guestErr = null;
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 
 async function readJson(req) {
@@ -50,9 +53,11 @@ async function api(req, url) {
   if (id && !/^[\w-]{1,64}$/.test(id)) throw new Error('neplatné id');
   switch (`${req.method} ${what}${id ? '/id' : ''}`) {
     case 'GET all': return store.all();
-    case 'PUT state': store.saveState(await readJson(req)); return {};
-    case 'PUT matches/id': store.saveMatch(id, await readJson(req)); return {};
-    case 'DELETE matches/id': store.deleteMatch(id); return {};
+    case 'PUT state': store.saveState(await readJson(req)); guests.touched(true); return {};
+    case 'PUT matches/id': store.saveMatch(id, await readJson(req)); guests.touched(); return {};
+    case 'DELETE matches/id': store.deleteMatch(id); guests.touched(); return {};
+    case 'GET guests': return { lan: LAN && !guestErr, err: guestErr, urls: await addresses(GUEST_PORT), ...guests.board() };
+    case 'DELETE guests': guests.clear(); return {};
     case 'PUT clips/id': return store.saveClip(id, String(q.get('match')), Number(q.get('at')) || 0, req);
     case 'DELETE clips/id': store.deleteClip(id); return {};
     case 'DELETE clips':
@@ -78,7 +83,7 @@ async function api(req, url) {
       return { added, skipped };
     }
     case 'POST ai': return { text: await askClaude(await readJson(req)) };
-    case 'DELETE tournament': store.resetTournament(); return {};
+    case 'DELETE tournament': store.resetTournament(); guests.touched(); return {};
   }
 }
 
@@ -128,6 +133,9 @@ async function handle(req, res) {
   if (p.endsWith('/')) p += 'index.html';
   const file = path.join(ROOT, p);
   if (!file.startsWith(ROOT + path.sep)) return notFound(res);
+  return sendPage(res, file);
+}
+async function sendPage(res, file) {
   const body = await readFile(file);
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
   res.end(body);
@@ -166,9 +174,13 @@ server.on('error', (e) => {
   console.log(`Port ${PORT} už je obsazený, nejspíš ChristmasCup už běží.`);
   if (open) openBrowser();
 });
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(PORT, '127.0.0.1', async () => {
   // Až po obsazení portu, aby databázi neotevřely dvě kopie najednou.
   store = openStore(process.env.WILLOWCUP_DATA || path.join(HERE, 'data'));
+  guests = createGuests(store);
+  try {
+    await guests.listen(GUEST_PORT, LAN ? '0.0.0.0' : '127.0.0.1', { media: sendFile, page: (res, p) => sendPage(res, path.join(ROOT, p)), notFound });
+  } catch (e) { guestErr = e.code === 'EADDRINUSE' ? `port ${GUEST_PORT} používá jiný program` : e.message; console.log('Sázky z mobilu neběží: ' + guestErr); }
   console.log(`ChristmasCup běží na ${URL_}\nToto okno nech otevřené. Ukončíš ho klávesami Ctrl+C.`);
   if (open) openBrowser();
 });

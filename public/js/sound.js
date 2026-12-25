@@ -59,6 +59,18 @@ export class Sound {
   }
   siren() { this.tone('sawtooth', [380], [[660, 0.9], [430, 1.5], [680, 2.3]], 0.4, 2.9, [0, -35]); }
   buzzer() { this.tone('square', [185, 233], [], 0.45, 1.4); }
+  // Fanfára pro vítěze: krátké dechové tóny a dlouhý akord.
+  fanfare() {
+    if (!this.app.state.siren) return;
+    const ac = this.ac(), t0 = ac.currentTime + 0.05;
+    [[392, 0, 0.16], [392, 0.18, 0.16], [392, 0.36, 0.16], [523, 0.54, 0.5], [392, 1.06, 0.22], [523, 1.3, 1.6], [659, 1.3, 1.6], [784, 1.3, 1.6]].forEach(([f, at, len]) => {
+      const o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain(), t = t0 + at;
+      o.type = 'sawtooth'; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = 2600;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.03);
+      g.gain.setValueAtTime(0.16, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(lp).connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+    });
+  }
   // Krátké zasvištění pod přechodovým pásem.
   whoosh() {
     if (!this.app.state.siren) return;

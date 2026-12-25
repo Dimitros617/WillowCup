@@ -1,15 +1,16 @@
 import { html, css, Fragment, React } from './lib.js';
 import { Stage, Logo } from './stage.js';
 import { CATALOG, findTeams } from './teams.js';
+import { Qr, short, signed } from './scenes.js';
 
 const QUICK = [
   ['save', 'Skvělý zákrok'], ['post', 'Tyčka!'], ['scrum', 'Šarvátka'],
-  ['injury', 'Zraněný hráč'], ['out', 'Puk mimo'], ['timeout', 'Oddechový čas'],
+  ['injury', 'Zraněný hráč'], ['timeout', 'Oddechový čas'],
 ];
 const KEYS = [
   ['Mezerník', 'Spustit / přerušit čas, další třetina'], ['A', 'Gól domácí'], ['L', 'Gól hosté'], ['X', 'Zajímavý moment'], ['Z', 'Vrátit poslední zápis'],
   ['1 2 3', 'Replay 5, 10, 15 sekund'], ['S', 'Zpomalit replay'], ['V', 'Souhrn'], ['N', 'Další záběr v souhrnu'], ['Esc', 'Zpět na kameru'],
-  ['T', 'Tabulka na TV'], ['R', 'Reklama'], ['M', 'Hudba'], ['?', 'Tato nápověda'],
+  ['T', 'Tabulka na TV'], ['B', 'Sázky na TV'], ['R', 'Reklama'], ['M', 'Hudba'], ['?', 'Tato nápověda'],
 ];
 
 // Na světlé barvě týmu tmavé písmo, jinak bílé.
@@ -31,7 +32,10 @@ function Hra({ v }) {
     <div class="sl">
       <${Goal} name=${v.homeName} color=${v.homeColor} logo=${v.homeLogo} k="A" act=${v.onGoalH} />
       <div class="mrizka">
-        ${QUICK.map(([t, l]) => html`<${B} key=${t} onClick=${() => v.onQuick(t, l)} title="Zastaví čas a zapíše událost">${l}</>`)}
+        ${QUICK.map(([t, l]) => html`<${B} key=${t} cls=${t === 'timeout' ? 'siroke' : ''} onClick=${() => v.onQuick(t, l)} title="Zastaví čas a zapíše událost">${l}</>`)}
+        <div class="b puk"><span>Puk mimo vystřelil:</span></div>
+        <${B} onClick=${() => v.onOut('h')} title="Zastaví čas a vyhodnotí sázky">${v.homeName}</>
+        <${B} onClick=${() => v.onOut('a')} title="Zastaví čas a vyhodnotí sázky">${v.awayName}</>
       </div>
     </div>
 
@@ -69,6 +73,7 @@ function Hra({ v }) {
         </div>
         <${B} cls="fialova" k="V" disabled=${!v.canSummary} onClick=${v.onSummary}>Souhrn</>
         <${B} k="T" onClick=${v.onTable}>Tabulka</>
+        <${B} k="B" onClick=${v.onBets}>Sázky</>
         <${B} k="R" onClick=${v.onAd}>Reklama</>
         <${B} k="M" cls=${v.nowPlaying ? 'on' : ''} disabled=${!v.hasMusic} onClick=${v.onMusicQuick}>${v.nowPlaying ? 'Ztišit' : 'Hudba'}</>
         ${v.canEnd ? html`<${B} onClick=${v.onEnd}>${v.endLabel}</>` : null}
@@ -96,6 +101,7 @@ function Priprava({ v }) {
         <div class="rada">
           <${B} cls="fialova" k="V" disabled=${!v.canSummary} onClick=${v.onSummary}>Souhrn zápasu</>
           <${B} k="T" onClick=${v.onTable}>Tabulka</>
+          <${B} cls=${v.finalDone ? 'gold' : ''} onClick=${v.onCeremony}>Vyhlášení vítězů</>
         </div>
       </div>` : null}
     </div>
@@ -161,6 +167,7 @@ function Turnaj({ v }) {
           <div style=${css(`font-size:13.5px;color:#C7D4E4;`)}>${b.line}</div>
         </div>
       </>`)}
+      <${B} cls=${v.finalDone ? 'gold' : ''} disabled=${v.histEmpty} onClick=${v.onCeremony}>Spustit vyhlášení vítězů na TV</>
     </div>
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>STATISTIKY HRÁČŮ</div>
@@ -367,6 +374,27 @@ function Dalsi({ v }) {
   </>`;
 }
 
+// Sázky hostů z mobilu.
+function Sazky({ v }) {
+  const g = v.guests;
+  return html`<${Fragment}>
+    <div class="karta">
+      <h2>Připojení mobilů</h2>
+      ${g.url ? html`<div class="sazky-karta"><${Qr} url=${g.url} size=${170} /><div>
+        <p>Host připojený na tvoji Wi-Fi naskenuje kód, nebo otevře <b>${short(g.url)}</b>. Vidí jen sázky, do režie se nedostane.</p>
+        ${g.urls.length > 1 ? html`<label>Když se mobil nepřipojí, zkus jinou adresu<select value=${g.url} onChange=${v.onGuestUrl}>${g.urls.map(u => html`<option key=${u} value=${u}>${short(u)}</option>`)}</select></label>` : null}
+      </div></div>` : html`<p>${g.err ? 'Sázky z mobilu neběží: ' + g.err + '.' : g.lan ? 'Počítač není připojený k žádné síti.' : 'Mobily se zatím nepřipojí. Ukonči appku, spusť ji přes start.bat a jednou potvrď povolení pro domácí síť.'}</p>`}
+      <${B} cls=${v.scene && v.scene.kind === 'bets' ? 'on' : ''} k="B" onClick=${v.onBets}>${v.scene && v.scene.kind === 'bets' ? 'Skrýt sázky z TV' : 'Ukázat sázky na TV'}</>
+      <${B} cls=${v.betsOn ? 'on' : ''} onClick=${v.onBetsOn}>Sázení: ${v.betsOn ? 'zapnuto' : 'vypnuto'}</>
+    </div>
+    <div class="karta">
+      <h2>Sázkaři</h2>
+      ${g.table.length ? html`<div class="sazkari">${g.table.map(r => html`<div key=${r.name}><span>${r.name}</span><b>${r.balance.toLocaleString('cs-CZ')}</b><b class=${r.net > 0 ? 'plus' : r.net < 0 ? 'minus' : ''}>${signed(r.net)}</b></div>`)}</div><p>Vlevo zůstatek, vpravo čistá výhra nebo prohra bez půjček.</p>
+        <${B} cls="nebezpeci" onClick=${v.onClearGuests}>${v.clearGuestsLabel}</>` : html`<p>Zatím se nikdo nepřihlásil. Každý host dostane 1 000 VrbCoinů.</p>`}
+    </div>
+  </>`;
+}
+
 // Úprava týmu. Všechno platí hned, zavření nic neruší.
 function EditorTymu({ t }) {
   const [group, setGroup] = React.useState('nhl');
@@ -428,7 +456,7 @@ export function Panel({ v }) {
     ${[v.saveErr && 'Ukládání nefunguje: ' + v.saveErr + '. Běží ještě černé okno serveru?', v.camErr].filter(Boolean).map(t => html`<div key=${t} class="hlaska" role="alert">${t}</div>`)}
     ${v.notice ? html`<div class="hlaska" role="alert"><span>${v.notice}</span><button onClick=${v.onCloseNotice}>Zavřít</button></div>` : null}
     ${v.tab === 'zapas' ? (v.hasMatch ? html`<${Hra} v=${v} />` : html`<${Priprava} v=${v} />`) : html`<div class="karty">
-      ${v.tab === 'turnaj' ? html`<${Turnaj} v=${v} />` : v.tab === 'hudba' ? html`<${Media} v=${v} />` : html`<${Dalsi} v=${v} />`}
+      ${v.tab === 'turnaj' ? html`<${Turnaj} v=${v} />` : v.tab === 'hudba' ? html`<${Media} v=${v} />` : v.tab === 'sazky' ? html`<${Sazky} v=${v} />` : html`<${Dalsi} v=${v} />`}
     </div>`}
     ${v.toast ? html`<div class="toast" role="status">${v.toast}</div>` : null}
     ${v.edit ? html`<${EditorTymu} key=${v.edit.id} t=${v.edit} />` : null}

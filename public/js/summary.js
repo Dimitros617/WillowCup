@@ -16,6 +16,14 @@ export function planSummary(events, hasClip, max = 6) {
   return picked.map(ev => ({ ev, pre: PRE, post: POST, slow: ev.type === 'goal' && (goals.length <= 3 || ev === goals[goals.length - 1]) }));
 }
 
+// Nejlepší góly turnaje do vyhlášení: přednost mají pozdější fáze a góly vítěze.
+const STAGE = { 'Finále': 4, 'Semifinále 1': 3, 'Semifinále 2': 3, 'O 3. místo': 2 };
+export function bestGoals(history, winner, hasClip, max = 5) {
+  return history.flatMap(m => (m.events || []).filter(e => (e.type === 'goal' || e.type === 'soWin') && hasClip(e)).map(ev => ({ ev, tag: m.tag, rank: (STAGE[m.tag] || 1) + (ev.teamId === winner ? 2 : 0) })))
+    .sort((a, b) => b.rank - a.rank || b.ev.t - a.ev.t).slice(0, max).sort((a, b) => a.ev.t - b.ev.t)
+    .map(({ ev, tag }) => ({ ev, tag, pre: PRE, post: POST, slow: false }));
+}
+
 export function goalStory(ev) {
   const mine = ev.side === 'h' ? ev.sh : ev.sa, theirs = ev.side === 'h' ? ev.sa : ev.sh;
   if (mine == null || theirs == null) return 'skóruje';
