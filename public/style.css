@@ -231,6 +231,9 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 
 /* Sázky a vyhlášení na TV */
 .qr{display:block;background:#FFF;border-radius:10px;}
+/* Rámeček replaye: stín vyplní rohy až k okraji obrazovky. */
+.replay-ram{position:absolute;inset:12px;border-radius:20px;box-shadow:0 0 0 30px #C81E2B;pointer-events:none;}
+.qr-roh.v-ramu{top:34px;right:34px;}
 .qr-roh{position:absolute;top:18px;right:18px;z-index:9;padding:10px 10px 6px;border-radius:14px;background:#D9A441;color:#0A1524;text-align:center;font:italic 700 28px/1.2 'Barlow Condensed',sans-serif;letter-spacing:3px;box-shadow:0 10px 34px rgba(0,0,0,.5);animation:zdola .4s both;}
 .sc{position:absolute;inset:0;z-index:7;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#16304F 0%,#0A1524 65%);color:#F2F6FB;font-family:'Barlow Condensed',sans-serif;}
 .sc h1{margin:0;font-style:italic;font-weight:700;font-size:78px;line-height:1;letter-spacing:4px;color:#F4D998;}

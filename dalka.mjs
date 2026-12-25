@@ -3,9 +3,10 @@
 import { randomUUID } from 'node:crypto';
 
 const MAX_FILE = 2e9;
-async function* capped(req, max) {
+async function* capped(req, max, allowed) {
   let size = 0;
-  for await (const c of req) { size += c.length; if (size > max) throw new Error('moc velký soubor'); yield c; }
+  for await (const c of req) { size += c.length; if (size > max) throw new Error('moc velký soubor'); if (!allowed()) throw new Error('vypnuto'); yield c; }
+  if (!allowed()) throw new Error('vypnuto');
 }
 
 export function createRemote({ enabled, saveMedia, maxFile = MAX_FILE }) {
@@ -52,11 +53,14 @@ export function createRemote({ enabled, saveMedia, maxFile = MAX_FILE }) {
         res.on('close', () => { tablets.delete(id); if (panel) send(panel, { tablets: tablets.size }); });
         return;
       }
+      // Ptá se i po načtení dat: ovládání se mezitím mohlo vypnout.
+      const allowed = () => enabled() && tablets.has(req.headers['x-tablet']);
       if (!enabled()) return reply(res, 403, { error: 'Ovládání z tabletu je vypnuté.' });
       if (!tablets.has(req.headers['x-tablet'])) return reply(res, 409, { error: 'Tablet není připojený.' });
       if (!panel) return reply(res, 503, { error: 'Na počítači není otevřená režie.' });
       if (req.method === 'POST' && what === 'povel') {
         const { path, ver, args, no, key } = await json(req, 2e4);
+        if (!allowed() || !panel) return reply(res, 403, { error: 'Ovládání z tabletu je vypnuté.' });
         send(panel, { from: req.headers['x-tablet'], path, ver, args, no, key });
         return reply(res, 200);
       }
@@ -64,7 +68,7 @@ export function createRemote({ enabled, saveMedia, maxFile = MAX_FILE }) {
         const q = url.searchParams, kind = q.get('kind') === 'ad' ? 'ad' : 'music', type = String(q.get('type'));
         if (!/^(audio|video)\/[\w.+-]+$/.test(type)) return reply(res, 400, { error: 'Soubor není hudba ani video.' });
         let media;
-        try { media = await saveMedia(kind + '-' + randomUUID(), kind, String(q.get('name')).slice(0, 200), type, capped(req, maxFile)); }
+        try { media = await saveMedia(kind + '-' + randomUUID(), kind, String(q.get('name')).slice(0, 200), type, capped(req, maxFile, allowed)); }
         catch (e) { return reply(res, 400, { error: 'Soubor se nepodařilo uložit, nebo je větší než 2 GB.' }); }
         if (panel) send(panel, { media });
         return reply(res, 200);

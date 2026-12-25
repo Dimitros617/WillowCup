@@ -33,6 +33,10 @@ test('vypnuté ovládání tablet nepustí, zapnuté předává povely', async (
     assert.equal(await post(id, {}, A + 'soubor?type=audio/mpeg&name=a'), 200); assert.equal((await p.next()).media.kind, 'music');
     assert.equal(await post(id, 'x'.repeat(99), A + 'soubor?type=audio/mpeg&name=a'), 400);
     assert.equal((await fetch(base + '/panel', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
-    on = false; r.check(); r.check(); assert.deepEqual([await t.next(), await t.next()], [{ off: 1 }, null]); p.stop();
+    // Vypnutí uprostřed nahrávání i povelu: nic z toho už neprojde.
+    const slow = (u, method, type) => { let go; const q = http.request(u, { method, headers: { 'X-Tablet': id } }); const code = new Promise((ok, no) => { q.on('response', x => { x.resume(); ok(x.statusCode); }); q.on('error', no); }); q.write('{'); go = () => q.end('}'); return { code, go }; };
+    const up = slow(A + 'soubor?type=audio/mpeg&name=a', 'PUT'), cmd = slow(A + 'povel', 'POST'); await new Promise(ok => setTimeout(ok, 80));
+    on = false; r.check(); r.check(); up.go(); cmd.go(); assert.deepEqual([await up.code, await cmd.code], [400, 403]);
+    assert.deepEqual([await t.next(), await t.next()], [{ off: 1 }, null]); p.stop();
   } finally { srv.closeAllConnections(); srv.close(); }
 });

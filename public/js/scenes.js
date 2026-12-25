@@ -14,8 +14,8 @@ export function Qr({ url, size }) {
 export const short = (url) => url.replace(/^http:\/\/|\/$/g, '');
 
 // Malý kód v rohu, když se zrovna nehraje.
-export function QrRoh({ url }) {
-  return html`<div class="qr-roh"><${Qr} url=${url} size=${190} /><b>VSAĎ SI</b></div>`;
+export function QrRoh({ url, ram }) {
+  return html`<div class=${'qr-roh' + (ram ? ' v-ramu' : '')}><${Qr} url=${url} size=${190} /><b>VSAĎ SI</b></div>`;
 }
 
 // Na TV se vejde šest sázek: tři hlavní a tři pro zasmání, které se střídají.

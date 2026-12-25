@@ -252,7 +252,7 @@ class App extends React.Component {
   tLogo(id) { const t = this.state.teams.find(t => t.id === id); return t ? t.logo : null; }
   setTeam(id, patch) {
     if ('name' in patch) patch = { ...patch, name: String(patch.name).slice(0, 40) };
-    if ('color' in patch && !/^#[0-9a-f]{6}$/i.test(patch.color)) return; // vadná barva by rozbila kreslení
+    if ('color' in patch && !(typeof patch.color === 'string' && /^#[0-9a-f]{6}$/i.test(patch.color))) return; // vadná barva by rozbila kreslení
     this.put({ teams: this.state.teams.map(t => t.id === id ? { ...t, ...patch } : t) });
   }
   editTeam(id) { this.setState({ edit: { id, busy: false, err: null }, armed: null }); }

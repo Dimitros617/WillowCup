@@ -178,7 +178,8 @@ export function Stage({ v, main }) {
     ${v.replayOn ? html`
       <div style=${css(`position:absolute;inset:0;z-index:7;background:#000;`)}>
         ${main ? html`<video ref=${v.replayRef} playsInline muted style=${css(fill + 'object-fit:cover;')}></video>` : elsewhere}
-        <div style=${css(`position:absolute;top:18px;right:${v.qrCorner ? 250 : 18}px;background:#C81E2B;color:#FFFFFF;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;letter-spacing:3px;animation:wcFlash 1.2s ease infinite;`)}>${v.replayBadge}</div>
+        <div style=${css(`position:absolute;top:34px;right:${v.qrCorner ? 266 : 34}px;background:#C81E2B;color:#FFFFFF;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;letter-spacing:3px;animation:wcFlash 1.2s ease infinite;`)}>${v.replayBadge}</div>
+        <div class="replay-ram"></div>
         ${v.reel ? html`
           <div class="titulek" key=${v.reel.n}>
             <div class="titulek-hlava"><b>${v.reel.n}/${v.reel.of}</b><span>${v.reel.when}</span><strong>${v.reel.label}</strong></div>
@@ -202,7 +203,7 @@ export function Stage({ v, main }) {
       </div>
     ` : null}
     ${v.scene ? html`<${Scene} s=${v.scene} guests=${v.guests} />` : null}
-    ${v.qrCorner ? html`<${QrRoh} url=${v.guests.url} />` : null}
+    ${v.qrCorner ? html`<${QrRoh} url=${v.guests.url} ram=${v.replayOn} />` : null}
     ${v.card ? html`<${Card} c=${v.card} />` : null}
     ${v.wipe ? html`
       <div class=${'predel ' + v.wipe} key=${v.wipe}>
