@@ -134,7 +134,7 @@ export class Sound {
         method: 'POST', headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: s.oaiVoice, input: text, instructions: 'Mluv česky jako nadšený televizní hokejový komentátor, energicky a s dramatem.', response_format: 'mp3' }),
       })
-      : await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(s.elVoiceId.trim() || 'JBFqnCBsd6RMkjVDRZzb') + '?output_format=mp3_44100_128', {
+      : await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(s.elVoiceId.trim() || 'TX3LPaxmHKxFdv7VOQHJ') + '?output_format=mp3_44100_128', {
         method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2' }),
       });

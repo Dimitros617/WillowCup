@@ -336,7 +336,7 @@ function Dalsi({ v }) {
           ` : null}
           ${v.engEleven ? html`
             <input type="password" value=${v.elKey} onChange=${v.onElKey} placeholder="ElevenLabs API klíč" title="Klíč se ukládá jen v tomto prohlížeči a posílá přímo do ElevenLabs" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />
-            <input value=${v.elVoiceId} onChange=${v.onElVoiceId} placeholder="Voice ID (nepovinné – jinak hlas George)" title="ID hlasu z Voice Library / My Voices → ⋯ → Copy voice ID" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />
+            <input value=${v.elVoiceId} onChange=${v.onElVoiceId} placeholder="Voice ID (nepovinné – jinak hlas Liam)" title="ID hlasu z Voice Library / My Voices → ⋯ → Copy voice ID" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:13.5px;outline:none;`)} />
             <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Model eleven_multilingual_v2 s velmi přirozenou češtinou. Klíč najdeš na elevenlabs.io → Profile → API keys.</div>
           ` : null}
           <button onClick=${v.onTtsTest} title="Přehraje ukázkovou hlášku zvoleným hlasem" style=${css(`padding:9px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#F4D998;font-weight:700;font-size:13px;cursor:pointer;`)}>Test hlasu</button>
