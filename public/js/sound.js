@@ -26,10 +26,10 @@ export class Sound {
   }
   // Skladba dohrála: je ticho až do dalšího přerušení hry.
   ended() { this.app.setState({ nowPlaying: null, ytMusic: null }); }
-  // Auto DJ: jedna skladba na přerušení. Co ještě hraje, to dohraje.
+  // Auto DJ: jedna skladba na přerušení, hraje nejdéle do svého konce.
   dj() { if (this.app.state.autoDJ && !this.app.state.nowPlaying) this.playRandom(); }
-  // Hra se rozběhla: hrající skladba dohraje, ale video, které se teprve načítá, už nezačne.
-  dropWaiting() { if (this.waiting) this.stopMusic(); }
+  // Hra se rozběhla: ztichne každá hudba a gólová píseň, která čeká na konec výkřiku, už nezačne.
+  quiet() { this.goalNo = (this.goalNo || 0) + 1; this.stopMusic(); }
 
   // ---------- výstup ----------
   async refreshOuts() {
@@ -98,7 +98,7 @@ export class Sound {
     const id = 'yt-music-' + s.video;
     return !this.offline() && !this.broken.has(id) && this.app.screenOn() ? { id, name: s.name, yt: s.video } : null;
   }
-  // Zrušený gól i nové rozehrání umlčí gólovou píseň. Hudba z playlistu dohraje.
+  // Zrušený gól umlčí svoji píseň. Hudba z playlistu hraje dál.
   cancelGoal() { this.goalNo = (this.goalNo || 0) + 1; if (this.role !== 'next') this.stopMusic(); }
   buzzer() { this.tone('square', [185, 233], [], 0.45, 1.4); }
   // Fanfára pro vítěze: krátké dechové tóny a dlouhý akord.
@@ -153,11 +153,11 @@ export class Sound {
     }
   }
   offline() { return Date.now() < this.offlineTo; }
-  // Video, které nejde přehrát, už DJ do obnovení stránky nenabídne. Výpadek internetu za to ale nemůže.
+  // Video, které se vůbec nerozjelo, už DJ do obnovení stránky nenabídne. Výpadek internetu nebo uprostřed hraní za to nemůže.
   ytFailed(why, offline) {
     this.app.setState({ notice: 'Skladba „' + this.app.state.nowPlaying + '“ nehraje: ' + why + '.' });
-    const m = this.app.state.match, retry = this.waiting && !(m && m.running);
-    if (offline || !navigator.onLine) { this.offlineTo = Date.now() + 60000; this.next = null; } else this.broken.add(this.last);
+    const m = this.app.state.match, retry = !(m && m.running);
+    if (offline || !navigator.onLine) { this.offlineTo = Date.now() + 60000; this.next = null; } else if (this.waiting) this.broken.add(this.last);
     this.ended(); this.waiting = false;
     if (retry && this.app.state.autoDJ) this.playRandom(); // přerušení nezůstane bez hudby
   }

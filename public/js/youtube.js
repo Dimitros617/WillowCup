@@ -5,7 +5,7 @@ const FADE = 2; // sekundy ztlumení na konci kousku
 
 // Přehrávač YouTube v izolovaném rámu. Domlouvá se zprávami, takže se do režie
 // nenačítá žádný cizí skript. bind dostane funkci na změnu hlasitosti.
-// cut { from, len } přehraje jen kousek a na konci ho ztlumí.
+// cut { from, len } začne až od from. S délkou skončí po len sekundách a na konci se ztlumí, bez ní dohraje.
 // waiting: video se potichu načte, zastaví na začátku a čeká, až waiting zmizí.
 export function Youtube({ video, cut, volume, waiting, bind, onPlaying, onEnd, onError }) {
   const ref = React.useRef(null), player = React.useRef(null);
@@ -31,7 +31,7 @@ export function Youtube({ video, cut, volume, waiting, bind, onPlaying, onEnd, o
       }
       // Čas hlásí přehrávač sám, takže načítání ani reklama kousek nezkrátí.
       const at = m.info && m.info.currentTime;
-      if (cut && played && typeof at === 'number') {
+      if (cut && cut.len && played && typeof at === 'number') {
         const left = cut.from + cut.len - at;
         if (left <= 0) { finish('onEnd'); return; }
         if (left < FADE) command('setVolume', Math.round(vol * left / FADE));

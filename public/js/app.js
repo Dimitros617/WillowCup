@@ -11,7 +11,7 @@ import { abbrOf, canRename } from './teams.js';
 import { TRACKS } from './music.js';
 import { SPOTS } from './spots.js';
 import { Remote, mediaItem } from './dalka.js';
-import { HITS, HITS_VERSION, CUT, moveCuts, fillCuts, seconds, clock } from './hity.js';
+import { HITS, HITS_VERSION, moveCuts, fillCuts, toEnd, seconds, clock } from './hity.js';
 
 const PALETTE = ['#E5484D', '#3E7BFA', '#2EBD85', '#EAB308', '#A855F7', '#F97316', '#14B8A6', '#EC4899', '#94A3B8'];
 const TAGS = ['Skupina', 'Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'];
@@ -41,6 +41,10 @@ class App extends React.Component {
     if (match && match.breakAfter) Object.assign(match, { breakAfter: false, over: true }); // uložený ještě se třetinami
     const prefs = pickPrefs(saved.prefs || {});
     if (prefs.hitsVersion < 2) prefs.cuts = moveCuts(prefs.cuts);
+    if (prefs.hitsVersion < 4) {
+      prefs.cuts = Object.fromEntries(Object.entries(prefs.cuts).map(([id, cut]) => [id, toEnd(cut)]));
+      saved.teams = (saved.teams || []).map(t => t.song && t.song.cut ? { ...t, song: { ...t.song, cut: toEnd(t.song.cut) } } : t);
+    }
     if (prefs.hitsVersion < HITS_VERSION) Object.assign(prefs, { hitsVersion: HITS_VERSION, cuts: fillCuts(prefs.cuts, media('music').map(t => t.yt)) });
     this.state = {
       ...prefs,
@@ -242,7 +246,7 @@ class App extends React.Component {
     const m = this.state.match; if (!m || m.over) return;
     m.running = !m.running;
     if (m.running) {
-      this.sound.cancelGoal(); this.sound.dropWaiting(); this.lastT = Date.now(); this.setState({ countdown: null });
+      this.sound.quiet(); this.lastT = Date.now(); this.setState({ countdown: null });
       if (this.program.busy) this.program.live(); // hraje se, TV musí ukazovat hru
     } else this.sound.dj();
     this.persist(); this.forceUpdate();
@@ -311,7 +315,7 @@ class App extends React.Component {
     try {
       const { video, name, from } = await store.findSong(url);
       this.sound.broken.delete('yt-music-' + video);
-      this.setTeam(id, { song: { video, name, cut: { from, len: CUT } } });
+      this.setTeam(id, { song: { video, name, cut: from ? { from } : undefined } });
     } catch (e) { err = 'Píseň se nepodařilo nastavit: ' + e.message + '.'; }
     if (this.state.songEdit === songEdit) this.setState({ songEdit: { id, busy: false, err } });
     return !err;
@@ -560,7 +564,7 @@ class App extends React.Component {
       if (kind === 'music') {
         const cuts = { ...this.state.cuts }, starts = Object.fromEntries((what.songs || []).map(s => [s.video, s.from]));
         // Co si režie už nastavila sama, připravená sada nepřepíše.
-        for (const { yt } of added.map(store.playable)) if (from) cuts[yt] = { from, len: CUT }; else if (starts[yt] && !cuts[yt]) cuts[yt] = { from: starts[yt], len: CUT };
+        for (const { yt } of added.map(store.playable)) if (from) cuts[yt] = { from }; else if (starts[yt] && !cuts[yt]) cuts[yt] = { from: starts[yt] };
         this.put({ cuts });
       }
       const ids = new Set(added.map(m => m.id));
@@ -570,18 +574,18 @@ class App extends React.Component {
     } catch (e) { this.setState({ ytErr: { [kind]: 'Nepodařilo se přidat: ' + e.message + '.' } }); return false; }
     finally { this.setState({ ytBusy: null }); }
   }
-  // Prázdný začátek znamená celou písničku (undefined), null chybu.
+  // Prázdný začátek znamená celou písničku (undefined), prázdná délka do konce, null chybu.
   readCut(start, length) {
     if (!String(start).trim()) return undefined;
-    const from = seconds(start), len = seconds(length);
-    if (from === null || len === null || len < 5 || len > 300) { this.toast('Začátek napiš jako 1:05, délku 5 až 300 sekund'); return null; }
-    return { from, len };
+    const from = seconds(start), whole = !String(length).trim(), len = seconds(length);
+    if (from === null || (!whole && (len === null || len < 5 || len > 300))) { this.toast('Začátek napiš jako 1:05, délku 5 až 300 sekund, nebo ji nech prázdnou'); return null; }
+    return whole ? { from } : { from, len };
   }
   setCut(video, start, length) {
     const cut = this.readCut(start, length); if (cut === null) return false;
     const { [video]: old, ...cuts } = this.state.cuts;
     if (cut) cuts[video] = cut;
-    this.put({ cuts }); this.toast(cut ? 'Hraje se jen vybraný kousek' : 'Hraje se celá písnička');
+    this.put({ cuts }); this.toast(cut ? 'Začátek písničky uložený' : 'Hraje se celá písnička');
     return true;
   }
   // Seznam k vyťukání v okně týmu. Kousek z YouTube se převezme tak, jak je nastavený v Médiích.
@@ -589,7 +593,7 @@ class App extends React.Component {
     const { tracks, cuts } = this.state, yt = (video, name, cut) => ({ video, name, cut });
     const mine = tracks.map(t => t.yt ? yt(t.yt, t.name, cuts[t.yt]) : { track: t.id, name: t.name });
     return [
-      { id: 'hity', label: 'Stadionové hity', songs: HITS.map(h => yt(h.video, h.name, cuts[h.video] || { from: h.from, len: CUT })) },
+      { id: 'hity', label: 'Stadionové hity', songs: HITS.map(h => yt(h.video, h.name, cuts[h.video] || { from: h.from })) },
       { id: 'moje', label: 'Moje hudba', songs: mine.filter(s => !HITS.some(h => h.video === s.video)) },
       { id: 'vestavene', label: 'Vestavěné', songs: TRACKS.map(t => ({ track: t.id, name: t.name })) },
     ].filter(g => g.songs.length);
@@ -828,7 +832,7 @@ class App extends React.Component {
         onPickSong: (group, n) => this.pickSong(edited.id, group, n),
         onSong: (url) => this.setSong(edited.id, url),
         songRow: edited.song ? {
-          name: edited.song.name, yt: !!edited.song.video, cut: edited.song.cut ? { from: clock(edited.song.cut.from), len: String(edited.song.cut.len) } : null,
+          name: edited.song.name, yt: !!edited.song.video, cut: edited.song.cut ? { from: clock(edited.song.cut.from), len: String(edited.song.cut.len || '') } : null,
           onCut: (from, len) => this.setSongCut(edited, from, len), playing: !!st.nowPlaying && sound.role === edited.id,
           onPlay: () => {
             if (st.nowPlaying && sound.role === edited.id) { sound.stopMusic(); return; }
@@ -878,7 +882,7 @@ class App extends React.Component {
       ytBusy: st.ytBusy, ytErr: st.ytErr, onYtMusic: (url) => this.addYoutube({ url }, 'music', 'tracks'), onYtAd: (url) => this.addYoutube({ url }, 'ad', 'vids'),
       hits: HITS.length, hasHits: HITS.every(h => st.tracks.some(t => t.yt === h.video)), onHits: () => this.addYoutube({ songs: HITS }, 'music', 'tracks'),
       onMusicFiles: (e) => this.upload(e, 'music', 'tracks'), onVidFiles: (e) => this.upload(e, 'ad', 'vids'),
-      trackRows: st.tracks.map(t => ({ id: t.id, name: t.name, yt: !!t.yt, cut: st.cuts[t.yt] ? { from: clock(st.cuts[t.yt].from), len: String(st.cuts[t.yt].len) } : null, onCut: (from, len) => this.setCut(t.yt, from, len), onPlay: () => sound.play(t), delLabel: st.armed === 'media' + t.id ? 'Smazat?' : '×', onDel: () => this.removeMedia('tracks', t, () => { if (this.state.nowPlaying === t.name) sound.stopMusic(); }) })),
+      trackRows: st.tracks.map(t => ({ id: t.id, name: t.name, yt: !!t.yt, cut: st.cuts[t.yt] ? { from: clock(st.cuts[t.yt].from), len: String(st.cuts[t.yt].len || '') } : null, onCut: (from, len) => this.setCut(t.yt, from, len), onPlay: () => sound.play(t), delLabel: st.armed === 'media' + t.id ? 'Smazat?' : '×', onDel: () => this.removeMedia('tracks', t, () => { if (this.state.nowPlaying === t.name) sound.stopMusic(); }) })),
       vidRows: st.vids.map(v => ({ name: v.name, yt: !!v.yt, onPlay: () => program.ad(v), delLabel: st.armed === 'media' + v.id ? 'Smazat?' : '×', onDel: () => this.removeMedia('vids', v, () => { if (this.state.ad && this.state.ad.name === v.name) program.live(); }) })),
       nowPlaying: st.nowPlaying, onSkipTrack: () => sound.playRandom(), hasMusic: this.allTracks().length > 0,
       packMusic: st.packMusic, onPackMusic: flip('packMusic'), packTracks: TRACKS.map(t => ({ name: t.name, onPlay: () => sound.play(t) })),

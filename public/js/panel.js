@@ -212,17 +212,17 @@ function PridatYoutube({ v, kind, add }) {
     </form>
     ${v.ytErr[kind] ? html`<div class="chyba" role="alert">${v.ytErr[kind]}</div>` : null}
     <details><summary>Tipy z YouTube</summary>${TIPS[kind].map(([name, link]) => html`<button key=${link} class="b" disabled=${!!v.ytBusy} onClick=${() => add(link)}>+ ${name}</button>`)}</details>
-    <p>${kind === 'music' ? 'Z odkazu s časem (Sdílet, Začít v) bude hrát jen kousek od toho místa. ' : ''}Z playlistu se přidá prvních 15 videí. YouTube potřebuje internet a zní vždy z výchozího výstupu Windows.</p>
+    <p>${kind === 'music' ? 'Z odkazu s časem (Sdílet, Začít v) bude hrát od toho místa. ' : ''}Z playlistu se přidá prvních 15 videí. YouTube potřebuje internet a zní vždy z výchozího výstupu Windows.</p>
   </div>`;
 }
 
-// Od kdy a jak dlouho písnička hraje.
+// Od kdy a jak dlouho písnička hraje. Bez délky až do konce.
 function Kousek({ t }) {
-  const [from, setFrom] = React.useState(t.cut ? t.cut.from : ''), [len, setLen] = React.useState(t.cut ? t.cut.len : '25');
+  const [from, setFrom] = React.useState(t.cut ? t.cut.from : ''), [len, setLen] = React.useState(t.cut ? t.cut.len : '');
   const same = from === (t.cut ? t.cut.from : '') && (!from || len === t.cut?.len);
   return html`<form class="kousek" onSubmit=${(e) => { e.preventDefault(); t.onCut(from, len); }}>
     <label>Od <input value=${from} onChange=${(e) => setFrom(e.target.value)} placeholder="začátku" aria-label=${'Začátek: ' + t.name} /></label>
-    <label>Sekund <input inputMode="numeric" value=${len} onChange=${(e) => setLen(e.target.value)} disabled=${!from} aria-label=${'Délka v sekundách: ' + t.name} /></label>
+    <label>Sekund <input inputMode="numeric" value=${len} onChange=${(e) => setLen(e.target.value)} placeholder="do konce" disabled=${!from} aria-label=${'Délka v sekundách: ' + t.name} /></label>
     <button class="b" disabled=${same}>Uložit</button>
   </form>`;
 }
@@ -257,7 +257,7 @@ function Media({ v }) {
       </div>
       ${v.hasHits ? null : html`<div class="balicek">
         <button class="b" disabled=${!!v.ytBusy} onClick=${v.onHits}>${v.ytBusy === 'music' ? 'Přidávám…' : `Přidat ${v.hits} refrénů na přerušení`}</button>
-        <p>České i zahraniční stadionové hity z YouTube, z každého jen kousek. Hrají samy, když je zapnutý Auto DJ a otevřené TV okno.</p>
+        <p>České i zahraniční stadionové hity z YouTube, každý začne refrénem. Hrají samy, když je zapnutý Auto DJ a otevřené TV okno.</p>
       </div>`}
       <${PridatYoutube} v=${v} kind="music" add=${v.onYtMusic} />
       ${v.trackRows.map(t => html`<div class="skladba" key=${t.id}>
@@ -266,7 +266,7 @@ function Media({ v }) {
           <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${t.yt ? html`<${Ikona} id=prehrat />` : null}${t.name}</div>
           <${Smazat} x=${t} title="Smaže skladbu z playlistu i z počítače" label=${'Smazat skladbu ' + t.name} />
         </div>
-        ${t.yt ? html`<details class="kousek-obal"><summary>${t.cut ? `Hraje od ${t.cut.from}, ${t.cut.len} s` : 'Hraje celá, nastavit refrén'}</summary><${Kousek} key=${t.cut ? t.cut.from + '/' + t.cut.len : ''} t=${t} /></details>` : null}
+        ${t.yt ? html`<details class="kousek-obal"><summary>${t.cut ? `Hraje od ${t.cut.from}${t.cut.len ? `, ${t.cut.len} s` : ' do konce'}` : 'Hraje celá, nastavit refrén'}</summary><${Kousek} key=${t.cut ? t.cut.from + '/' + t.cut.len : ''} t=${t} /></details>` : null}
       </div>`)}
     </div>
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;`)}>
