@@ -16,11 +16,19 @@ export const HITS = [
 export const CUT = 25; // sekund, když délku nikdo neurčil
 
 // První verze sady začínala o 4 s dřív. Posune jen začátky, které nikdo neměnil.
-export const HITS_VERSION = 2;
+export const HITS_VERSION = 3;
 export function moveCuts(cuts) {
   const out = { ...cuts };
   for (const { video, from } of HITS) { const c = out[video]; if (c && c.from === from - 4 && c.len === CUT) out[video] = { from, len: CUT }; }
   return out;
+}
+
+// Smazání turnaje dřív vzalo i časy refrénů, písničky ale zůstaly a hrály od začátku.
+// Doplní je jen tehdy, když chybí všechny. Jednu písničku mohla nechat celou režie schválně.
+export function fillCuts(cuts, videos) {
+  const mine = HITS.filter(h => videos.includes(h.video));
+  if (mine.some(h => cuts[h.video])) return cuts;
+  return { ...cuts, ...Object.fromEntries(mine.map(h => [h.video, { from: h.from, len: CUT }])) };
 }
 
 // "1:05" nebo "65" → 65, jinak null

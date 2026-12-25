@@ -428,3 +428,16 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .dalka .stav:last-child{min-width:44px;}
 .dalka summary{min-height:44px;line-height:44px;padding-top:0;padding-bottom:0;}
 .dalka input[type=range]{height:44px;}
+/* Tabulka na TV přes celou obrazovku. */
+.tv-tabulka{position:absolute;inset:0;z-index:6;padding:24px 50px;display:flex;flex-direction:column;justify-content:center;gap:16px;background:#050A12;font-family:'Barlow Condensed',sans-serif;}
+.tv-tabulka h1{display:flex;align-items:center;gap:16px;margin:0;font-style:italic;font-weight:700;font-size:60px;line-height:1;letter-spacing:4px;color:#F2F6FB;}
+.tv-tabulka h1 b{display:grid;place-items:center;width:62px;height:62px;border-radius:9px;background:#D9A441;color:#0A1524;font-size:30px;letter-spacing:0;}
+.tv-radky{border:1px solid #1C2E44;border-radius:10px;overflow:hidden;}
+.tv-radky>div{display:grid;align-items:center;padding:0 20px;background:rgba(14,29,48,.75);border-top:1px solid #1C2E44;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;}
+.tv-radky>.hlava{height:46px;border:0;background:#0C1929;font-size:24px;letter-spacing:1px;color:#8FA3BC;}
+.tv-radky i{font-style:normal;text-align:center;color:#B9C8DA;}
+.tv-radky i:first-child{text-align:left;color:#8FA3BC;}
+.tv-radky span{display:flex;align-items:center;gap:16px;min-width:0;}
+.tv-radky em{font-style:normal;color:#EDF3FA;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tv-radky>div>b{text-align:center;color:#F4D998;}
+.tv-tabulka p{margin:0;font-size:32px;font-weight:600;letter-spacing:.5px;color:#B9C8DA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}

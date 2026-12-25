@@ -29,8 +29,9 @@ test('data přežijí zavření a mazání uklidí i soubory', async () => {
     assert.equal(s.deleteClipsExcept('m2'), 1);
     assert.ok(!existsSync(s.file('c1')) && existsSync(s.file('c2')));
     s.deleteMatch('m2'); assert.ok(!existsSync(s.file('c2')));
+    s.saveState({ teams: [3], prefs: { cuts: { x: { from: 5, len: 25 } }, manual: { order: [1] } }, live: { match: {} } });
     s.resetTournament();
-    assert.equal(s.all().state, null); assert.equal(s.all().media.length, 1);
+    assert.deepEqual(s.all().state, { prefs: { cuts: { x: { from: 5, len: 25 } }, manual: {} } }); assert.equal(s.all().media.length, 1);
     s.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

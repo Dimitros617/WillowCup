@@ -70,6 +70,23 @@ function Spot({ ad: { spot, step } }) {
   </div>`;
 }
 
+// Tabulka přes celou TV. Řádky vyplní výšku, písmo se řídí počtem týmů. Vedle QR kódu nechá místo.
+function Tabulka({ v }) {
+  const row = Math.min(92, Math.floor(640 / Math.max(1, v.standRows.length))), f = Math.min(46, Math.round(row * 0.6));
+  const cols = { gridTemplateColumns: [1.5, 0, 1.7, 1.7, 1.7, 1.7, 3.6, 1.9].map(x => x ? Math.round(x * Math.max(f, 26)) + 'px' : 'minmax(0,1fr)').join(' ') };
+  return html`<div class="tv-tabulka" style=${{ paddingRight: v.qrCorner ? 272 : 50 }}>
+    <h1><b>CC</b>PRŮBĚŽNÁ TABULKA</h1>
+    <div class="tv-radky">
+      <div class="hlava" style=${cols}><i>#</i><span>TÝM</span><i>Z</i><i>V</i><i>R</i><i>P</i><i>SKÓRE</i><i>B</i></div>
+      ${v.standRows.map(s => html`<div key=${s.id} style=${{ ...cols, height: row, fontSize: f }}>
+        <i>${s.pos}</i><span><${Logo} id=${s.logo} color=${s.color} size=${Math.round(row * 0.78)} /><em>${s.name}</em></span>
+        <i>${s.z}</i><i>${s.v}</i><i>${s.r}</i><i>${s.p}</i><i>${s.sk}</i><b>${s.b}</b>
+      </div>`)}
+    </div>
+    ${v.lastResultLine ? html`<p>${v.lastResultLine}</p>` : null}
+  </div>`;
+}
+
 // main = okno, ve kterém se opravdu přehrávají replaye a reklamy (se zvukem).
 export function Stage({ v, main }) {
   const box = useRef(null);
@@ -84,6 +101,8 @@ export function Stage({ v, main }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // Okénko s písničkou patří jen ke kameře. Jinde by překrývalo obsah, tak se schová a hraje dál.
+  const camera = !(v.intermissionOn || v.scene || v.card || v.replayOn || v.adOn || v.showStart);
   const fill = 'position:absolute;inset:0;width:100%;height:100%;background:#000;';
   const elsewhere = html`<div style=${css(`position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:54px;letter-spacing:4px;color:#8FA3BC;`)}>PRÁVĚ BĚŽÍ NA TV</div>`;
   return html`<div ref=${box} style=${css(`position:absolute;inset:0;overflow:hidden;background:#000;`)}>
@@ -167,34 +186,7 @@ export function Stage({ v, main }) {
     </div>
   ` : null}
 </div>
-    ${v.intermissionOn ? html`
-  <div data-screen-label="Přestávková tabulka" style=${css(`position:absolute;inset:0;z-index:6;background:rgba(4,8,14,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;`)}>
-    <div style=${css(`display:flex;align-items:center;gap:14px;`)}>
-      <div style=${css(`width:52px;height:52px;border-radius:8px;background:#D9A441;color:#0A1524;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;`)}>CC</div>
-      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:44px;letter-spacing:4px;color:#F2F6FB;`)}>PRŮBĚŽNÁ TABULKA</div>
-    </div>
-    <div style=${css(`width:min(780px,86%);display:flex;flex-direction:column;border:1px solid #1C2E44;border-radius:10px;overflow:hidden;`)}>
-      <div style=${css(`display:grid;grid-template-columns:44px 1fr 52px 52px 52px 52px 90px 60px;padding:10px 18px;background:#0C1929;font-size:13px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>
-        <div>#</div><div>TÝM</div><div style=${css(`text-align:center;`)}>Z</div><div style=${css(`text-align:center;`)}>V</div><div style=${css(`text-align:center;`)}>R</div><div style=${css(`text-align:center;`)}>P</div><div style=${css(`text-align:center;`)}>SKÓRE</div><div style=${css(`text-align:center;`)}>B</div>
-      </div>
-      ${v.standRows.map((s, i) => html`<${Fragment} key=${i}>
-        <div style=${css(`display:grid;grid-template-columns:44px 1fr 52px 52px 52px 52px 90px 60px;align-items:center;padding:10px 18px;background:rgba(14,29,48,.75);border-top:1px solid #14243A;font-family:'Barlow Condensed',sans-serif;font-size:22px;`)}>
-          <div style=${css(`color:#7E93AC;font-weight:600;`)}>${s.pos}</div>
-          <div style=${css(`display:flex;align-items:center;gap:10px;`)}><${Logo} id=${s.logo} color=${s.color} size=${34} /><div style=${css(`font-weight:600;color:#EDF3FA;`)}>${s.name}</div></div>
-          <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.z}</div>
-          <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.v}</div>
-          <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.r}</div>
-          <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.p}</div>
-          <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.sk}</div>
-          <div style=${css(`text-align:center;color:#F4D998;font-weight:700;`)}>${s.b}</div>
-        </div>
-      </>`)}
-    </div>
-    ${v.lastResultLine ? html`
-      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-size:24px;letter-spacing:1px;color:#B9C8DA;`)}>${v.lastResultLine}</div>
-    ` : null}
-  </div>
-` : null}
+    ${v.intermissionOn ? html`<${Tabulka} v=${v} />` : null}
     ${v.replayOn ? html`
       <div style=${css(`position:absolute;inset:0;z-index:7;background:#000;`)}>
         ${main ? html`<video ref=${v.replayRef} playsInline muted style=${css(fill + 'object-fit:cover;')}></video>` : elsewhere}
@@ -217,7 +209,7 @@ export function Stage({ v, main }) {
         <div style=${css(`position:absolute;top:18px;left:18px;background:#D9A441;color:#0A1524;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:3px;`)}>REKLAMNÍ PŘESTÁVKA</div>
       </div>
     ` : null}
-    ${v.ytFrames.filter(y => main || !y.waiting).map(y => html`<div key=${y.no} class=${'yt-hudba' + (y.waiting ? ' ceka' : '')} aria-hidden=${!!y.waiting}>${main ? html`<${Youtube} ...${y} />` : html`<div><${Ikona} id=nota />HRAJE NA TV</div>`}<p><${Ikona} id=nota />${y.name}</p></div>`)}
+    ${v.ytFrames.filter(y => main || !y.waiting).map(y => html`<div key=${y.no} class=${'yt-hudba' + (y.waiting || !camera ? ' ceka' : '')} aria-hidden=${!!y.waiting || !camera}>${main ? html`<${Youtube} ...${y} />` : html`<div><${Ikona} id=nota />HRAJE NA TV</div>`}<p><${Ikona} id=nota />${y.name}</p></div>`)}
     ${v.showStart ? html`
       <div style=${css(`position:absolute;inset:0;z-index:8;background:radial-gradient(ellipse at 50% 35%,#0E1E33 0%,#060B13 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;`)}>
         <div style=${css(`width:88px;height:88px;border-radius:14px;background:#D9A441;color:#0A1524;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:42px;box-shadow:0 14px 50px rgba(217,164,65,.35);`)}>CC</div>

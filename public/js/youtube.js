@@ -60,5 +60,6 @@ export function Youtube({ video, cut, volume, waiting, bind, onPlaying, onEnd, o
   }, [waiting]);
   // Adresa se po spuštění nesmí změnit, rám by se načetl znovu.
   const [src] = React.useState(() => ORIGIN + '/embed/' + video + '?' + new URLSearchParams({ autoplay: 1, enablejsapi: 1, playsinline: 1, controls: 0, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, ...(waiting ? { mute: 1 } : {}), ...(cut ? { start: cut.from } : {}), origin: window.location.origin }));
-  return html`<iframe ref=${ref} src=${src} title="YouTube" allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe>`;
+  // Bez „escape“ zdědí omezení i panel otevřený z přehrávače a YouTube se v něm odmítne načíst.
+  return html`<iframe ref=${ref} src=${src} title="YouTube" allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"></iframe>`;
 }

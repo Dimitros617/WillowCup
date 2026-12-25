@@ -11,7 +11,7 @@ import { abbrOf, canRename } from './teams.js';
 import { TRACKS } from './music.js';
 import { SPOTS } from './spots.js';
 import { Remote, mediaItem } from './dalka.js';
-import { HITS, HITS_VERSION, CUT, moveCuts, seconds, clock } from './hity.js';
+import { HITS, HITS_VERSION, CUT, moveCuts, fillCuts, seconds, clock } from './hity.js';
 
 const PALETTE = ['#E5484D', '#3E7BFA', '#2EBD85', '#EAB308', '#A855F7', '#F97316', '#14B8A6', '#EC4899', '#94A3B8'];
 const TAGS = ['Skupina', 'Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'];
@@ -40,7 +40,8 @@ class App extends React.Component {
     const match = live.match ? { id: 'm' + Date.now(), ...live.match, periods: live.match.period || 1, running: false } : null;
     if (match && match.breakAfter) Object.assign(match, { breakAfter: false, over: true }); // uložený ještě se třetinami
     const prefs = pickPrefs(saved.prefs || {});
-    if (prefs.hitsVersion < HITS_VERSION) Object.assign(prefs, { hitsVersion: HITS_VERSION, cuts: moveCuts(prefs.cuts) });
+    if (prefs.hitsVersion < 2) prefs.cuts = moveCuts(prefs.cuts);
+    if (prefs.hitsVersion < HITS_VERSION) Object.assign(prefs, { hitsVersion: HITS_VERSION, cuts: fillCuts(prefs.cuts, media('music').map(t => t.yt)) });
     this.state = {
       ...prefs,
       oaiKey: keys.oaiKey || '', elKey: keys.elKey || '',

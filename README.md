@@ -82,7 +82,7 @@ Tlačítko **Vyhlášení vítězů** je po zápase na záložce **Zápas** a v 
 
 V záložce **Média** jsou vestavěné skladby (varhany s lidovkami, Vltava, rolničky, bubny kotle) a reklamy na smyšlené značky. Obojí jde vypnout. Vlastní MP3 a MP4 přidáš tamtéž a hrají se dohromady. Auto DJ pustí při každém přerušení hry jednu skladbu. Ta dohraje, i když se hra mezitím rozběhne, a pak je ticho do dalšího přerušení. Stejná skladba se vrátí nejdřív po pěti jiných a další video z YouTube se načítá předem. Při gólu zazní krátký výkřik (`public/audio/gol.mp3`) a hudba začne hned po něm.
 
-Přidat jde i odkaz z YouTube, z playlistu se vezme prvních 15 videí. Reklama běží přes celou TV, písnička v okénku v rohu. Video se nestahuje, hraje ho přehrávač YouTube, takže potřebuje internet, může začít vlastní reklamou a zní z výchozího výstupu Windows. Videa, která autor mimo YouTube nepovolil, appka přeskočí.
+Přidat jde i odkaz z YouTube, z playlistu se vezme prvních 15 videí. Reklama běží přes celou TV, písnička v okénku v rohu. Okénko je vidět jen u obrazu z kamery, u tabulky, sázek, replaye a reklam se schová a písnička hraje dál. Video se nestahuje, hraje ho přehrávač YouTube, takže potřebuje internet, může začít vlastní reklamou a zní z výchozího výstupu Windows. Videa, která autor mimo YouTube nepovolil, appka přeskočí.
 
 ### Refrény do přerušení
 
