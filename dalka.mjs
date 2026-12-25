@@ -2,12 +2,19 @@
 // co je na obrazovce, tablet posílá, na co se ťuklo.
 import { randomUUID } from 'node:crypto';
 
-export function createRemote({ enabled, saveMedia }) {
+const MAX_FILE = 2e9;
+async function* capped(req, max) {
+  let size = 0;
+  for await (const c of req) { size += c.length; if (size > max) throw new Error('moc velký soubor'); yield c; }
+}
+
+export function createRemote({ enabled, saveMedia, maxFile = MAX_FILE }) {
   let panel = null;
   const tablets = new Map();
-  const send = (res, msg) => res.write('data: ' + JSON.stringify(msg) + '\n\n');
+  // Zápis do zavřeného spojení by shodil celý server.
+  const send = (res, msg) => { if (!res.writableEnded && !res.destroyed) res.write('data: ' + JSON.stringify(msg) + '\n\n'); };
   const all = (msg) => { for (const res of tablets.values()) send(res, msg); };
-  const stream = (res) => res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+  const stream = (res) => { res.on('error', () => {}); res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' }); };
   const reply = (res, code, out = {}) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(out)); };
   async function json(req, max) {
     let size = 0; const parts = [];
@@ -20,6 +27,9 @@ export function createRemote({ enabled, saveMedia }) {
   return {
     // Režie na tomto počítači.
     async panel(req, res) {
+      // Cizí web otevřený ve stejném prohlížeči by jinak mohl režii od tabletu odpojit.
+      const site = req.headers['sec-fetch-site'];
+      if (!['GET', 'POST'].includes(req.method) || (site && site !== 'same-origin')) return reply(res, 403);
       if (req.method === 'POST') {
         const { to, ...msg } = await json(req, 5e6);
         if (to) { const t = tablets.get(to); if (t) send(t, msg); } else all(msg);
@@ -53,13 +63,15 @@ export function createRemote({ enabled, saveMedia }) {
       if (req.method === 'PUT' && what === 'soubor') {
         const q = url.searchParams, kind = q.get('kind') === 'ad' ? 'ad' : 'music', type = String(q.get('type'));
         if (!/^(audio|video)\/[\w.+-]+$/.test(type)) return reply(res, 400, { error: 'Soubor není hudba ani video.' });
-        const media = await saveMedia(kind + '-' + randomUUID(), kind, String(q.get('name')).slice(0, 200), type, req);
+        let media;
+        try { media = await saveMedia(kind + '-' + randomUUID(), kind, String(q.get('name')).slice(0, 200), type, capped(req, maxFile)); }
+        catch (e) { return reply(res, 400, { error: 'Soubor se nepodařilo uložit, nebo je větší než 2 GB.' }); }
         if (panel) send(panel, { media });
         return reply(res, 200);
       }
       reply(res, 404, { error: 'neznámý požadavek' });
     },
     // Po vypnutí v nastavení se tablety hned odpojí.
-    check() { if (!enabled()) { all({ off: 1 }); for (const res of tablets.values()) res.end(); } },
+    check() { if (!enabled()) { all({ off: 1 }); for (const res of tablets.values()) res.end(); tablets.clear(); } },
   };
 }

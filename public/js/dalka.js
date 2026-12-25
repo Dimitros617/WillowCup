@@ -17,7 +17,7 @@ export function find(v, path) {
   for (const k of path) { if (x === null || typeof x !== 'object' || !Object.hasOwn(x, k)) return null; x = x[k]; }
   return typeof x === 'function' ? x : null;
 }
-const event = (e) => ({ target: { value: e.value }, preventDefault() {}, stopPropagation() {} });
+const event = (e) => ({ target: { value: String(e.value ?? '').slice(0, 2000) }, preventDefault() {}, stopPropagation() {} });
 
 export class Remote {
   constructor(app) { this.app = app; this.count = 0; this.ver = 0; this.sent = {}; this.views = new Map(); }
@@ -36,7 +36,7 @@ export class Remote {
   async call({ from, ver, path, args, no }) {
     const f = find(this.views.get(ver), path); let value = false;
     if (!f) this.app.toast('Tablet měl starou obrazovku, ťukni znovu');
-    else try { value = await f(...(args || []).map(a => a && a.$e ? event(a.$e) : a)); } catch (e) { this.app.failed('Povel z tabletu se neprovedl')(e); }
+    else try { value = await f(...(Array.isArray(args) ? args : []).map(a => a && a.$e ? event(a.$e) : a)); } catch (e) { this.app.failed('Povel z tabletu se neprovedl')(e); }
     this.post({ to: from, re: no, value: value === undefined ? null : value === true });
   }
   post(msg) { return fetch('/api/dalka', { method: 'POST', body: JSON.stringify(msg) }); }

@@ -250,7 +250,11 @@ class App extends React.Component {
   tName(id) { const t = this.state.teams.find(t => t.id === id); return t ? t.name : '?'; }
   tColor(id) { const t = this.state.teams.find(t => t.id === id); return t ? t.color : '#94A3B8'; }
   tLogo(id) { const t = this.state.teams.find(t => t.id === id); return t ? t.logo : null; }
-  setTeam(id, patch) { this.put({ teams: this.state.teams.map(t => t.id === id ? { ...t, ...patch } : t) }); }
+  setTeam(id, patch) {
+    if ('name' in patch) patch = { ...patch, name: String(patch.name).slice(0, 40) };
+    if ('color' in patch && !/^#[0-9a-f]{6}$/i.test(patch.color)) return; // vadná barva by rozbila kreslení
+    this.put({ teams: this.state.teams.map(t => t.id === id ? { ...t, ...patch } : t) });
+  }
   editTeam(id) { this.setState({ edit: { id, busy: false, err: null }, armed: null }); }
   // Logo se stáhne do databáze, takže na TV funguje i bez internetu.
   async setLogo(url, patch = {}) {
@@ -292,6 +296,7 @@ class App extends React.Component {
   // extra: { side } u událostí jednoho týmu
   addEvent(type, label, extra = {}) {
     const m = this.state.match; if (!m) return null;
+    type = String(type).slice(0, 20); label = String(label).slice(0, 200);
     const teamId = extra.side ? (extra.side === 'h' ? m.homeId : m.awayId) : null;
     const ev = {
       id: 'e' + Date.now() + Math.floor(Math.random() * 1e4), t: Date.now(), clock: this.fmt(m.clock), period: m.period,
