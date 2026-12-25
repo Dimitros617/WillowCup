@@ -209,6 +209,7 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 @keyframes cislo{from{transform:scale(2.4);color:#F4D998;}}
 
 .odpocet{position:absolute;right:28px;top:22px;z-index:4;display:flex;align-items:center;gap:16px;padding:8px 10px 8px 24px;border-radius:10px;background:#0E1D30;font:700 28px 'Barlow Condensed',sans-serif;letter-spacing:2px;}
+.odpocet.vedle-qr{right:250px;}
 .odpocet b{min-width:58px;text-align:center;border-radius:8px;background:#D9A441;color:#0A1524;font-size:42px;line-height:54px;letter-spacing:0;}
 
 @media (prefers-reduced-motion:reduce){
@@ -292,6 +293,7 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .rozhodnute>div{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #1C2C40;font-size:15px;}
 .rozhodnute small{display:block;margin-top:3px;font-size:13px;color:#8FA3BC;}
 .rozhodnute .b{min-height:44px;padding:0 16px;font-size:14px;}
+.volby{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
 .sazkari div{display:grid;grid-template-columns:1fr 90px 90px;gap:8px;padding:9px 0;border-bottom:1px solid #1C2C40;font-size:15px;}
 .sazkari b{text-align:right;font-variant-numeric:tabular-nums;}
 .sazkari .plus{color:#5BD6A5;}.sazkari .minus{color:#F08085;}

@@ -76,7 +76,7 @@ function Kral({ table }) {
     <h1>KRÁL SÁZKAŘŮ</h1>
     <div class="kral">${king.name}<b class=${tone(king.net)}>${signed(king.net)}</b></div>
     <div class="uctovani">
-      <div class="hlavicka"><i></i><span>SÁZKAŘ</span><b>VYHRÁNO</b><b>PROHRÁNO</b><b>PŮJČKY</b><b>VÝSLEDEK</b></div>
+      <div class="hlavicka"><i></i><span>SÁZKAŘ</span><b>VYHRÁNO</b><b>PROHRÁNO</b><b>NAVÍC</b><b>VÝSLEDEK</b></div>
       ${rows.map((r, i) => html`<div key=${r.name}><i>${i + 1}</i><span>${r.name}</span><b>${num(r.won)}</b><b>${num(r.lost)}</b><b>${r.loans ? num(r.loans * 1000) : '–'}</b><b class=${tone(r.net)}>${signed(r.net)}</b></div>`)}
     </div>
     ${table.length > rows.length ? html`<p>Další sázkaři: ${table.length - rows.length}. Svůj výsledek vidí každý na mobilu.</p>` : null}

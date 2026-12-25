@@ -81,6 +81,7 @@ export function openStore(dir) {
     addPlayer({ id, name, at }) { q('INSERT INTO players VALUES (?, ?, 0, ?)').run(id, name, at); },
     addLoan(id) { q('UPDATE players SET loans = loans + 1 WHERE id = ?').run(id); },
     addBet(b) { q('INSERT INTO bets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(b.id, b.player, b.match, b.market, b.pick, b.stake, b.odds, b.at, b.seen, b.label); },
+    deleteBet(id) { q('DELETE FROM bets WHERE id = ?').run(id); },
     // Sázky vypsané režií a ruční rozhodnutí. pick NULL znamená vrácené vklady.
     customs: () => q('SELECT id, title, picks, closed FROM customs ORDER BY at').all().map(c => ({ ...c, picks: JSON.parse(c.picks), closed: !!c.closed })),
     addCustom({ id, title, picks, at }) { q('INSERT INTO customs VALUES (?, ?, ?, 0, ?)').run(id, title, JSON.stringify(picks), at); },

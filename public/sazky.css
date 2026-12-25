@@ -74,6 +74,8 @@ p{line-height:1.45;color:var(--tlum);margin:14px 0;}
 .radek small{display:block;margin-top:3px;font-size:15px;font-weight:500;color:var(--tlum);}
 .radek>b{white-space:nowrap;font:700 26px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;}
 .radek.ja{margin:0 -14px;padding:14px;background:#FFF;border-left:7px solid var(--puk);}
+.zrusit{display:block;min-height:50px;margin-top:10px;padding:0 18px;border:2px solid var(--cara);border-radius:25px;background:none;color:var(--cara);font-weight:700;font-size:16px;}
+.zrusit i{font-style:normal;font-weight:500;font-variant-numeric:tabular-nums;}
 .plus{color:#17694A;}.minus{color:#B50E29;}.sede{color:var(--tlum);}
 
 /* Výsledek sázky: výhra zlatá s konfetami, prohra tmavá a puk vedle. */
@@ -102,6 +104,25 @@ p{line-height:1.45;color:var(--tlum);margin:14px 0;}
 @keyframes doBranky{from{transform:translateY(-85vh);}}
 @keyframes padej{to{transform:translate(var(--x),110vh) rotate(var(--r));}}
 @keyframes vedle{0%{opacity:1;transform:translate(-70px,-46vh);}38%{opacity:1;transform:translate(-14px,-8px);}100%{opacity:1;transform:translate(-190px,-150px) rotate(-540deg);}}
+/* Hokejista s dalšími VrbCoiny */
+.nadilka{background:linear-gradient(#BFD9E8 0 68%,#FFF 68%);color:var(--noc);}
+.bublina{position:relative;margin-top:auto;max-width:330px;padding:18px 24px 20px;border-radius:26px;background:#FFF;font-size:22px;font-weight:600;line-height:1.25;transform-origin:50% 120%;animation:buch .45s .85s cubic-bezier(.3,1.7,.5,1) backwards;}
+.bublina::after{content:'';position:absolute;left:50%;bottom:-20px;border:solid transparent;border-width:22px 14px 0;border-top-color:#FFF;}
+.nadilka .bublina strong{margin:0 0 4px;font-size:58px;color:var(--cara);animation:none;}
+.led{position:relative;width:min(86vw,340px);margin:44px 0 0;}
+.prijezd{animation:prijede .95s cubic-bezier(.15,.7,.3,1) backwards;}
+.hokejista{display:block;width:100%;overflow:visible;animation:brzdi .5s .8s ease-out;transform-origin:50% 100%;}
+.noha{transform-origin:148px 190px;}
+.zadni{animation:odraz .32s 3 alternate ease-in-out;}.predni{animation:odraz .32s 3 alternate-reverse ease-in-out;}
+.kupka i{position:absolute;bottom:3%;width:30px;height:30px;border-radius:50%;background:#FFE9A8;border:4px solid #9A6A00;animation:prihraj .5s cubic-bezier(.5,0,.8,.6) forwards;}
+.kupka i:nth-child(1){left:-5%;animation-delay:1.3s;}.kupka i:nth-child(2){left:2%;animation-delay:1.42s;}.kupka i:nth-child(3){left:9%;animation-delay:1.54s;}
+.kupka i:nth-child(4){left:-1%;bottom:10%;animation-delay:1.66s;}.kupka i:nth-child(5){left:6%;bottom:10%;animation-delay:1.78s;}.kupka i:nth-child(6){left:3%;bottom:17%;animation-delay:1.9s;}
+.snih i{position:absolute;left:38%;bottom:4%;width:16px;height:16px;border-radius:50%;background:#FFF;opacity:0;animation:strik .6s .62s ease-out;}
+@keyframes prijede{from{transform:translateX(110vw);}}
+@keyframes brzdi{35%{transform:rotate(9deg);}70%{transform:rotate(-3deg);}}
+@keyframes odraz{from{transform:rotate(-16deg);}to{transform:rotate(16deg);}}
+@keyframes strik{0%{opacity:1;transform:none;}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(1.8);}}
+@keyframes prihraj{to{transform:translate(34vw,90px) scale(.6);opacity:0;}}
 @media (prefers-reduced-motion:reduce){.clona,.zetony button,.vysledek,.vysledek *{animation:none !important;}}
 
 /* Přebije společné styly režie. */

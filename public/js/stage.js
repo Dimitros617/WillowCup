@@ -96,7 +96,7 @@ export function Stage({ v, main }) {
     ` : null}
   </div>
 ` : null}
-    ${v.countdown ? html`<div class="odpocet"><span>SOUHRN ZA</span><b key=${v.countdown}>${v.countdown}</b></div>` : null}
+    ${v.countdown ? html`<div class=${'odpocet' + (v.qrCorner ? ' vedle-qr' : '')}><span>SOUHRN ZA</span><b key=${v.countdown}>${v.countdown}</b></div>` : null}
     ${v.goalOn ? html`
       <div class="gol" key=${v.goal.line}>
         <div class="gol-pas" style=${css(`background:${v.goal.color};`)}></div>
@@ -178,7 +178,7 @@ export function Stage({ v, main }) {
     ${v.replayOn ? html`
       <div style=${css(`position:absolute;inset:0;z-index:7;background:#000;`)}>
         ${main ? html`<video ref=${v.replayRef} playsInline muted style=${css(fill + 'object-fit:cover;')}></video>` : elsewhere}
-        <div style=${css(`position:absolute;top:18px;right:18px;background:#C81E2B;color:#FFFFFF;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;letter-spacing:3px;animation:wcFlash 1.2s ease infinite;`)}>${v.replayBadge}</div>
+        <div style=${css(`position:absolute;top:18px;right:${v.qrCorner ? 250 : 18}px;background:#C81E2B;color:#FFFFFF;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;letter-spacing:3px;animation:wcFlash 1.2s ease infinite;`)}>${v.replayBadge}</div>
         ${v.reel ? html`
           <div class="titulek" key=${v.reel.n}>
             <div class="titulek-hlava"><b>${v.reel.n}/${v.reel.of}</b><span>${v.reel.when}</span><strong>${v.reel.label}</strong></div>

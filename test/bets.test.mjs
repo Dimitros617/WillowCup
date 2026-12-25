@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { markets, settle, accounts, minutesLeft } from '../bets.mjs';
+import { undoLeft, markets, settle, accounts, minutesLeft } from '../bets.mjs';
 
 const match = (o = {}) => ({ id: 'm1', homeId: 't1', awayId: 't2', sh: 0, sa: 0, periods: 3, periodMin: 5, period: 1, clock: 300, events: [], ...o });
 const bet = (o = {}) => ({ id: 'b1', player: 'p1', match: 'm1', market: 'win', pick: 'h', stake: 100, odds: 2.5, at: 10000, seen: 0, label: 'x', ...o });
@@ -101,4 +101,11 @@ test('ruční rozhodnutí', () => {
   assert.equal(s({}, {}, { match: 'jiný' }).state, 'open');
   assert.equal(settle(bet({ match: '', market: 'vlastni:x', pick: 'p1' }), null).state, 'open');
   assert.equal(settle(bet({ match: '', market: 'vlastni:x', pick: 'p1' }), null, v({ match: '', market: 'vlastni:x', pick: 'p1' })).state, 'won');
+});
+test('nechtěnou sázku jde zrušit jen chvíli a dokud se nic nezměnilo', () => {
+  const left = (b, m, now = 30000) => undoLeft(bet({ market: 'win', at: 10000, seen: 0, ...b }), match(m), [], now);
+  assert.equal(left(), 40000); assert.equal(left({}, {}, 70000), 0);
+  assert.equal(left({}, { events: [goal(20000, 'h')] }), 0); assert.equal(left({}, { events: [{ type: 'post', t: 20000 }] }), 40000);
+  assert.equal(left({ market: 'crawl' }, { events: [{ type: 'crawl', side: 'a', t: 20000 }] }), 0);
+  assert.equal(left({}, { over: true, sh: 1 }), 0);
 });

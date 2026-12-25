@@ -19,7 +19,7 @@ const AUTO_MS = 5000; // odpočet před automatickým souhrnem
 const PREFS = {
   tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
-  outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true,
+  outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true, qr: 'auto',
 };
 const pickPrefs = (o) => Object.fromEntries(Object.keys(PREFS).map(k => [k, o[k] == null ? PREFS[k] : o[k]]));
 
@@ -587,7 +587,9 @@ class App extends React.Component {
       lastResultLine: lastH ? ('Poslední zápas: ' + this.tName(lastH.homeId) + ' ' + lastH.sh + ':' + lastH.sa + ' ' + this.tName(lastH.awayId) + (lastH.so ? ' po nájezdech' : '')) : '',
       // sázky a vyhlášení
       guests, scene: st.scene, strip: win && guests.table.length ? win.picks : null,
-      qrCorner: !!guests.url && st.bets && !(m && m.running) && !(so && !so.done) && !st.goalFlash && !program.busy,
+      // Kód v rohu. Na obrazovce sázek je velký a vyhlášení patří vítězům.
+      qrCorner: !!guests.url && (st.qr === 'on' ? !st.scene : st.qr === 'auto' && st.bets && !(m && m.running) && !(so && !so.done) && !st.goalFlash && !program.busy),
+      qrMode: st.qr, onQrMode: (qr) => this.put({ qr }),
       onBets: () => program.bets(), betsOn: st.bets, onBetsOn: flip('bets'), onGuestUrl: (e) => this.setState({ guestUrl: e.target.value }),
       onDecide: (k, pick) => this.betAction('Sázku se nepodařilo rozhodnout', () => store.decideBet({ match: k.match, market: k.market, pick })),
       onUndecide: (id) => this.betAction('Rozhodnutí se nepodařilo vrátit', () => store.undecideBet(id)),

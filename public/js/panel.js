@@ -424,13 +424,15 @@ function Sazky({ v }) {
         ${g.urls.length > 1 ? html`<label>Když se mobil nepřipojí, zkus jinou adresu<select value=${g.url} onChange=${v.onGuestUrl}>${g.urls.map(u => html`<option key=${u} value=${u}>${short(u)}</option>`)}</select></label>` : null}
       </div></div>` : html`<p>${g.err ? 'Sázky z mobilu neběží: ' + g.err + '.' : g.lan ? 'Počítač není připojený k žádné síti.' : 'Mobily se zatím nepřipojí. Ukonči appku, spusť ji přes start.bat a jednou potvrď povolení pro domácí síť.'}</p>`}
       <${B} cls=${v.scene && v.scene.kind === 'bets' ? 'on' : ''} k="B" onClick=${v.onBets}>${v.scene && v.scene.kind === 'bets' ? 'Skrýt sázky z TV' : 'Ukázat sázky na TV'}</>
+      <p>QR kód v rohu televize</p>
+      <div class="volby" role="group" aria-label="QR kód v rohu televize">${[['on', 'Pořád'], ['auto', 'Mimo hru'], ['off', 'Vypnuto']].map(([id, label]) => html`<${B} key=${id} cls=${v.qrMode === id ? 'on' : ''} aria-pressed=${v.qrMode === id} onClick=${() => v.onQrMode(id)}>${label}</>`)}</div>
       <${B} cls=${v.betsOn ? 'on' : ''} onClick=${v.onBetsOn}>Sázení: ${v.betsOn ? 'zapnuto' : 'vypnuto'}</>
     </div>
     <${Rozhodnout} v=${v} />
     <${VlastniSazka} v=${v} />
     <div class="karta">
       <h2>Sázkaři</h2>
-      ${g.table.length ? html`<div class="sazkari">${g.table.map(r => html`<div key=${r.name}><span>${r.name}</span><b>${r.balance.toLocaleString('cs-CZ')}</b><b class=${r.net > 0 ? 'plus' : r.net < 0 ? 'minus' : ''}>${signed(r.net)}</b></div>`)}</div><p>Vlevo zůstatek, vpravo čistá výhra nebo prohra bez půjček.</p>
+      ${g.table.length ? html`<div class="sazkari">${g.table.map(r => html`<div key=${r.name}><span>${r.name}</span><b>${r.balance.toLocaleString('cs-CZ')}</b><b class=${r.net > 0 ? 'plus' : r.net < 0 ? 'minus' : ''}>${signed(r.net)}</b></div>`)}</div><p>Vlevo zůstatek, vpravo čistá výhra nebo prohra bez VrbCoinů přidaných navíc.</p>
         <${B} cls="nebezpeci" onClick=${v.onClearGuests}>${v.clearGuestsLabel}</>` : html`<p>Zatím se nikdo nepřihlásil. Každý host dostane 1 000 VrbCoinů.</p>`}
     </div>
   </>`;

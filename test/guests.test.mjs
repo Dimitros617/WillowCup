@@ -59,7 +59,11 @@ test('host se přihlásí, vsadí, zkrachuje a půjčí si; do režie se nedosta
     const own = { market: k.id, pick: 'p0', odds: 2 }, bal = async () => (await call('GET', '/api/view', { token })).json.me.balance;
     assert.equal((await bet(own)).code, 200); assert.equal(await bal(), 1900);
     const [w] = g.board().pending; assert.deepEqual([w.count, w.stake], [1, 100]);
-    g.closeCustom(w.custom, true); assert.equal((await bet(own)).code, 400);
+    const last = async () => (await call('GET', '/api/view', { token })).json.me.bets[0], cancel = (bet, t = token) => call('POST', '/api/cancel', { token: t, body: { bet } });
+    const other = (await call('POST', '/api/join', { body: { name: 'Eva' } })).json.token;
+    const first = await last(); assert.ok(first.undo > 50); assert.equal((await cancel(first.id, other)).code, 400); assert.equal((await cancel('x')).code, 400);
+    assert.equal((await cancel(first.id)).json.me.balance, 2000); assert.equal((await cancel(first.id)).code, 400);
+    await bet(own); g.closeCustom(w.custom, true); assert.equal((await cancel((await last()).id)).code, 400); assert.equal((await bet(own)).code, 400);
     assert.throws(() => g.decide({ match: '', market: w.market, pick: 'p9' }));
     const now = Date.now; Date.now = () => now() + 5000;
     try { g.decide({ match: '', market: w.market, pick: 'p0' }); } finally { Date.now = now; }

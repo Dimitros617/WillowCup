@@ -1,7 +1,7 @@
 // Malý server jen pro tento počítač: stránky, databáze a videa. Prohlížeč pustí
 // ke kameře jen stránky z https nebo localhostu, proto nestačí otevřít soubor.
 import http from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { createReadStream, existsSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { spawn } from 'node:child_process';
@@ -139,8 +139,14 @@ async function handle(req, res) {
   if (!file.startsWith(ROOT + path.sep)) return notFound(res);
   return sendPage(res, file);
 }
-async function sendPage(res, file) {
-  const body = await readFile(file);
+// Stránka pro mobily se načte jednou při startu. Když se soubory změní za běhu,
+// mobil by jinak dostal novou stránku ke starému serveru a zůstal bílý.
+async function guestPages() {
+  const all = (await readdir(ROOT, { recursive: true, withFileTypes: true })).filter(f => f.isFile()).map(f => path.join(f.parentPath, f.name));
+  return new Map(await Promise.all(all.map(async f => [f, await readFile(f)])));
+}
+async function sendPage(res, file, body) {
+  body ??= await readFile(file);
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
   res.end(body);
 }
@@ -183,7 +189,8 @@ server.listen(PORT, '127.0.0.1', async () => {
   store = openStore(process.env.WILLOWCUP_DATA || path.join(HERE, 'data'));
   guests = createGuests(store);
   try {
-    await guests.listen(GUEST_PORT, LAN ? '0.0.0.0' : '127.0.0.1', { media: sendFile, page: (res, p) => sendPage(res, path.join(ROOT, p)), notFound });
+    const pages = await guestPages();
+    await guests.listen(GUEST_PORT, LAN ? '0.0.0.0' : '127.0.0.1', { media: sendFile, page: (res, p) => { const f = path.join(ROOT, p); return pages.has(f) ? sendPage(res, f, pages.get(f)) : notFound(res); }, notFound });
   } catch (e) { guestErr = e.code === 'EADDRINUSE' ? `port ${GUEST_PORT} používá jiný program` : e.message; console.log('Sázky z mobilu neběží: ' + guestErr); }
   console.log(`ChristmasCup běží na ${URL_}\nToto okno nech otevřené. Ukončíš ho klávesami Ctrl+C.`);
   if (open) openBrowser();

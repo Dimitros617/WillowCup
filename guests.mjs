@@ -6,7 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import * as rules from './bets.mjs';
 
-const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/style.css', '/js/sazky.js': '/js/sazky.js', '/js/lib.js': '/js/lib.js', '/js/ikony.js': '/js/ikony.js' };
+const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/style.css', '/js/sazky.js': '/js/sazky.js', '/js/lib.js': '/js/lib.js', '/js/ikony.js': '/js/ikony.js', '/js/hokejista.js': '/js/hokejista.js' };
 const ASSETS = /^\/(fonts\/[\w-]+\.woff2|vendor\/[\w.-]+\.js)$/;
 const MAX_PLAYERS = 100;
 const clean = (x) => String(x ?? '').normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim();
@@ -71,12 +71,18 @@ export function createGuests(store) {
   const table = (d) => d.rows.map(({ name, won, lost, loans, net, balance, open, count }) => ({ name, won, lost, loans, net, balance, open, count }));
   const mine = (d, id) => { const r = d.rows.find(x => x.id === id); if (!r) throw Object.assign(oops('Zadej znovu svoji přezdívku.'), { code: 401 }); return r; };
 
+  // Sekundy, po které jde sázku ještě zrušit. Uzavřená vlastní sázka už platí.
+  function undoSeconds(d, id) {
+    const b = d.bets.find(x => x.id === id);
+    if (!b || d.customs.some(c => c.closed && rules.CUSTOM + c.id === b.market)) return 0;
+    return Math.ceil(rules.undoLeft(b, d.matches.get(b.match), d.verdicts, Date.now()) / 1000);
+  }
   function view(id) {
     const d = data(), m = d.m, me = id ? mine(d, id) : null;
     return {
       match: m && { home: team(d, m.homeId), away: team(d, m.awayId), sh: m.sh, sa: m.sa, clock: Math.ceil(clock(m)), period: m.period, periods: m.periods, tag: m.tag, running: !!m.running && !silent(m), over: !!m.over, pause: !!m.breakAfter, so: !!d.so },
       on: d.on, markets: open(d), table: table(d), min: rules.MIN, delay: rules.DELAY,
-      me: me && { name: me.name, balance: me.balance, loans: me.loans, won: me.won, lost: me.lost, net: me.net, open: me.open, broke: me.balance < rules.MIN, bets: me.bets.slice(-30).reverse().map(({ match, market, by, ...b }) => b) },
+      me: me && { name: me.name, balance: me.balance, loans: me.loans, won: me.won, lost: me.lost, net: me.net, open: me.open, broke: me.balance < rules.MIN, bets: me.bets.slice(-30).reverse().map(({ match, market, by, ...b }) => ({ ...b, undo: b.state === 'open' ? undoSeconds(d, b.id) : 0 })) },
     };
   }
   function join({ name }) {
@@ -99,8 +105,14 @@ export function createGuests(store) {
     snap = null;
     return view(id);
   }
+  function cancel(id, { bet }) {
+    const d = data(), b = mine(d, id).bets.find(x => x.id === bet);
+    if (!b || !undoSeconds(d, b.id)) throw oops('Tahle sázka už zrušit nejde.');
+    store.deleteBet(b.id); snap = null;
+    return view(id);
+  }
   function loan(id) {
-    if (mine(data(), id).balance >= rules.MIN) throw oops('Půjčka je jen pro ty, komu došly VrbCoiny.');
+    if (mine(data(), id).balance >= rules.MIN) throw oops('Další VrbCoiny dostaneš, až ti dojdou.');
     store.addLoan(id); snap = null;
     return view(id);
   }
@@ -119,7 +131,7 @@ export function createGuests(store) {
       let code = 200, out;
       try {
         const id = req.headers.authorization?.replace(/^Bearer /, '') || null;
-        const act = { 'GET /api/view': () => view(id), 'POST /api/join': async () => join(await body(req)), 'POST /api/bet': async () => bet(id, await body(req)), 'POST /api/loan': () => loan(id) }[`${req.method} ${path}`];
+        const act = { 'GET /api/view': () => view(id), 'POST /api/join': async () => join(await body(req)), 'POST /api/bet': async () => bet(id, await body(req)), 'POST /api/cancel': async () => cancel(id, await body(req)), 'POST /api/loan': () => loan(id) }[`${req.method} ${path}`];
         if (act) out = await act(); else { code = 404; out = { error: 'neznámý požadavek' }; }
       } catch (e) {
         code = e.code === 401 ? 401 : e.user ? 400 : 500; out = { error: e.user ? e.message : 'Něco se pokazilo, zkus to znovu.' };

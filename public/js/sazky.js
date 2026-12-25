@@ -1,6 +1,7 @@
 // Mobil hosta: skóre, kurzy, sázky a pořadí. Všechno počítá server.
 import { html, React, ReactDOM } from './lib.js';
 import { Ikona } from './ikony.js';
+import { Hokejista, HO, rekni } from './hokejista.js';
 
 const { useState, useEffect, useLayoutEffect, useRef } = React;
 const KEY = 'vrbcoin';
@@ -94,6 +95,21 @@ function Vysledek({ bets, balance, onClose }) {
   </div>`;
 }
 
+// Další VrbCoiny přiveze hokejista. Dotyk ho hned schová i umlčí.
+function Nadilka({ from, to, onClose }) {
+  useEffect(() => {
+    const talk = calm() ? 0 : 900; let stop = () => {};
+    const say = setTimeout(() => { stop = rekni(HO); }, talk), end = setTimeout(onClose, 6000);
+    return () => { clearTimeout(say); clearTimeout(end); stop(); };
+  }, []);
+  return html`<div class="vysledek nadilka" role="status" onPointerDown=${(e) => { e.currentTarget.style.opacity = 0; }} onPointerUp=${() => setTimeout(onClose, 60)} onPointerCancel=${onClose}>
+    <div class="bublina"><strong>Ho ho ho!</strong>Tady jsou další VrbCoiny!</div>
+    <div class="led"><div class="prijezd"><${Hokejista} /><div class="kupka">${[0, 1, 2, 3, 4, 5].map(i => html`<i key=${i}></i>`)}</div></div>
+      <div class="snih">${[0, 1, 2, 3, 4, 5, 6].map(i => html`<i key=${i} style=${{ '--x': -30 - i * 16 + 'px', '--y': -20 - (i * 37) % 60 + 'px' }}></i>`)}</div></div>
+    <div class="vysledek-stav">Máš <b><${Nabihani} from=${from} to=${to} wait=${1300} /></b> VrbCoinů</div>
+  </div>`;
+}
+
 function Tiket({ market, pick, from, me, min, delay, err, onBet, onClose }) {
   const card = useRef(null), cover = useRef(null);
   // Tiket vyroste z políčka, na které se ťuklo.
@@ -137,18 +153,20 @@ function Nabidka({ v, sel, onPick }) {
 }
 
 const STATE = { open: ['čeká', 'sede'], void: ['vráceno', 'sede'] };
-function Tikety({ me }) {
+function Tikety({ me, onCancel }) {
+  const [busy, setBusy] = useState(null);
+  const cancel = async (b) => { setBusy(b.id); await onCancel(b); setBusy(null); };
   if (!me.bets.length) return html`<p>Zatím nemáš žádnou sázku. Vyber si v záložce Sázet.</p>`;
-  return me.bets.map(b => html`<div class="radek" key=${b.id}><span>${b.label}<small>vsazeno ${num(b.stake)}, kurz ${kurz(b.odds)}${b.why ? ', ' + b.why : b.state === 'open' ? `, můžeš dostat ${num(b.win)}` : ''}</small></span><b class=${b.state === 'won' ? 'plus' : b.state === 'lost' ? 'minus' : 'sede'}>${b.state === 'won' ? '+' + num(b.win - b.stake) : b.state === 'lost' ? '−' + num(b.stake) : STATE[b.state][0]}</b></div>`);
+  return me.bets.map(b => html`<div class="radek" key=${b.id}><span>${b.label}<small>vsazeno ${num(b.stake)}, kurz ${kurz(b.odds)}${b.why ? ', ' + b.why : b.state === 'open' ? `, můžeš dostat ${num(b.win)}` : ''}</small>${b.undo ? html`<button class="zrusit" disabled=${busy === b.id} onClick=${() => cancel(b)}>Zrušit sázku <i>ještě ${b.undo} s</i></button>` : null}</span><b class=${b.state === 'won' ? 'plus' : b.state === 'lost' ? 'minus' : 'sede'}>${b.state === 'won' ? '+' + num(b.win - b.stake) : b.state === 'lost' ? '−' + num(b.stake) : STATE[b.state][0]}</b></div>`);
 }
 function Poradi({ v }) {
-  return html`<p>Rozhoduje, kolik jsi vyhrál/a minus kolik prohrál/a. Půjčky se nepočítají.</p>
-    ${v.table.map((r, i) => html`<div class=${'radek' + (r.name === v.me.name ? ' ja' : '')} key=${r.name}><span>${i + 1}. ${r.name}<small>vyhráno ${num(r.won)}, prohráno ${num(r.lost)}${r.loans ? `, půjčeno ${num(r.loans * 1000)}` : ''}</small></span><b class=${tone(r.net)}>${signed(r.net)}</b></div>`)}`;
+  return html`<p>Rozhoduje, kolik jsi vyhrál/a minus kolik prohrál/a. VrbCoiny přidané navíc se nepočítají.</p>
+    ${v.table.map((r, i) => html`<div class=${'radek' + (r.name === v.me.name ? ' ja' : '')} key=${r.name}><span>${i + 1}. ${r.name}<small>vyhráno ${num(r.won)}, prohráno ${num(r.lost)}${r.loans ? `, navíc ${num(r.loans * 1000)}` : ''}</small></span><b class=${tone(r.net)}>${signed(r.net)}</b></div>`)}`;
 }
 
 function App() {
   const [v, setV] = useState(null), [sel, setSel] = useState(null), [msg, setMsg] = useState(null), [off, setOff] = useState(null), [tab, setTab] = useState('sazet');
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(null), [gift, setGift] = useState(null);
   const wait = useRef(null), seq = useRef(0);
   const take = (x) => { seq.current++; setV(x); setOff(null); };
   const load = async () => {
@@ -183,12 +201,22 @@ function App() {
     <div class="obsah">
       ${off ? html`<div class="zprava" role="alert">${off}</div>` : null}
       ${msg && !pick ? html`<div class=${'zprava' + (msg.ok ? ' ok' : '')} role="status">${msg.text}</div>` : null}
-      ${me.broke ? html`<div class="pujcka"><p>Došly ti VrbCoiny. Půjč si dalších 1 000, na konci turnaje se odečtou.</p><button class="hl" onClick=${() => act('loan', {}, 'Máš půjčeno 1 000 VrbCoinů.')}>Půjčit si 1 000</button></div>` : null}
-      ${tab === 'sazet' ? html`<${Nabidka} v=${v} sel=${sel} onPick=${(s) => { setMsg(null); setSel(s); }} />` : tab === 'tikety' ? html`<${Tikety} me=${me} />` : html`<${Poradi} v=${v} />`}
+      ${me.broke ? html`<div class="pujcka"><p>Došly ti VrbCoiny. Dostaneš dalších 1 000, na konci turnaje se odečtou.</p><button class="hl" onClick=${async () => { const from = me.balance; if (await act('loan', {}, 'Máš dalších 1 000 VrbCoinů.')) setGift({ from, to: from + 1000 }); }}>Chci další VrbCoiny</button></div>` : null}
+      ${tab === 'sazet' ? html`<${Nabidka} v=${v} sel=${sel} onPick=${(s) => { setMsg(null); setSel(s); }} />` : tab === 'tikety' ? html`<${Tikety} me=${me} onCancel=${(b) => act('cancel', { bet: b.id }, `Sázka je zrušená, máš zpátky ${num(b.stake)} VrbCoinů.`)} />` : html`<${Poradi} v=${v} />`}
     </div>
     <nav class="dole">${[['sazet', 'Sázet'], ['tikety', 'Moje sázky' + (waiting ? ` (${waiting})` : '')], ['poradi', 'Pořadí']].map(([id, label]) => html`<button key=${id} class=${tab === id ? 'on' : ''} aria-current=${tab === id ? 'page' : null} onClick=${() => { setTab(id); scrollTo(0, 0); }}>${label}</button>`)}</nav>
     ${pick && !me.broke ? html`<${Tiket} key=${sel.market + sel.pick} market=${market} pick=${pick} from=${sel.from} me=${me} min=${v.min} delay=${v.delay} err=${off || (msg && !msg.ok && msg.text)} onClose=${close} onBet=${async (b) => { if (await act('bet', b, `Vsazeno ${num(b.stake)} VrbCoinů.`)) setSel(null); }} />` : null}
+    ${gift ? html`<${Nadilka} from=${gift.from} to=${gift.to} onClose=${() => setGift(null)} />` : null}
     ${result && result.on ? html`<${Vysledek} key=${result.no} bets=${result.bets} balance=${result.balance} onClose=${() => setResult(r => ({ ...r, on: false }))} />` : null}
   </div>`;
 }
-ReactDOM.createRoot(document.getElementById('app')).render(html`<${App} />`);
+// Chyba při kreslení nesmí nechat prázdnou obrazovku. Sázky jsou na serveru, obnovení nic neztratí.
+class Pojistka extends React.Component {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  render() {
+    return this.state.bad ? html`<div class="vstup"><h1>ChristmasCup</h1><p>Něco se pokazilo. Tvoje VrbCoiny i sázky jsou v pořádku.</p><button class="hl" onClick=${() => location.reload()}>Načíst znovu</button></div>` : this.props.children;
+  }
+}
+window.sazkyBezi = true;
+ReactDOM.createRoot(document.getElementById('app')).render(html`<${Pojistka}><${App} /></>`);

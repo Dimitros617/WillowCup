@@ -10,7 +10,16 @@
 <link rel="stylesheet" href="sazky.css">
 </head>
 <body>
-<div id="app"></div>
+<div id="app"><div class="vstup"><h1>ChristmasCup</h1><p>Načítám sázky…</p></div></div>
+<script>
+// Když se nějaký soubor nenačte, host uvidí proč a co s tím. Po spuštění appky se už nepoužije.
+addEventListener('error', function () {
+  var app = document.getElementById('app');
+  if (window.sazkyBezi || document.getElementById('znovu')) return;
+  app.innerHTML = '<div class="vstup"><h1>ChristmasCup</h1><p>Stránka se nenačetla celá. Zkus to znovu. Když to nepomůže, ať režie appku vypne a znovu spustí.</p><button class="hl" id="znovu">Načíst znovu</button></div>';
+  document.getElementById('znovu').onclick = function () { location.reload(); };
+}, true);
+</script>
 <script src="vendor/react.production.min.js"></script>
 <script src="vendor/react-dom.production.min.js"></script>
 <script type="module" src="js/sazky.js"></script>

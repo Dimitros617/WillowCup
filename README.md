@@ -43,12 +43,14 @@ Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V re
 
 Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezdívku. Dostane 1 000 VrbCoinů a sází na vítěze, třetiny, góly i přesný výsledek, nebo na věci kolem stolu: kdo se vymluví na hřiště, poleze pod stůl nebo rozlije pití. Je to jen hra, VrbCoiny nejdou koupit ani vyměnit za peníze.
 
+- **QR kód v rohu TV:** v záložce **Sázky** nastavíš **Pořád**, **Mimo hru** nebo **Vypnuto**.
 - **Kurzy** se mění podle skóre, zbývajícího času, dřívějších výsledků a sázek ostatních. Platí kurz z chvíle vsazení.
+- **Nechtěná sázka:** v **Moje sázky** jde do minuty zrušit a vrátí se celý vklad. Neplatí, když se mezitím stalo něco, co mění její šance.
 - **Pojistka 3 sekundy:** když se to, na co sázíš, stane hned po sázce, vklad se vrátí. V obýváku je to totiž vidět dřív, než to někdo zapíše.
 - **Perličky** (`P`): věci kolem stolu zapisuje režie, ťukne na tým a čas běží dál. Tyčky, šarvátky a zraněné figurky se berou z běžných tlačítek.
 - **Ruční rozhodnutí:** záložka **Sázky** ukazuje zábavné sázky, na které někdo čeká. Ťukni na to, co se stalo, nebo vklady vrať. Rozhodnutí jde vzít zpět.
 - **Vlastní sázka:** v záložce **Sázky** napiš otázku a 2 až 6 možností. Funguje i mimo zápas, sázení uzavřeš a výsledek rozhodneš ručně.
-- **Půjčka:** komu dojdou VrbCoiny, půjčí si dalších 1 000, kolikrát chce. Do výsledku se nepočítá, rozhoduje jen vyhráno minus prohráno.
+- **Chci další VrbCoiny:** komu dojdou, dostane tímhle tlačítkem dalších 1 000, kolikrát chce. Do výsledku se nepočítá, rozhoduje jen vyhráno minus prohráno.
 - **Vrácený zápis** (`Z`) opraví i výplaty. Zahozený zápas vrátí vklady.
 
 Při spuštění se `start.bat` zeptá na povolení portu 4180 ve firewallu Windows. Platí jen pro zařízení ve stejné síti a jen dokud je okno appky otevřené, pak se firewall sám vrátí do původního stavu. Když povolení odmítneš, appka jede bez mobilů. Mobily se dostanou jen k sázkám, režie zůstává na tomto počítači. Wi-Fi pro hosty často spojení mezi zařízeními blokuje, použij hlavní síť.

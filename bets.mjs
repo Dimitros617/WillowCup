@@ -2,7 +2,7 @@
 // dopočítá ze sázek a událostí zápasu. Vrácený gól tak sám opraví i výplaty.
 import { FUN } from './public/js/fun.js';
 
-export const START = 1000, LOAN = 1000, MIN = 10, DELAY = 3000;
+export const START = 1000, LOAN = 1000, MIN = 10, DELAY = 3000, UNDO = 60000;
 // Hezké kurzy místo setin. Zaokrouhluje se dolů, takže sázka na všechno nikdy jistě nevydělá.
 const STEPS = [1.05, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50];
 // Kdo dřív: sázka na příští událost, u které se zapisuje tým.
@@ -152,11 +152,21 @@ export function settle(b, m, verdicts = []) {
   if (v.at <= b.at + DELAY) return { state: 'void', why: 'rozhodlo se hned po sázce', by: v.id };
   return { state: v.pick === b.pick ? 'won' : 'lost', by: v.id };
 }
+// Mění tahle událost šance sázky?
+function touches(market) {
+  const [kind, arg] = market.split(':'), own = kind === 'race' ? RACE.map(r => r[0]) : kind === 'again' ? [arg] : [kind], third = kind === 'pw' || kind === 'gp';
+  return (e) => WHOLE.has(e.type) || own.includes(e.type) || (third && e.type === 'period');
+}
+// Kolik ms ještě jde nechtěnou sázku zrušit. Jen dokud se nic nezměnilo, jinak by šlo utéct z prohrávané.
+export function undoLeft(b, m, verdicts, now) {
+  if (settle(b, m, verdicts).state !== 'open') return 0;
+  if (m && (m.events || []).some(e => e.t > b.seen && touches(b.market)(e))) return 0;
+  return Math.max(0, b.at + UNDO - now);
+}
 function auto(b, m) {
   if (!m) return { state: 'void', why: 'zápas se zrušil' };
   const [kind, arg] = b.market.split(':'), events = m.events || [], from = b.at + DELAY;
-  const own = kind === 'race' ? RACE.map(r => r[0]) : kind === 'again' ? [arg] : [kind], third = kind === 'pw' || kind === 'gp';
-  const matters = (e) => WHOLE.has(e.type) || own.includes(e.type) || (third && e.type === 'period');
+  const matters = touches(b.market);
   if (events.some(e => matters(e) && e.t > b.seen && e.t <= from)) return { state: 'void', why: 'něco se stalo hned po sázce' };
   const open = { state: 'open' }, is = (won) => ({ state: won ? 'won' : 'lost' }), none = { state: 'void', why: 'v zápase už se to nestalo', undecided: true };
   const done = m.over || m.saved, tied = m.sh === m.sa, yes = b.pick === 'y', next = (f) => events.find(e => e.t > from && f(e));
@@ -170,7 +180,7 @@ function auto(b, m) {
     case 'so': return events.some(e => e.type === 'soStart') ? is(yes) : final(() => !yes);
     case 'total': { const over = goals(m).length > Number(b.pick.slice(1)); return over || done ? is(over === (b.pick[0] === 'o')) : open; }
     case 'both': { const all = new Set(goals(m).map(e => e.side)).size === 2; return all || done ? is(all === yes) : open; }
-    case 'race': { const e = next(x => own.includes(x.type)); return e ? is(e.type === b.pick) : done ? none : open; }
+    case 'race': { const e = next(x => RACE.some(r => r[0] === x.type)); return e ? is(e.type === b.pick) : done ? none : open; }
     case 'again': { const e = next(x => x.type === arg); return e || done ? is(!!e === yes) : open; }
     case 'gp': case 'pw': {
       const p = Number(arg), ended = done || m.period > p || (m.period === p && m.breakAfter);
