@@ -242,7 +242,7 @@ class App extends React.Component {
     const m = this.state.match; if (!m || m.over) return;
     m.running = !m.running;
     if (m.running) {
-      this.sound.dropWaiting(); this.lastT = Date.now(); this.setState({ countdown: null });
+      this.sound.cancelGoal(); this.sound.dropWaiting(); this.lastT = Date.now(); this.setState({ countdown: null });
       if (this.program.busy) this.program.live(); // hraje se, TV musí ukazovat hru
     } else this.sound.dj();
     this.persist(); this.forceUpdate();

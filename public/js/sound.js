@@ -98,7 +98,7 @@ export class Sound {
     const id = 'yt-music-' + s.video;
     return !this.offline() && !this.broken.has(id) && this.app.screenOn() ? { id, name: s.name, yt: s.video } : null;
   }
-  // Zrušený gól umlčí i svoji píseň.
+  // Zrušený gól i nové rozehrání umlčí gólovou píseň. Hudba z playlistu dohraje.
   cancelGoal() { this.goalNo = (this.goalNo || 0) + 1; if (this.role !== 'next') this.stopMusic(); }
   buzzer() { this.tone('square', [185, 233], [], 0.45, 1.4); }
   // Fanfára pro vítěze: krátké dechové tóny a dlouhý akord.
