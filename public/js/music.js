@@ -75,23 +75,26 @@ async function render(track) {
     n.connect(f).connect(g); g.connect(out); g.connect(hall); n.start(t + dt, dt * 9); n.stop(t + dt + 0.13);
   });
 
-  for (let p = 0; p < passes; p++) {
+  const playBar = (p, i) => {
     const up = track.drums ? 0 : p; // každé opakování o půltón výš, jako na stadionu
-    tune.forEach((bar, i) => {
-      let t = (p * tune.length + i) * track.bar * beat;
-      const start = t, c = chords[i];
-      for (const { n, d: len } of bar) {
-        if (n === 'x') { kick(t); clap(t, 0.5); } else if (n !== '-') { tone(midi(n) + 12 + up, t, len * beat * 0.92, 0.16); tone(midi(n) + up, t, len * beat * 0.92, 0.1); }
-        t += len * beat;
-      }
-      if (track.drums) { if (p % 2) for (let b = 0; b < track.bar; b++) kick(start + b * beat, 0.4); return; }
-      const root = midi(c[0].toLowerCase() + '3') + up, chord = [0, c.endsWith('m') ? 3 : 4, 7];
-      for (let b = 0; b < track.bar; b++) {
-        const at = start + b * beat;
-        if (b % 2 === 0) { tone(root - 12 + (b % 4 === 2 ? -5 : 0), at, beat * 0.8, 0.3, 'triangle'); kick(at, 0.5); }
-        else { chord.forEach(x => tone(root + x, at, beat * 0.35, 0.07)); clap(at, 0.3); }
-      }
-    });
+    const start = (p * tune.length + i) * track.bar * beat, c = chords[i];
+    let t = start;
+    for (const { n, d: len } of tune[i]) {
+      if (n === 'x') { kick(t); clap(t, 0.5); } else if (n !== '-') { tone(midi(n) + 12 + up, t, len * beat * 0.92, 0.16); tone(midi(n) + up, t, len * beat * 0.92, 0.1); }
+      t += len * beat;
+    }
+    if (track.drums) { if (p % 2) for (let b = 0; b < track.bar; b++) kick(start + b * beat, 0.4); return; }
+    const root = midi(c[0].toLowerCase() + '3') + up, chord = [0, c.endsWith('m') ? 3 : 4, 7];
+    for (let b = 0; b < track.bar; b++) {
+      const at = start + b * beat;
+      if (b % 2 === 0) { tone(root - 12 + (b % 4 === 2 ? -5 : 0), at, beat * 0.8, 0.3, 'triangle'); kick(at, 0.5); }
+      else { chord.forEach(x => tone(root + x, at, beat * 0.35, 0.07)); clap(at, 0.3); }
+    }
+  };
+  // Noty se přidávají po taktech těsně předem. Všechny najednou by výrobu mnohonásobně zpomalily.
+  playBar(0, 0);
+  for (let n = 1; n < passes * tune.length; n++) {
+    ac.suspend(n * track.bar * beat - 0.05).then(() => { playBar(Math.floor(n / tune.length), n % tune.length); ac.resume(); });
   }
   return wav(await ac.startRendering());
 }
@@ -111,8 +114,18 @@ function wav(buf) {
 }
 
 const urls = new Map(); // zahraje se jednou, pak už se jen přehrává
+const ready = new Set();
 export function trackUrl(track) {
   if (track.url) return track.url;
-  if (!urls.has(track.id)) urls.set(track.id, render(track).then(b => URL.createObjectURL(b)));
+  if (!urls.has(track.id)) {
+    const p = render(track).then(b => { ready.add(track.id); return URL.createObjectURL(b); });
+    p.catch(() => urls.delete(track.id)); // příště se to zkusí znovu
+    urls.set(track.id, p);
+  }
   return urls.get(track.id);
+}
+export const isReady = (track) => !!(track.url || track.yt) || ready.has(track.id);
+// Výroba skladby trvá i několik sekund, proto se po otevření režie připraví jedna po druhé.
+export async function prepareTracks() {
+  for (const t of TRACKS) try { await trackUrl(t); } catch (e) {}
 }

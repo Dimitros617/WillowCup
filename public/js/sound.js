@@ -1,5 +1,5 @@
 // Hudba, siréna, zvuk přechodu a hlas komentátora.
-import { trackUrl } from './music.js';
+import { trackUrl, isReady, prepareTracks } from './music.js';
 
 export class Sound {
   constructor(app) {
@@ -9,6 +9,7 @@ export class Sound {
     this.speaking = false;
     this.broken = new Set();
     this.music.onended = () => this.ended();
+    prepareTracks();
   }
 
   ended() {
@@ -100,7 +101,8 @@ export class Sound {
   }
   playRandom() {
     const ts = this.app.allTracks().filter(t => !this.broken.has(t.id) && (!t.yt || this.app.screenOn())); if (!ts.length) return;
-    const pool = ts.length > 1 ? ts.filter(t => t.id !== this.last) : ts;
+    const next = ts.length > 1 ? ts.filter(t => t.id !== this.last) : ts;
+    const now = next.filter(isReady), pool = now.length ? now : next; // připravená skladba začne hned
     this.play(pool[Math.floor(Math.random() * pool.length)]);
   }
   stopMusic() {
