@@ -7,6 +7,7 @@ import { Sound } from './sound.js';
 import { Program } from './program.js';
 import { Panel } from './panel.js';
 import { Stage } from './stage.js';
+import { abbrOf, canRename } from './teams.js';
 
 const PALETTE = ['#E5484D', '#3E7BFA', '#2EBD85', '#EAB308', '#A855F7', '#F97316', '#14B8A6', '#EC4899', '#94A3B8'];
 const TAGS = ['Skupina', 'Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'];
@@ -37,7 +38,7 @@ class App extends React.Component {
       setup: saved.setup || { homeId: 't1', awayId: 't2', tag: 'Skupina', periods: '3', min: '5' },
       history: boot.matches, clips: boot.clips,
       match, so: live.so || null, postMatch: live.postMatch || null, lastGoal: live.lastGoal || null,
-      tab: 'zapas', help: false, armed: null, toast: match ? 'Pokračujeme v rozehraném zápase' : null, notice: null, saveErr: null, aiErr: null, ttsErr: null,
+      tab: 'zapas', help: false, edit: null, armed: null, toast: match ? 'Pokračujeme v rozehraném zápase' : null, notice: null, saveErr: null, aiErr: null, ttsErr: null,
       tvDoc: null, tvRoot: null,
       stream: null, camErr: null, cams: [], outs: [], outErr: null,
       commentary: { text: 'Vítejte u živého přenosu turnaje ChristmasCup!' }, goalFlash: null,
@@ -113,12 +114,13 @@ class App extends React.Component {
       'v': () => this.playSummary(), 't': () => this.program.table(), 'r': () => this.randomAd(), 'm': () => this.sound.toggleMusic(),
       'escape': () => this.back(), '?': () => this.setState({ help: !this.state.help }),
     }[k];
-    if (!act) return;
+    if (!act || (this.state.edit && k !== 'escape')) return; // v editoru týmu zkratky neplatí
     e.preventDefault();
     if (!e.repeat) act();
   }
   back() {
-    if (this.state.help) this.setState({ help: false });
+    if (this.state.edit) this.setState({ edit: null });
+    else if (this.state.help) this.setState({ help: false });
     else if (this.state.countdown) this.setState({ countdown: null });
     else if (this.program.busy) this.program.live();
   }
@@ -218,15 +220,30 @@ class App extends React.Component {
   // ---------- zápas ----------
   tName(id) { const t = this.state.teams.find(t => t.id === id); return t ? t.name : '?'; }
   tColor(id) { const t = this.state.teams.find(t => t.id === id); return t ? t.color : '#94A3B8'; }
-  // Zápas doplněný o jména a barvy, jak právě platí.
+  tLogo(id) { const t = this.state.teams.find(t => t.id === id); return t ? t.logo : null; }
+  setTeam(id, patch) { this.put({ teams: this.state.teams.map(t => t.id === id ? { ...t, ...patch } : t) }); }
+  editTeam(id) { this.setState({ edit: { id, busy: false, err: null }, armed: null }); }
+  // Logo se stáhne do databáze, takže na TV funguje i bez internetu.
+  async setLogo(url, patch = {}) {
+    const edit = { id: this.state.edit.id, busy: true, err: null };
+    const mine = () => this.state.edit === edit;
+    this.setState({ edit });
+    try {
+      const logo = await store.saveLogo(url);
+      if (!mine()) return; // mezitím se editor zavřel nebo se vybralo jiné logo
+      this.setTeam(edit.id, { ...patch, logo });
+      this.setState({ edit: { ...edit, busy: false } });
+    } catch (e) { if (mine()) this.setState({ edit: { ...edit, busy: false, err: 'Logo se nepodařilo stáhnout: ' + e.message + '.' } }); }
+  }
+  // Zápas doplněný o jména, barvy a loga, jak právě platí.
   rec(m) {
-    const team = (id, name, color) => this.state.teams.some(t => t.id === id) ? [this.tName(id), this.tColor(id)] : [name || '?', color || '#94A3B8'];
-    const [homeName, homeColor] = team(m.homeId, m.homeName, m.homeColor), [awayName, awayColor] = team(m.awayId, m.awayName, m.awayColor);
-    return { ...m, homeName, homeColor, awayName, awayColor };
+    const team = (id, name, color, logo) => this.state.teams.some(t => t.id === id) ? [this.tName(id), this.tColor(id), this.tLogo(id)] : [name || '?', color || '#94A3B8', logo];
+    const [homeName, homeColor, homeLogo] = team(m.homeId, m.homeName, m.homeColor, m.homeLogo), [awayName, awayColor, awayLogo] = team(m.awayId, m.awayName, m.awayColor, m.awayLogo);
+    return { ...m, homeName, homeColor, homeLogo, awayName, awayColor, awayLogo };
   }
   matchCard(title, score) {
     const r = this.rec(this.state.match);
-    return { title, sub: r.tag, h: { name: r.homeName, color: r.homeColor }, a: { name: r.awayName, color: r.awayColor }, score: score ? r.sh + ' : ' + r.sa : 'VS' };
+    return { title, sub: r.tag, h: { name: r.homeName, color: r.homeColor, logo: r.homeLogo }, a: { name: r.awayName, color: r.awayColor, logo: r.awayLogo }, score: score ? r.sh + ' : ' + r.sa : 'VS' };
   }
   startMatch() {
     const su = this.state.setup;
@@ -282,7 +299,7 @@ class App extends React.Component {
     clearTimeout(this.goalTO);
     this.setState({
       countdown: null,
-      goalFlash: { name, color: this.tColor(side === 'h' ? m.homeId : m.awayId), line: this.tName(m.homeId) + '\u2003' + m.sh + ' : ' + m.sa + '\u2003' + this.tName(m.awayId) },
+      goalFlash: { name, logo: this.tLogo(side === 'h' ? m.homeId : m.awayId), color: this.tColor(side === 'h' ? m.homeId : m.awayId), line: this.tName(m.homeId) + '\u2003' + m.sh + ' : ' + m.sa + '\u2003' + this.tName(m.awayId) },
       lastGoal: { line: name + ' · ' + this.fmt(m.clock) + ' (' + m.period + '. tř.)' },
     }, () => this.persist());
     this.goalTO = setTimeout(() => this.setState({ goalFlash: null }), 4600);
@@ -465,7 +482,7 @@ class App extends React.Component {
     const st = this.state; const m = st.match; const so = st.so;
     const { program, sound, camera } = this;
     const hn = m ? this.tName(m.homeId) : '', an = m ? this.tName(m.awayId) : '';
-    const abbr = (n) => (n || '???').replace(/\s/g, '').slice(0, 3).toUpperCase();
+    const edited = st.edit && st.teams.find(t => t.id === st.edit.id);
     const pref = (k, parse = x => x) => (e) => this.put({ [k]: parse(e.target.value) });
     const flip = (k) => () => this.put({ [k]: !st[k] });
     const setKey = (k) => (e) => this.setState({ [k]: e.target.value, ttsErr: null }, () => store.saveKeys({ oaiKey: this.state.oaiKey, elKey: this.state.elKey }));
@@ -506,7 +523,7 @@ class App extends React.Component {
       onCloseNotice: () => this.setState({ notice: null }),
       onStartCam: () => camera.start(),
       tvOn: !!st.tvDoc, onOpenTv: () => this.openTv(),
-      bugOn: !!m, homeAbbr: abbr(hn), awayAbbr: abbr(an), homeName: hn, awayName: an,
+      bugOn: !!m, homeAbbr: abbrOf(hn), awayAbbr: abbrOf(an), homeLogo: m && this.tLogo(m.homeId), awayLogo: m && this.tLogo(m.awayId), homeName: hn, awayName: an,
       homeColor: m ? this.tColor(m.homeId) : '#94A3B8', awayColor: m ? this.tColor(m.awayId) : '#94A3B8',
       scoreH: m ? m.sh : 0, scoreA: m ? m.sa : 0,
       clockDisplay: m ? this.fmt(m.clock) : '00:00', periodDisplay: m ? (m.period + '/' + m.periods + ' TŘETINA') : '', statusChip,
@@ -517,7 +534,7 @@ class App extends React.Component {
       replayOn: !!st.replay, replayBadge: (st.reel ? 'SOUHRN' : 'REPLAY') + (st.replay && st.replay.slow ? ' · ZPOMALENĚ' : ''),
       intermissionOn: st.intermission,
       countdown: st.countdown ? Math.max(1, Math.ceil((st.countdown.at - Date.now()) / 1000)) : 0,
-      standRows: this.standings().map((r, i) => ({ pos: i + 1, name: r.name, color: r.color, z: r.z, v: r.v, r: r.r, p: r.p, sk: r.gf + ':' + r.ga, b: r.b })),
+      standRows: this.standings().map((r, i) => ({ pos: i + 1, name: r.name, color: r.color, logo: r.logo, z: r.z, v: r.v, r: r.r, p: r.p, sk: r.gf + ':' + r.ga, b: r.b })),
       lastResultLine: lastH ? ('Poslední zápas: ' + this.tName(lastH.homeId) + ' ' + lastH.sh + ':' + lastH.sa + ' ' + this.tName(lastH.awayId) + (lastH.so ? ' po nájezdech' : '')) : '',
       // ovládání programu
       onAir: st.reel ? 'SOUHRN' + (st.reel.of ? ' ' + Math.max(1, st.reel.n) + '/' + st.reel.of : '') : st.replay ? 'REPLAY' : st.ad ? 'REKLAMA' : st.intermission ? 'TABULKA' : st.card ? 'TITULEK' : '',
@@ -553,28 +570,23 @@ class App extends React.Component {
       postLine: st.postMatch ? (r => r.homeName + ' ' + r.sh + ' : ' + r.sa + ' ' + r.awayName)(this.rec(st.postMatch)) : '',
       evLogOn: evSrc.length > 0, evRows: [...evSrc].reverse().map(e => ({ when: e.period + '. tř. ' + e.clock, label: e.label })),
       // turnaj
-      teamRows: st.teams.map(t => ({
-        name: t.name, color: t.color,
-        onName: (e) => {
-          const teams = st.teams.map(x => x.id === t.id ? { ...x, name: e.target.value } : x);
-          this.setState({ teams }, () => this.persist());
-        },
-        onColor: () => {
-          const i = PALETTE.indexOf(t.color);
-          const c = PALETTE[(i + 1) % PALETTE.length];
-          const teams = st.teams.map(x => x.id === t.id ? { ...x, color: c } : x);
-          this.setState({ teams }, () => this.persist());
-        },
-        onDel: () => {
-          if (st.teams.length <= 2) return;
-          this.setState({ teams: st.teams.filter(x => x.id !== t.id) }, () => this.persist());
-        },
-      })),
+      teamRows: st.teams.map(t => ({ id: t.id, name: t.name, color: t.color, logo: t.logo, onName: (e) => this.setTeam(t.id, { name: e.target.value }), onEdit: () => this.editTeam(t.id) })),
       onAddTeam: () => {
         const id = 'tm' + Date.now();
-        const color = PALETTE[st.teams.length % PALETTE.length];
-        this.setState({ teams: [...st.teams, { id, name: 'Nový tým', color }] }, () => this.persist());
+        this.put({ teams: [...st.teams, { id, name: 'Nový tým', color: PALETTE[st.teams.length % PALETTE.length] }] });
+        this.editTeam(id);
       },
+      edit: edited ? {
+        ...edited, busy: st.edit.busy, err: st.edit.err, palette: PALETTE,
+        onClose: () => this.setState({ edit: null }),
+        onName: (e) => this.setTeam(edited.id, { name: e.target.value }),
+        onColor: (color) => this.setTeam(edited.id, { color }),
+        onPick: (c) => this.setLogo(c.logo, { color: c.color, ...(canRename(edited.name) ? { name: c.name } : {}) }),
+        onUrl: (url) => this.setLogo(url),
+        onNoLogo: () => this.setTeam(edited.id, { logo: null }),
+        delLabel: st.armed === 'team' ? 'Opravdu smazat?' : 'Smazat tým', canDel: st.teams.length > 2 && !(m && [m.homeId, m.awayId].includes(edited.id)),
+        onDel: () => this.confirm('team', () => this.put({ teams: this.state.teams.filter(x => x.id !== edited.id), edit: null })),
+      } : null,
       onToggleIntermission: () => program.table(), intermissionBtnLabel: st.intermission ? 'Skrýt tabulku z TV' : 'Ukázat tabulku na TV',
       bracketRows: bracket,
       statRows: rules.playerStats(st.teams, st.history, m),

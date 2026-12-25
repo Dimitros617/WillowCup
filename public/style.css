@@ -107,6 +107,33 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .napoveda kbd{font-size:14px;padding:4px 9px;background:#22334A;opacity:1;}
 .napoveda p{margin:16px 0 0;color:#8FA3BC;font-size:14px;}
 
+/* Týmy a loga */
+.logo-tymu{display:inline-grid;place-items:center;flex-shrink:0;background:#F2F6FB;overflow:hidden;vertical-align:middle;}
+.logo-tymu img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;}
+.tym{display:flex;align-items:center;gap:8px;}
+.tym input,.editor input:not([type=color]){flex:1;min-width:0;min-height:48px;padding:0 12px;border-radius:8px;border:1px solid #2A3E58;background:#0F1B2A;color:#E8EEF6;font-size:16px;}
+.tym-znak{width:48px;height:48px;flex:0 0 48px;padding:0;border-radius:10px;border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;cursor:pointer;}
+.tym-znak.velky{width:88px;height:88px;flex-basis:88px;cursor:default;}
+.napoveda>.editor{width:min(920px,94vw);max-width:none;height:min(760px,94vh);display:flex;flex-direction:column;gap:12px;padding:20px;}
+.editor-hlava{display:flex;align-items:center;gap:14px;}
+.editor .editor-hlava input{min-height:60px;font-size:24px;font-weight:700;}
+.editor h3{margin:0;font-size:14px;color:#9FB1C6;}
+.barvy{display:flex;flex-wrap:wrap;gap:8px;}
+.barvy>button{width:48px;height:48px;border-radius:10px;border:2px solid transparent;cursor:pointer;}
+.barvy>.on{border-color:#FFF;box-shadow:0 0 0 2px #0A1524 inset;}
+.vlastni{display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;height:48px;border-radius:10px;border:1px solid #2A3E58;font-weight:600;cursor:pointer;}
+.vlastni input{width:44px;height:36px;padding:0;border:none;background:none;cursor:pointer;}
+.editor .rada .b{flex:0 0 auto;min-height:48px;padding:0 16px;text-decoration:none;}
+.katalog-hlava .b.on{background:#D9A441;color:#0A1524;}
+.chyba{color:#FFC2C5;background:#3A161C;padding:10px 14px;border-radius:8px;font-size:14px;}
+.katalog{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));grid-auto-rows:max-content;gap:8px;}
+.katalog button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 6px;border-radius:10px;border:1px solid #2A3E58;background:#16263A;color:#E8EEF6;font-weight:600;font-size:13px;line-height:1.2;cursor:pointer;}
+.katalog button:active{border-color:#D9A441;}
+.katalog .logo-tymu{width:76px;height:64px;padding:5px;border-radius:8px;}
+.katalog p{grid-column:1/-1;color:#8FA3BC;}
+.gol-b .logo-tymu{display:grid;margin:0 auto 10px;}
+.karta-tymy .logo-tymu{display:grid;margin:0 auto 22px;box-shadow:0 14px 50px rgba(0,0,0,.45);}
+
 /* Přechod: pás přijede, podrží a odjede. Délka 420 ms je i v program.js (WIPE_MS). */
 .predel{position:absolute;inset:0;z-index:12;overflow:hidden;}
 .pas{position:absolute;top:-10%;bottom:-10%;left:-20%;width:140%;transform:skewX(-14deg);}
@@ -148,7 +175,7 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 /* Gól */
 .gol{position:absolute;inset:0;z-index:5;display:grid;place-items:center;pointer-events:none;overflow:hidden;animation:golPryc .4s 4.2s both;}
 .gol-pas{position:absolute;left:-10%;right:-10%;height:380px;transform:skewY(-4deg);border-block:10px solid #F4D998;box-shadow:0 0 90px rgba(0,0,0,.6);animation:golPas .5s cubic-bezier(.2,.8,.2,1) both;}
-.gol-text{position:relative;text-align:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;color:#FFF;text-shadow:0 5px 24px rgba(0,0,0,.75);animation:golText .5s .25s cubic-bezier(.2,1.6,.4,1) both;}
+.gol-text{position:relative;display:flex;align-items:center;gap:56px;text-align:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;color:#FFF;text-shadow:0 5px 24px rgba(0,0,0,.75);animation:golText .5s .25s cubic-bezier(.2,1.6,.4,1) both;}
 .gol-nadpis{font-style:italic;font-size:176px;line-height:.95;letter-spacing:6px;}
 .gol-tym{font-size:64px;}
 .gol-stav{font-size:38px;font-weight:600;}

@@ -8,7 +8,7 @@ export function fmtClock(s) {
 // Tabulka skupiny: výhra 2 body, remíza 1. Play-off zápasy se nepočítají.
 export function standings(teams, history) {
   const t = {};
-  teams.forEach(x => { t[x.id] = { id: x.id, name: x.name, color: x.color, z: 0, v: 0, r: 0, p: 0, gf: 0, ga: 0, b: 0 }; });
+  teams.forEach(x => { t[x.id] = { id: x.id, name: x.name, color: x.color, logo: x.logo, z: 0, v: 0, r: 0, p: 0, gf: 0, ga: 0, b: 0 }; });
   history.filter(h => h.tag === 'Skupina').forEach(h => {
     const A = t[h.homeId], B = t[h.awayId]; if (!A || !B) return;
     A.z++; B.z++; A.gf += h.sh; A.ga += h.sa; B.gf += h.sa; B.ga += h.sh;
@@ -21,7 +21,7 @@ export function standings(teams, history) {
 
 export function playerStats(teams, history, match) {
   const s = {};
-  teams.forEach(x => { s[x.id] = { name: x.name, color: x.color, z: 0, v: 0, g: 0 }; });
+  teams.forEach(x => { s[x.id] = { name: x.name, color: x.color, logo: x.logo, z: 0, v: 0, g: 0 }; });
   history.forEach(h => {
     if (s[h.homeId]) { s[h.homeId].z++; s[h.homeId].g += h.sh; if (h.sh > h.sa) s[h.homeId].v++; }
     if (s[h.awayId]) { s[h.awayId].z++; s[h.awayId].g += h.sa; if (h.sa > h.sh) s[h.awayId].v++; }

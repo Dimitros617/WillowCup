@@ -5,6 +5,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { createReadStream, existsSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -18,6 +19,7 @@ if (major < 22 || (major === 22 && minor < 13)) {
 process.removeAllListeners('warning');
 const { openStore } = await import('./db.mjs');
 const { askClaude } = await import('./ai.mjs');
+const { fetchLogo } = await import('./logo.mjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, 'public');
@@ -62,6 +64,12 @@ async function api(req, url) {
       return store.saveMedia(id, q.get('kind') === 'ad' ? 'ad' : 'music', String(q.get('name')), type, req);
     }
     case 'DELETE media/id': store.deleteMedia(id); return {};
+    case 'POST logos': {
+      const { body, type } = await fetchLogo((await readJson(req)).url);
+      // Stejný obrázek se uloží jen jednou.
+      const logo = 'logo-' + createHash('sha256').update(body).digest('hex').slice(0, 24);
+      return store.saveMedia(logo, 'logo', 'logo', type, [body]);
+    }
     case 'POST ai': return { text: await askClaude(await readJson(req)) };
     case 'DELETE tournament': store.resetTournament(); return {};
   }
@@ -78,6 +86,8 @@ async function sendFile(req, res, id) {
   if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); res.end(); return; }
   res.writeHead(m ? 206 : 200, {
     'Content-Type': type, 'Content-Length': end - start + 1, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff',
+    // SVG z internetu může obsahovat skript, takhle se nikdy nespustí.
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     ...(m ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}),
   });
   // Přehrávač spojení běžně ukončí dřív, to není chyba.

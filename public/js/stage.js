@@ -18,13 +18,19 @@ export function LiveVideo({ stream, style }) {
   return html`<video ref=${ref} autoPlay playsInline muted style=${style}></video>`;
 }
 
+// Logo na světlé dlaždici, aby bylo vidět na každé barvě. Bez loga jen barva týmu.
+export function Logo({ id, color, size }) {
+  return id ? html`<span class="logo-tymu" style=${{ width: size, height: size, borderRadius: Math.max(4, size / 8), padding: Math.max(2, size / 14) }}><img src=${'/files/' + id} alt="" /></span>`
+    : color ? html`<div style=${{ width: 7, height: Math.min(26, size), borderRadius: 2, flexShrink: 0, background: color }}></div>` : null;
+}
+
 // Celoplošný titulek se dvěma týmy: začátek zápasu, třetiny a souhrn.
 function Card({ c }) {
   return html`<div class="karta-tv">
     <div class="karta-pul leva" style=${css(`background:linear-gradient(100deg,${c.h.color},#0A1524 85%);`)}></div>
     <div class="karta-pul prava" style=${css(`background:linear-gradient(260deg,${c.a.color},#0A1524 85%);`)}></div>
     <div class="karta-titul">${c.title}</div>
-    <div class="karta-tymy"><div>${c.h.name}</div><b>${c.score}</b><div>${c.a.name}</div></div>
+    <div class="karta-tymy"><div><${Logo} id=${c.h.logo} size=${220} />${c.h.name}</div><b>${c.score}</b><div><${Logo} id=${c.a.logo} size=${220} />${c.a.name}</div></div>
     <div class="karta-pod">${c.sub}</div>
   </div>`;
 }
@@ -57,14 +63,14 @@ export function Stage({ v, main }) {
   <div style=${css(`position:absolute;top:18px;left:18px;z-index:3;display:flex;align-items:stretch;height:56px;border-radius:6px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.55);font-family:'Barlow Condensed',sans-serif;animation:wcSlideUp .4s ease;`)}>
     <div style=${css(`width:56px;display:flex;align-items:center;justify-content:center;background:#D9A441;color:#0A1524;font-style:italic;font-weight:700;font-size:24px;letter-spacing:1px;`)}>CC</div>
     <div style=${css(`display:flex;align-items:center;gap:10px;padding:0 16px;background:#0E1D30;`)}>
-      <div style=${css(`width:7px;height:26px;border-radius:2px;background:${v.homeColor};`)}></div>
+      <${Logo} id=${v.homeLogo} color=${v.homeColor} size=${42} />
       <div style=${css(`font-weight:600;font-size:24px;letter-spacing:1px;color:#DDE7F2;`)}>${v.homeAbbr}</div>
       <div style=${css(`font-weight:700;font-size:32px;color:#FFFFFF;min-width:24px;text-align:center;`)}><span class="cislo" key=${v.scoreH}>${v.scoreH}</span></div>
     </div>
     <div style=${css(`display:flex;align-items:center;gap:10px;padding:0 16px;background:#0E1D30;border-left:1px solid #1C2E44;`)}>
       <div style=${css(`font-weight:700;font-size:32px;color:#FFFFFF;min-width:24px;text-align:center;`)}><span class="cislo" key=${v.scoreA}>${v.scoreA}</span></div>
       <div style=${css(`font-weight:600;font-size:24px;letter-spacing:1px;color:#DDE7F2;`)}>${v.awayAbbr}</div>
-      <div style=${css(`width:7px;height:26px;border-radius:2px;background:${v.awayColor};`)}></div>
+      <${Logo} id=${v.awayLogo} color=${v.awayColor} size=${42} />
     </div>
     <div style=${css(`display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 16px;background:#071120;border-left:1px solid #1C2E44;min-width:86px;`)}>
       <div style=${css(`font-weight:700;font-size:26px;color:#F2F6FB;line-height:1;font-variant-numeric:tabular-nums;`)}>${v.clockDisplay}</div>
@@ -80,9 +86,12 @@ export function Stage({ v, main }) {
       <div class="gol" key=${v.goal.line}>
         <div class="gol-pas" style=${css(`background:${v.goal.color};`)}></div>
         <div class="gol-text">
+          <${Logo} id=${v.goal.logo} size=${250} />
+          <div>
           <div class="gol-nadpis">GÓÓÓL!</div>
           <div class="gol-tym">${v.goal.name}</div>
           <div class="gol-stav">${v.goal.line}</div>
+          </div>
         </div>
       </div>
     ` : null}
@@ -130,7 +139,7 @@ export function Stage({ v, main }) {
       ${v.standRows.map((s, i) => html`<${Fragment} key=${i}>
         <div style=${css(`display:grid;grid-template-columns:44px 1fr 52px 52px 52px 52px 90px 60px;align-items:center;padding:10px 18px;background:rgba(14,29,48,.75);border-top:1px solid #14243A;font-family:'Barlow Condensed',sans-serif;font-size:22px;`)}>
           <div style=${css(`color:#7E93AC;font-weight:600;`)}>${s.pos}</div>
-          <div style=${css(`display:flex;align-items:center;gap:10px;`)}><div style=${css(`width:7px;height:18px;border-radius:2px;background:${s.color};`)}></div><div style=${css(`font-weight:600;color:#EDF3FA;`)}>${s.name}</div></div>
+          <div style=${css(`display:flex;align-items:center;gap:10px;`)}><${Logo} id=${s.logo} color=${s.color} size=${34} /><div style=${css(`font-weight:600;color:#EDF3FA;`)}>${s.name}</div></div>
           <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.z}</div>
           <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.v}</div>
           <div style=${css(`text-align:center;color:#B9C8DA;`)}>${s.r}</div>

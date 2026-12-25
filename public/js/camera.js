@@ -94,7 +94,8 @@ export class Camera {
   // ---------- záběry ----------
   marks() { return [...this.jobs.values()].map(j => ({ from: j.t - 9000, to: j.t + AFTER })); }
   saveEvent(ev, matchId) {
-    if (!WEIGHT[ev.type] || !this.app.state.stream) return;
+    if (!WEIGHT[ev.type]) return;
+    if (!this.app.state.stream) { this.app.toast('Kamera neběží, záběr se neuložil'); return; }
     const job = { t: ev.t };
     job.done = this.store(ev, matchId, job).catch(e => {
       this.app.setState({ notice: 'Záběr „' + ev.label + '“ se nepodařilo uložit: ' + e.message });

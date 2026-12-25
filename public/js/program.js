@@ -158,7 +158,7 @@ export class Program {
   async summary(rec, scope, prepared) {
     const run = this.start();
     const { app } = this, { sound } = app;
-    const base = { h: { name: rec.homeName, color: rec.homeColor }, a: { name: rec.awayName, color: rec.awayColor }, score: rec.sh + ' : ' + rec.sa };
+    const base = { h: { name: rec.homeName, color: rec.homeColor, logo: rec.homeLogo }, a: { name: rec.awayName, color: rec.awayColor, logo: rec.awayLogo }, score: rec.sh + ' : ' + rec.sa };
     const title = scope.scope === 'match' ? 'SOUHRN ZÁPASU' : 'SOUHRN ' + scope.period + '. TŘETINY';
     // Titulek naskočí hned a překryje čekání na texty.
     const ready = prepared || this.prepare(rec, scope);

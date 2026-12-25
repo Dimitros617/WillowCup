@@ -54,6 +54,7 @@ export const deleteClip = (id) => api('DELETE', 'clips/' + id);
 export const deleteClipsOf = (match) => api('DELETE', 'clips' + query({ match }));
 export const deleteClipsExcept = (except) => api('DELETE', 'clips' + query({ except }));
 export const saveMedia = (id, kind, file) => api('PUT', 'media/' + id + query({ kind, name: file.name.replace(/\.[^.]+$/, ''), type: file.type }), file);
+export const saveLogo = async (url) => (await api('POST', 'logos', JSON.stringify({ url }))).id;
 export const deleteMedia = (id) => api('DELETE', 'media/' + id);
 export const askAi = async (q) => (await api('POST', 'ai', JSON.stringify(q))).text;
 // Po smazání se už nic neukládá, jinak by doběhlý zápis stará data vrátil.

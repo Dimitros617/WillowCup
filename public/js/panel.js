@@ -1,5 +1,6 @@
-import { html, css, Fragment } from './lib.js';
-import { Stage } from './stage.js';
+import { html, css, Fragment, React } from './lib.js';
+import { Stage, Logo } from './stage.js';
+import { CATALOG, findTeams } from './teams.js';
 
 const QUICK = [
   ['save', 'Skvělý zákrok'], ['post', 'Tyčka!'], ['scrum', 'Šarvátka'],
@@ -19,8 +20,8 @@ function ink(hex) {
 function B({ k, cls = '', children, ...rest }) {
   return html`<button class=${'b ' + cls} ...${rest}><span>${children}</span>${k ? html`<kbd>${k}</kbd>` : null}</button>`;
 }
-function Goal({ name, color, k, act }) {
-  return html`<button class="b gol-b" onClick=${act} style=${{ background: color, color: ink(color) }}><span><small>GÓL</small>${name}</span><kbd>${k}</kbd></button>`;
+function Goal({ name, color, logo, k, act }) {
+  return html`<button class="b gol-b" onClick=${act} style=${{ background: color, color: ink(color) }}><span><${Logo} id=${logo} size=${84} /><small>GÓL</small>${name}</span><kbd>${k}</kbd></button>`;
 }
 
 // Zápas: všechno na jedné obrazovce bez posouvání, hlavní tlačítka u krajů.
@@ -28,7 +29,7 @@ function Hra({ v }) {
   const s = v.mainStep;
   return html`<div class="hra">
     <div class="sl">
-      <${Goal} name=${v.homeName} color=${v.homeColor} k="A" act=${v.onGoalH} />
+      <${Goal} name=${v.homeName} color=${v.homeColor} logo=${v.homeLogo} k="A" act=${v.onGoalH} />
       <div class="mrizka">
         ${QUICK.map(([t, l]) => html`<${B} key=${t} onClick=${() => v.onQuick(t, l)} title="Zastaví čas a zapíše událost">${l}</>`)}
       </div>
@@ -61,7 +62,7 @@ function Hra({ v }) {
     </div>
 
     <div class="sl">
-      <${Goal} name=${v.awayName} color=${v.awayColor} k="L" act=${v.onGoalA} />
+      <${Goal} name=${v.awayName} color=${v.awayColor} logo=${v.awayLogo} k="L" act=${v.onGoalA} />
       <div class="mrizka">
         <div class="trojice">
           ${[5, 10, 15].map((n, i) => html`<${B} key=${n} cls="fialova" k=${i + 1} disabled=${!v.canReplay} onClick=${() => v.onReplay(n)} title="Opakovaný záběr">${n} s</>`)}
@@ -124,16 +125,14 @@ function Turnaj({ v }) {
   return html`<${Fragment}>
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;`)}>
       <div style=${css(`display:flex;align-items:center;justify-content:space-between;`)}>
-        <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>TÝMY · klik na barvu ji změní</div>
+        <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>TÝMY</div>
         <button onClick=${v.onAddTeam} title="Přidá nový tým do turnaje" style=${css(`padding:5px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:700;font-size:12px;cursor:pointer;`)}>+ Přidat</button>
       </div>
-      ${v.teamRows.map((tr, i) => html`<${Fragment} key=${i}>
-        <div style=${css(`display:flex;align-items:center;gap:8px;`)}>
-          <button onClick=${tr.onColor} title="Změnit barvu" style=${css(`width:28px;height:28px;flex:0 0 28px;border-radius:7px;border:1px solid rgba(255,255,255,.22);cursor:pointer;background:${tr.color};`)}></button>
-          <input value=${tr.name} onChange=${tr.onName} title="Jméno týmu / hráče – propíše se do skóre, tabulek i komentářů" style=${css(`flex:1 1 0;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:14px;outline:none;`)} />
-          <button onClick=${tr.onDel} title="Smazat tým" style=${css(`width:28px;height:28px;flex:0 0 28px;border-radius:7px;border:1px solid #4A2630;background:transparent;color:#F08085;font-size:15px;cursor:pointer;line-height:1;`)}>×</button>
-        </div>
-      </>`)}
+      ${v.teamRows.map(tr => html`<div key=${tr.id} class="tym">
+        <button class="tym-znak" onClick=${tr.onEdit} title="Barva a logo" aria-label=${'Upravit tým ' + tr.name} style=${{ background: tr.color }}><${Logo} id=${tr.logo} size=${40} /></button>
+        <input value=${tr.name} onChange=${tr.onName} aria-label="Jméno týmu" />
+        <button class="b" onClick=${tr.onEdit}>Upravit</button>
+      </div>`)}
     </div>
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>TABULKA SKUPINY</div>
@@ -143,7 +142,7 @@ function Turnaj({ v }) {
       ${v.standRows.map((s, i) => html`<${Fragment} key=${i}>
         <div style=${css(`display:grid;grid-template-columns:24px 1fr 30px 30px 30px 30px 62px 36px;align-items:center;padding:5px 2px;border-top:1px solid #14243A;font-size:13.5px;`)}>
           <div style=${css(`color:#61758C;`)}>${s.pos}</div>
-          <div style=${css(`display:flex;align-items:center;gap:7px;min-width:0;`)}><div style=${css(`width:5px;height:14px;border-radius:2px;flex:0 0 5px;background:${s.color};`)}></div><div style=${css(`color:#EDF3FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${s.name}</div></div>
+          <div style=${css(`display:flex;align-items:center;gap:7px;min-width:0;`)}><${Logo} id=${s.logo} color=${s.color} size=${22} /><div style=${css(`color:#EDF3FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${s.name}</div></div>
           <div style=${css(`text-align:center;color:#9FB1C6;`)}>${s.z}</div>
           <div style=${css(`text-align:center;color:#9FB1C6;`)}>${s.v}</div>
           <div style=${css(`text-align:center;color:#9FB1C6;`)}>${s.r}</div>
@@ -339,6 +338,44 @@ function Dalsi({ v }) {
   </>`;
 }
 
+// Úprava týmu. Všechno platí hned, zavření nic neruší.
+function EditorTymu({ t }) {
+  const [group, setGroup] = React.useState('nhl');
+  const [text, setText] = React.useState('');
+  const [url, setUrl] = React.useState('');
+  const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); t.onClose(); } };
+  const found = findTeams(group, text);
+  return html`<div class="napoveda" onClick=${t.onClose} onKeyDown=${esc}><div class="editor" role="dialog" aria-label="Úprava týmu" onClick=${(e) => e.stopPropagation()}>
+    <div class="editor-hlava">
+      <div class="tym-znak velky" style=${{ background: t.color }}><${Logo} id=${t.logo} size=${72} /></div>
+      <input value=${t.name} onChange=${t.onName} onFocus=${(e) => e.target.select()} aria-label="Jméno týmu" maxLength="40" />
+      <${B} cls="gold" onClick=${t.onClose}>Hotovo</>
+    </div>
+    <h3>Barva</h3>
+    <div class="barvy">
+      ${t.palette.map(c => html`<button key=${c} class=${c.toLowerCase() === t.color.toLowerCase() ? 'on' : ''} style=${{ background: c }} onClick=${() => t.onColor(c)} aria-label=${'Barva ' + c}></button>`)}
+      <label class="vlastni"><input type="color" value=${t.color} onChange=${(e) => t.onColor(e.target.value)} />Vlastní</label>
+    </div>
+    <h3>Logo</h3>
+    <form class="rada" onSubmit=${(e) => { e.preventDefault(); if (url.trim()) t.onUrl(url); }}>
+      <input value=${url} onChange=${(e) => setUrl(e.target.value)} placeholder="Vlož adresu obrázku z internetu (https://…)" aria-label="Adresa obrázku" />
+      <button class="b" disabled=${t.busy || !url.trim()}>${t.busy ? 'Stahuji…' : 'Použít'}</button>
+      <a class="b" target="_blank" rel="noreferrer" href=${'https://www.google.com/search?' + new URLSearchParams({ tbm: 'isch', q: t.name + ' hockey logo' })}>Najít na Googlu</a>
+      ${t.logo ? html`<button type="button" class="b" onClick=${t.onNoLogo}>Bez loga</button>` : null}
+    </form>
+    ${t.err ? html`<div class="chyba" role="alert">${t.err}</div>` : null}
+    <div class="rada katalog-hlava">
+      ${CATALOG.map(g => html`<${B} key=${g.id} cls=${g.id === group ? 'on' : ''} onClick=${() => setGroup(g.id)}>${g.label}</>`)}
+      <input value=${text} onChange=${(e) => setText(e.target.value)} placeholder="Hledat tým" aria-label="Hledat tým" />
+    </div>
+    <div class="katalog">
+      ${found.map(c => html`<button key=${c.abbr} disabled=${t.busy} onClick=${() => t.onPick(c)}><span class="logo-tymu"><img src=${c.logo} alt="" loading="lazy" referrerPolicy="no-referrer" /></span>${c.name}</button>`)}
+      ${found.length ? null : html`<p>Nic takového tu není. Zkus jinou skupinu nebo vlož adresu obrázku.</p>`}
+    </div>
+    <div class="rada"><${B} cls="nebezpeci" disabled=${!t.canDel} onClick=${t.onDel}>${t.delLabel}</></div>
+  </div></div>`;
+}
+
 function Napoveda({ v }) {
   return html`<div class="napoveda" onClick=${v.onHelp}><div role="dialog" aria-label="Klávesové zkratky">
     <h2>Klávesové zkratky</h2>
@@ -365,6 +402,7 @@ export function Panel({ v }) {
       ${v.tab === 'turnaj' ? html`<${Turnaj} v=${v} />` : v.tab === 'hudba' ? html`<${Media} v=${v} />` : html`<${Dalsi} v=${v} />`}
     </div>`}
     ${v.toast ? html`<div class="toast" role="status">${v.toast}</div>` : null}
+    ${v.edit ? html`<${EditorTymu} key=${v.edit.id} t=${v.edit} />` : null}
     ${v.help ? html`<${Napoveda} v=${v} />` : null}
   </div>`;
 }

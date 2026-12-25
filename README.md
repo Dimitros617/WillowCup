@@ -32,6 +32,12 @@ Při zápase je všechno na jedné obrazovce. Velké tlačítko uprostřed nabí
 
 Nápovědu ukáže `?` nebo `F1`. Když při replayi nebo souhrnu spustíš čas, TV se sama vrátí na kameru.
 
+## Týmy a loga
+
+V záložce **Turnaj** klikni u týmu na **Upravit**. Barvu vybereš z nabídky nebo vlastní. Logo jde vzít z katalogu (NHL, česká extraliga, vlajky národních týmů), nebo vložit adresu obrázku z internetu. Vlastní jméno týmu výběr z katalogu nepřepíše.
+
+Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V repozitáři nejsou, patří klubům.
+
 ## Souhrn
 
 Ke gólům, zákrokům, tyčkám, šarvátkám, zraněním, nájezdům a zajímavým momentům se samy ukládají záběry. Po konci třetiny a zápasu se odpočítá 5 sekund a pustí se nejvýš šest nejlepších, góly i zpomaleně. Odpočet jde zrušit, automatiku jde vypnout v Nastavení. Souhrn staršího zápasu pustíš v záložce **Turnaj**.
@@ -64,8 +70,10 @@ Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a sou
 | `server.mjs` | server na localhostu, otevře prohlížeč |
 | `db.mjs` | databáze a soubory |
 | `ai.mjs` | texty přes Claude Code |
+| `logo.mjs` | stažení loga z internetu |
 | `public/js/app.js` | stav a logika zápasu, vykresluje obě okna |
 | `public/js/program.js` | co běží na TV: přechody, replay, souhrn, reklama |
+| `public/js/teams.js` | katalog týmů |
 | `public/js/summary.js` | výběr záběrů a texty souhrnu |
 | `public/js/camera.js`, `sound.js` | kamera a záběry, zvuk a hlas |
 | `public/js/stage.js` | obraz pro televizi |

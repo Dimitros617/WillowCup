@@ -71,8 +71,9 @@ export function openStore(dir) {
     mediaType: (id) => q('SELECT type FROM media WHERE id = ?').get(id)?.type,
     hasClip: (id) => !!q('SELECT 1 FROM clips WHERE id = ?').get(id),
     deleteMedia(id) { rmSync(file(id), { force: true }); q('DELETE FROM media WHERE id = ?').run(id); },
-    // Týmy, zápasy a záběry. Hudba a reklamy zůstávají.
+    // Týmy s logy, zápasy a záběry. Hudba a reklamy zůstávají.
     resetTournament() {
+      for (const { id } of q("SELECT id FROM media WHERE kind = 'logo'").all()) this.deleteMedia(id);
       dropClips(q('SELECT id FROM clips').all());
       db.exec('DELETE FROM matches; DELETE FROM state;');
     },
