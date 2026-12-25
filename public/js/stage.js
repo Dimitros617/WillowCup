@@ -6,6 +6,19 @@ import { Scene, QrRoh, kurz } from './scenes.js';
 
 const { useEffect, useRef, useState } = React;
 
+// Odpočet do konce replaye. Čas bere přímo z videa, takže sedí i při zpomalení.
+function Odpocet({ left }) {
+  const ref = useRef(null), [s, setS] = useState(null);
+  useEffect(() => {
+    const win = ref.current.ownerDocument.defaultView, iv = win.setInterval(() => setS(left()), 100);
+    return () => win.clearInterval(iv);
+  }, []);
+  return html`<div ref=${ref} class="replay-cas">${s === null ? '\u00a0' : s.toFixed(1).replace('.', ',') + ' s'}</div>`;
+}
+
+// Nápis v přechodu: krátký co největší, dlouhý (gól s názvem týmu) se vejde na dva řádky.
+const size = (title) => title.length <= 9 ? 210 : title.length <= 20 ? 140 : title.length <= 34 ? 100 : 76;
+
 // Přenos se kreslí na pevné plátno 1600×900 a pak se zvětší podle okna,
 // takže náhled v režii i TV vypadají stejně.
 const W = 1600, H = 900;
@@ -178,7 +191,10 @@ export function Stage({ v, main }) {
     ${v.replayOn ? html`
       <div style=${css(`position:absolute;inset:0;z-index:7;background:#000;`)}>
         ${main ? html`<video ref=${v.replayRef} playsInline muted style=${css(fill + 'object-fit:cover;')}></video>` : elsewhere}
-        <div style=${css(`position:absolute;top:34px;right:${v.qrCorner ? 266 : 34}px;background:#C81E2B;color:#FFFFFF;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;letter-spacing:3px;animation:wcFlash 1.2s ease infinite;`)}>${v.replayBadge}</div>
+        <div class="replay-roh" style=${{ right: v.qrCorner ? 266 : 34 }}>
+        <div style=${css(`background:#C81E2B;color:#FFFFFF;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;letter-spacing:3px;animation:wcFlash 1.2s ease infinite;`)}>${v.replayBadge}</div>
+        ${v.liveReplay ? html`<${Odpocet} left=${v.replayLeft} />` : null}
+        </div>
         <div class="replay-ram"></div>
         ${v.reel ? html`
           <div class="titulek" key=${v.reel.n}>
@@ -194,7 +210,7 @@ export function Stage({ v, main }) {
         <div style=${css(`position:absolute;top:18px;left:18px;background:#D9A441;color:#0A1524;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:22px;letter-spacing:3px;`)}>REKLAMNÍ PŘESTÁVKA</div>
       </div>
     ` : null}
-    ${[v.ytMusic, main && v.ytNext].filter(Boolean).map(y => html`<div key=${y.no} class=${'yt-hudba' + (y.waiting ? ' ceka' : '')} aria-hidden=${!!y.waiting}>${main ? html`<${Youtube} ...${y} />` : html`<div><${Ikona} id=nota />HRAJE NA TV</div>`}<p><${Ikona} id=nota />${y.name}</p></div>`)}
+    ${v.ytFrames.filter(y => main || !y.waiting).map(y => html`<div key=${y.no} class=${'yt-hudba' + (y.waiting ? ' ceka' : '')} aria-hidden=${!!y.waiting}>${main ? html`<${Youtube} ...${y} />` : html`<div><${Ikona} id=nota />HRAJE NA TV</div>`}<p><${Ikona} id=nota />${y.name}</p></div>`)}
     ${v.showStart ? html`
       <div style=${css(`position:absolute;inset:0;z-index:8;background:radial-gradient(ellipse at 50% 35%,#0E1E33 0%,#060B13 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;`)}>
         <div style=${css(`width:88px;height:88px;border-radius:14px;background:#D9A441;color:#0A1524;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:42px;box-shadow:0 14px 50px rgba(217,164,65,.35);`)}>CC</div>
@@ -208,7 +224,11 @@ export function Stage({ v, main }) {
     ${v.wipe ? html`
       <div class=${'predel ' + v.wipe} key=${v.wipe}>
         <div class="pas zlaty"></div>
-        <div class="pas tmavy"><div class="pas-logo"><b>CC</b><span>CHRISTMASCUP</span></div></div>
+        <div class="pas tmavy"><div class="pas-napis">
+          <div class="pas-logo"><b>CC</b><span>CHRISTMASCUP</span></div>
+          <strong style=${{ fontSize: size(v.wipeText.title) }}>${v.wipeText.title}</strong>
+          <em>${v.wipeText.sub}</em>
+        </div></div>
       </div>
     ` : null}
     </div>

@@ -27,6 +27,8 @@ const TVARY = {
   vykricnik: bublina + 'M12 8v3M12 13.5h.01',
   nota: 'M9 18V5l10-2v13' + kruh(6.5, 18, 2.5) + kruh(16.5, 16, 2.5),
   prehrat: 'M7 4l13 8-13 8z',
+  nahoru: 'M6 15l6-6 6 6',
+  dolu: 'M6 9l6 6 6-6',
   zpet: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
   pribor: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-4 6-4 10h4',
   miska: 'M3 11h18a9 9 0 0 1-18 0zM8 20h8M8 7V5M12 7V3M16 7V5',

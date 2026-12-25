@@ -20,7 +20,7 @@ export function QrRoh({ url, ram }) {
 
 // Na TV se vejde šest sázek: tři hlavní a tři pro zasmání, které se střídají.
 function onTv(all) {
-  const two = all.filter(k => k.picks.length === 2), main = ['win', 'goal', 'total', 'far', 'so'].map(id => two.find(k => k.id === id)).filter(Boolean).slice(0, 3);
+  const two = all.filter(k => k.picks.length === 2), main = ['win', 'goal', 'total', 'far'].map(id => two.find(k => k.id === id)).filter(Boolean).slice(0, 3);
   const own = two.filter(k => k.id.startsWith('vlastni:')), fun = own.length > 2 ? own : [...own, ...two.filter(k => k.group === 'sranda' && !own.includes(k))], from = Math.floor(Date.now() / 12000) * 3;
   return [...main, ...[0, 1, 2].slice(0, fun.length).map(i => fun[(from + i) % fun.length])];
 }

@@ -15,6 +15,7 @@ import { HITS, HITS_VERSION, CUT, moveCuts, seconds, clock } from './hity.js';
 
 const PALETTE = ['#E5484D', '#3E7BFA', '#2EBD85', '#EAB308', '#A855F7', '#F97316', '#14B8A6', '#EC4899', '#94A3B8'];
 const TAGS = ['Skupina', 'Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'];
+const whole = (x, max) => Math.max(0, Math.min(max, Math.trunc(Number(x)) || 0));
 const AUTO_MS = 5000; // odpočet před automatickým souhrnem
 
 // Nastavení, která se ukládají do databáze, a jejich výchozí hodnoty.
@@ -22,6 +23,7 @@ const PREFS = {
   tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
   outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true, qr: 'auto', tablet: false,
+  manual: {}, // ruční zásahy do tabulky a pavouka, viz rules.js
   hitsVersion: 1, cuts: {}, // video na YouTube → { from, len }, když má hrát jen refrén
 };
 const pickPrefs = (o) => Object.fromEntries(Object.keys(PREFS).map(k => [k, o[k] == null ? PREFS[k] : o[k]]));
@@ -50,8 +52,8 @@ class App extends React.Component {
       stream: null, camErr: null, cams: [], outs: [], outErr: null,
       commentary: { text: 'Vítejte u živého přenosu turnaje ChristmasCup!' }, goalFlash: null,
       // co běží na TV, viz program.js
-      replay: null, reel: null, ad: null, card: null, scene: null, intermission: false, wipe: null, countdown: null,
-      tracks: media('music'), vids: media('ad'), nowPlaying: null, ytMusic: null, ytNext: null, uploading: 0, ytBusy: null, ytErr: {},
+      replay: null, reel: null, ad: null, card: null, scene: null, intermission: false, wipe: null, wipeText: null, countdown: null,
+      tracks: media('music'), vids: media('ad'), nowPlaying: null, ytMusic: null, ytReady: [], songEdit: null, uploading: 0, ytBusy: null, ytErr: {},
       guests: { lan: false, err: null, urls: [], markets: [], table: [], pending: [], decided: [] }, guestUrl: null,
     };
     this.sound = new Sound(this);
@@ -85,7 +87,7 @@ class App extends React.Component {
     this.keepAwake();
     document.addEventListener('visibilitychange', () => this.keepAwake());
   }
-  componentDidUpdate() { this.remote.publish(this.vals); this.sound.prepareNext(); }
+  componentDidUpdate() { this.remote.publish(this.vals); this.sound.prepareMusic(); }
   // Soubor nahraný z tabletu.
   mediaAdded(m) { const key = m.kind === 'ad' ? 'vids' : 'tracks'; this.setState(s => ({ [key]: [...s[key], mediaItem(m)] })); }
   // Kurzy a pořadí sázkařů počítá server, sem se jen načítají.
@@ -272,6 +274,19 @@ class App extends React.Component {
       this.setState({ edit: { ...edit, busy: false } });
     } catch (e) { if (mine()) this.setState({ edit: { ...edit, busy: false, err: 'Logo se nepodařilo stáhnout: ' + e.message + '.' } }); }
   }
+  // Gólová píseň: u odkazu s časem hraje od něj, jinak od začátku.
+  async setSong(id, url) {
+    const songEdit = { id, busy: true, err: null };
+    this.setState({ songEdit });
+    let err = null;
+    try {
+      const { video, name, from } = await store.findSong(url);
+      this.sound.broken.delete('yt-music-' + video);
+      this.setTeam(id, { song: { video, name, cut: { from, len: CUT } } });
+    } catch (e) { err = 'Píseň se nepodařilo nastavit: ' + e.message + '.'; }
+    if (this.state.songEdit === songEdit) this.setState({ songEdit: { id, busy: false, err } });
+    return !err;
+  }
   // Zápas doplněný o jména, barvy a loga, jak právě platí.
   rec(m) {
     const team = (id, name, color, logo) => this.state.teams.some(t => t.id === id) ? [this.tName(id), this.tColor(id), this.tLogo(id)] : [name || '?', color || '#94A3B8', logo];
@@ -340,7 +355,7 @@ class App extends React.Component {
     if (side === 'h') m.sh += 1; else m.sa += 1;
     const name = this.tName(side === 'h' ? m.homeId : m.awayId);
     this.addEvent('goal', 'Gól – ' + name + ' (' + m.sh + ':' + m.sa + ')', { side });
-    this.sound.goal();
+    this.sound.goal(this.state.teams.find(t => t.id === (side === 'h' ? m.homeId : m.awayId)));
     if (this.program.busy) this.program.live();
     clearTimeout(this.goalTO);
     this.setState({
@@ -357,6 +372,7 @@ class App extends React.Component {
     this.camera.drop(ev.id);
     if (ev.type === 'goal' || ev.type === 'soWin') {
       if (ev.side === 'h' || ev.teamId === m.homeId) m.sh = Math.max(0, m.sh - 1); else m.sa = Math.max(0, m.sa - 1);
+      this.sound.cancelGoal();
       this.setState({ goalFlash: null, countdown: null });
       if (ev.type === 'goal') this.setState({ lastGoal: null });
     }
@@ -438,7 +454,7 @@ class App extends React.Component {
     const name = this.tName(side === 'h' ? m.homeId : m.awayId);
     so.done = true;
     this.addEvent('soWin', 'Vítězný nájezd – ' + name + ' (' + m.sh + ':' + m.sa + ')', { side });
-    this.sound.goal();
+    this.sound.goal(this.state.teams.find(t => t.id === (side === 'h' ? m.homeId : m.awayId)));
     this.comment({ type: 'soWin', teamName: name });
     this.offerSummary({ scope: 'match' });
   }
@@ -513,15 +529,38 @@ class App extends React.Component {
     } catch (e) { this.setState({ ytErr: { [kind]: 'Nepodařilo se přidat: ' + e.message + '.' } }); return false; }
     finally { this.setState({ ytBusy: null }); }
   }
-  // Prázdný začátek znamená celou písničku.
+  // Prázdný začátek znamená celou písničku (undefined), null chybu.
+  readCut(start, length) {
+    if (!String(start).trim()) return undefined;
+    const from = seconds(start), len = seconds(length);
+    if (from === null || len === null || len < 5 || len > 300) { this.toast('Začátek napiš jako 1:05, délku 5 až 300 sekund'); return null; }
+    return { from, len };
+  }
   setCut(video, start, length) {
+    const cut = this.readCut(start, length); if (cut === null) return false;
     const { [video]: old, ...cuts } = this.state.cuts;
-    if (String(start).trim()) {
-      const from = seconds(start), len = seconds(length);
-      if (from === null || len === null || len < 5 || len > 300) { this.toast('Začátek napiš jako 1:05, délku 5 až 300 sekund'); return false; }
-      cuts[video] = { from, len };
-    }
-    this.put({ cuts }); this.toast(cuts[video] ? 'Hraje se jen vybraný kousek' : 'Hraje se celá písnička');
+    if (cut) cuts[video] = cut;
+    this.put({ cuts }); this.toast(cut ? 'Hraje se jen vybraný kousek' : 'Hraje se celá písnička');
+    return true;
+  }
+  // Seznam k vyťukání v okně týmu. Kousek z YouTube se převezme tak, jak je nastavený v Médiích.
+  songGroups() {
+    const { tracks, cuts } = this.state, yt = (video, name, cut) => ({ video, name, cut });
+    const mine = tracks.map(t => t.yt ? yt(t.yt, t.name, cuts[t.yt]) : { track: t.id, name: t.name });
+    return [
+      { id: 'hity', label: 'Stadionové hity', songs: HITS.map(h => yt(h.video, h.name, cuts[h.video] || { from: h.from, len: CUT })) },
+      { id: 'moje', label: 'Moje hudba', songs: mine.filter(s => !HITS.some(h => h.video === s.video)) },
+      { id: 'vestavene', label: 'Vestavěné', songs: TRACKS.map(t => ({ track: t.id, name: t.name })) },
+    ].filter(g => g.songs.length);
+  }
+  pickSong(id, group, n) {
+    const g = this.songGroups().find(g => g.id === group), song = g && g.songs[n]; if (!song) return;
+    if (song.video) this.sound.broken.delete('yt-music-' + song.video);
+    this.setTeam(id, { song }); this.setState({ songEdit: null });
+  }
+  setSongCut(team, start, length) {
+    const cut = this.readCut(start, length); if (cut === null) return false;
+    this.setTeam(team.id, { song: { ...team.song, cut } }); this.toast('Gólová píseň uložená');
     return true;
   }
   removeMedia(key, x) {
@@ -542,13 +581,64 @@ class App extends React.Component {
   }
 
   // ---------- turnaj ----------
-  standings() { return rules.standings(this.state.teams, this.state.history); }
+  standings() { return rules.standings(this.state.teams, this.state.history, this.state.manual); }
+  setManual(patch) { this.put({ manual: { ...this.state.manual, ...patch } }); }
+  // rows: { id, o kolik se která hodnota změnila }. order je ruční pořadí, null řadí podle bodů.
+  fixTable(rows, order) {
+    let fix = this.state.manual.fix;
+    const known = (id) => this.state.teams.some(t => t.id === id);
+    for (const r of rows) if (known(r.id)) fix = rules.addFix(fix, r.id, r.diff);
+    this.setManual({ fix, order: order ? order.filter(known) : null });
+    this.toast('Tabulka uložená'); return true;
+  }
+  games() { return rules.bracket(this.state.history, this.state.match, this.state.manual.slots); }
+  setSlot(tag, side, id) {
+    const slots = this.state.manual.slots || {};
+    this.setManual({ slots: { ...slots, [tag]: { ...slots[tag], [side]: id || null } } });
+  }
+  // První hraje se čtvrtým a druhý s třetím.
+  seed() {
+    const [a, b, c, d] = this.standings().map(t => t.id); if (!d) return;
+    this.setManual({ slots: { ...this.state.manual.slots, 'Semifinále 1': { homeId: a, awayId: d }, 'Semifinále 2': { homeId: b, awayId: c } } });
+    this.toast('Semifinále nasazené podle tabulky');
+  }
+  // Připraví zápas z pavouka na záložce Zápas, kde se ještě vybere délka.
+  prepareGame(tag) {
+    const g = this.games().find(x => x.tag === tag); if (!g || this.state.match || !g.homeId || !g.awayId) return;
+    this.put({ setup: { ...this.state.setup, homeId: g.homeId, awayId: g.awayId, tag }, tab: 'zapas' });
+  }
+  checkResult(p) {
+    const known = (id) => this.state.teams.some(t => t.id === id) || this.state.history.some(h => h.homeId === id || h.awayId === id);
+    if (!TAGS.includes(p.tag) || !known(p.homeId) || !known(p.awayId) || p.homeId === p.awayId) return null;
+    return { homeId: p.homeId, awayId: p.awayId, tag: p.tag, sh: whole(p.sh, 99), sa: whole(p.sa, 99) };
+  }
+  // Oprava uloženého výsledku, bez id nový ručně dopsaný.
+  saveResult(id, p) {
+    const base = this.checkResult(p), old = id && this.state.history.find(h => h.id === id);
+    if (!base || (id && !old) || (base.sh === base.sa && base.tag !== 'Skupina')) return false;
+    const now = Date.now(), blank = { id: 'm' + now, date: now, startedAt: now, periods: 1, periodMin: 5, period: 1, events: [], manual: true };
+    const rec = this.rec(rules.correct(old || blank, { ...base, so: p.so === true }, x => this.tName(x))), { history, postMatch } = this.state;
+    store.saveMatch(rec).catch(this.failed('Zápas se nepodařilo uložit'));
+    this.put({ history: old ? history.map(h => h.id === id ? rec : h) : [...history, rec], postMatch: postMatch && postMatch.id === rec.id ? rec : postMatch });
+    this.toast('Výsledek uložený'); return true;
+  }
+  // Oprava rozehraného zápasu. Přijde jen to, co se změnilo, čas a skóre mezitím běží dál.
+  fixLive(p) {
+    const m = this.state.match, base = m && this.checkResult({ ...m, ...p }); if (!base) return false;
+    Object.assign(m, rules.correct(m, base, x => this.tName(x)));
+    if ('clock' in p) {
+      m.clock = whole(p.clock, 5999); this.lastT = Date.now();
+      if (m.clock > 0) { m.over = false; m.breakAfter = false; this.setState({ countdown: null }); } // konec odpískaný omylem
+    }
+    this.setState({ lastGoal: 'homeId' in p || 'awayId' in p ? null : this.state.lastGoal }, () => this.persist());
+    this.toast('Zápas opravený'); return true;
+  }
   resetData() {
     this.confirm('reset', async () => {
       try { await store.resetTournament(); window.location.reload(); } catch (e) { this.failed('Data se nepodařilo smazat')(e); }
     });
   }
-  lastMatchId() { const s = this.state; return s.match ? s.match.id : (s.history.length ? s.history[s.history.length - 1].id : ''); }
+  lastMatchId() { const s = this.state; return s.match ? s.match.id : s.history.findLast(h => !h.manual)?.id || ''; } // ručně dopsaný výsledek záběry nemá
   pruneClips() {
     this.confirm('prune', async () => {
       const keep = this.lastMatchId();
@@ -581,10 +671,8 @@ class App extends React.Component {
       return s;
     };
     const soW = rules.soWinner(so);
-    const bracket = ['Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'].map(tag => {
-      const hh = [...st.history].reverse().find(x => x.tag === tag);
-      return { title: tag.toUpperCase(), line: hh ? this.tName(hh.homeId) + ' ' + hh.sh + ':' + hh.sa + ' ' + this.tName(hh.awayId) : '— zatím neodehráno' };
-    });
+    const slots = st.manual.slots || {}, auto = rules.bracket(st.history, m), name = (id) => id ? this.tName(id) : null;
+    const plainMatch = ({ id, homeId, awayId, tag, sh, sa, so }) => ({ id, homeId, awayId, tag, sh, sa, so: !!so });
     const saved = st.camId && !st.cams.some(x => x.id === st.camId) ? [{ id: st.camId, label: (st.camLabel || 'Uložená kamera') + ' (nepřipojeno)' }] : [];
     const evSrc = m ? m.events : (st.postMatch ? st.postMatch.events : []);
     const last = m && m.events[m.events.length - 1];
@@ -611,11 +699,11 @@ class App extends React.Component {
       goalOn: !!st.goalFlash, goal: st.goalFlash || {},
       lastGoalOn: !!st.lastGoal, lastGoalLine: st.lastGoal ? st.lastGoal.line : '',
       commentLabel: 'KOMENTÁŘ · STUDIO CHRISTMASCUP', commentText: st.commentary.text,
-      wipe: st.wipe, card: st.card, reel: st.reel, adOn: !!st.ad,
+      wipe: st.wipe, wipeText: st.wipeText, card: st.card, reel: st.reel, adOn: !!st.ad,
       replayOn: !!st.replay, replayBadge: (st.reel ? st.reel.badge || 'SOUHRN' : 'REPLAY') + (st.replay && st.replay.slow ? ' · ZPOMALENĚ' : ''),
       intermissionOn: st.intermission,
       countdown: st.countdown ? Math.max(1, Math.ceil((st.countdown.at - Date.now()) / 1000)) : 0,
-      standRows: this.standings().map((r, i) => ({ pos: i + 1, name: r.name, color: r.color, logo: r.logo, z: r.z, v: r.v, r: r.r, p: r.p, sk: r.gf + ':' + r.ga, b: r.b })),
+      standRows: this.standings().map((r, i) => ({ id: r.id, gf: r.gf, ga: r.ga, pos: i + 1, name: r.name, color: r.color, logo: r.logo, z: r.z, v: r.v, r: r.r, p: r.p, sk: r.gf + ':' + r.ga, b: r.b })),
       lastResultLine: lastH ? ('Poslední zápas: ' + this.tName(lastH.homeId) + ' ' + lastH.sh + ':' + lastH.sa + ' ' + this.tName(lastH.awayId) + (lastH.so ? ' po nájezdech' : '')) : '',
       // sázky a vyhlášení
       guests, scene: st.scene, strip: win && guests.table.length ? win.picks : null,
@@ -634,15 +722,18 @@ class App extends React.Component {
       onCeremony: () => program.ceremony(), finalDone: !!lastH && lastH.tag === 'Finále',
       // ovládání programu
       onAir: st.reel ? 'SOUHRN' + (st.reel.of ? ' ' + Math.max(1, st.reel.n) + '/' + st.reel.of : '') : st.replay ? 'REPLAY' : st.ad ? 'REKLAMA' : st.intermission ? 'TABULKA' : st.scene ? (st.scene.kind === 'bets' ? 'SÁZKY' : 'VYHLÁŠENÍ') : st.card ? 'TITULEK' : '',
-      liveReplay: !!st.replay && st.replay.mode === 'live', slow: !!st.replay && st.replay.slow, reelOn: !!st.reel,
+      replayLeft: () => program.left(), liveReplay: !!st.replay && st.replay.mode === 'live', slow: !!st.replay && st.replay.slow, reelOn: !!st.reel,
       onSlow: () => program.toggleSlow(), onSkip: () => program.skipNow(), onLive: () => program.live(),
       onReplay: (s) => program.replay(s), canReplay: camera.canReplay(),
       onSummary: () => this.playSummary(), canSummary: !!rec && program.canSummarize(rec, m && m.breakAfter ? { scope: 'period', period: m.period } : { scope: 'match' }),
       onCancelCountdown: () => this.setState({ countdown: null }),
       onTable: () => program.table(), onAd: () => this.randomAd(), hasAds: this.allAds().length > 0, spot: st.ad && st.ad.spot ? st.ad : null,
       ytAd: st.ad && st.ad.video ? { ...st.ad, volume: st.musicVol, bind: () => {} } : null,
-      ytMusic: st.ytMusic ? { ...st.ytMusic, name: st.nowPlaying, volume: sound.level(), bind: (f) => { sound.ytVolume = f; }, onPlaying: () => { sound.waiting = false; }, onEnd: () => sound.ended(), onError: (why) => sound.ytFailed(why) } : null,
-      ytNext: st.ytNext ? { ...st.ytNext, waiting: true, name: '', volume: 0, bind: () => {}, onPlaying: () => {}, onEnd: () => {}, onError: (why, offline) => sound.nextFailed(offline) } : null,
+      // Pořadí podle čísla: přesunutý rám by prohlížeč načetl znovu.
+      ytFrames: [
+        st.ytMusic && { ...st.ytMusic, name: st.nowPlaying, volume: sound.level(), bind: (f) => { sound.ytVolume = f; }, onPlaying: () => { sound.waiting = false; }, onEnd: () => sound.ended(), onError: (why) => sound.ytFailed(why) },
+        ...st.ytReady.map(f => ({ ...f, waiting: true, name: '', volume: 0, bind: () => {}, onPlaying: () => {}, onEnd: () => {}, onError: (why, offline) => sound.readyFailed(f, offline) })),
+      ].filter(Boolean).sort((a, b) => a.no - b.no),
       // zápas
       mainStep: this.mainStep(), onMoment: () => this.moment(), onUndo: () => this.undo(), lastEvent: last ? last.label : '',
       onGoalH: () => this.goal('h'), onGoalA: () => this.goal('a'), onQuick: (t, l) => this.quickEvent(t, l),
@@ -683,18 +774,52 @@ class App extends React.Component {
         onPick: (c) => this.setLogo(c.logo, { color: c.color, ...(canRename(edited.name) ? { name: c.name } : {}) }),
         onUrl: (url) => this.setLogo(url),
         onNoLogo: () => this.setTeam(edited.id, { logo: null }),
+        songBusy: !!st.songEdit && st.songEdit.id === edited.id && st.songEdit.busy, songErr: st.songEdit && st.songEdit.id === edited.id ? st.songEdit.err : null,
+        songs: this.songGroups().map(g => ({ id: g.id, label: g.label, songs: g.songs.map(s => ({ name: s.name, on: !!edited.song && (s.video ? s.video === edited.song.video : s.track === edited.song.track) })) })),
+        onPickSong: (group, n) => this.pickSong(edited.id, group, n),
+        onSong: (url) => this.setSong(edited.id, url),
+        songRow: edited.song ? {
+          name: edited.song.name, yt: !!edited.song.video, cut: edited.song.cut ? { from: clock(edited.song.cut.from), len: String(edited.song.cut.len) } : null,
+          onCut: (from, len) => this.setSongCut(edited, from, len), playing: !!st.nowPlaying && sound.role === edited.id,
+          onPlay: () => {
+            if (st.nowPlaying && sound.role === edited.id) { sound.stopMusic(); return; }
+            const t = sound.goalSong(edited);
+            if (t) sound.play(t, edited.id, edited.song.cut); else this.toast(edited.song.video && !this.screenOn() ? 'Pro YouTube otevři TV okno' : 'Tahle píseň teď nejde přehrát, vyber jinou');
+          },
+          onDel: () => this.setTeam(edited.id, { song: null }),
+        } : null,
         delLabel: st.armed === 'team' ? 'Opravdu smazat?' : 'Smazat tým', canDel: st.teams.length > 2 && !(m && [m.homeId, m.awayId].includes(edited.id)),
-        onDel: () => this.confirm('team', () => this.put({ teams: this.state.teams.filter(x => x.id !== edited.id), edit: null })),
+        onDel: () => this.confirm('team', () => {
+          const free = (id) => id === edited.id ? null : id, old = this.state.manual.slots || {};
+          this.put({ teams: this.state.teams.filter(x => x.id !== edited.id), edit: null, manual: { ...this.state.manual, slots: Object.fromEntries(Object.entries(old).map(([k, s]) => [k, { homeId: free(s.homeId), awayId: free(s.awayId) }])) } });
+        }),
       } : null,
       onToggleIntermission: () => program.table(), intermissionBtnLabel: st.intermission ? 'Skrýt tabulku z TV' : 'Ukázat tabulku na TV',
-      bracketRows: bracket,
+      games: this.games().map((g, i) => {
+        const r = g.match && this.rec(g.match), s = slots[g.tag] || {};
+        return {
+          tag: g.tag, state: g.state, win: g.win, homeId: g.homeId, awayId: g.awayId, ready: !!g.homeId && !!g.awayId && g.homeId !== g.awayId,
+          home: r ? r.homeName : name(g.homeId), away: r ? r.awayName : name(g.awayId), sh: r && r.sh, sa: r && r.sa, matchId: g.state === 'done' ? r.id : null,
+          slotH: s.homeId || '', slotA: s.awayId || '', autoH: name(auto[i].homeId), autoA: name(auto[i].awayId),
+          onHome: (e) => this.setSlot(g.tag, 'homeId', e.target.value), onAway: (e) => this.setSlot(g.tag, 'awayId', e.target.value), onPrepare: () => this.prepareGame(g.tag),
+        };
+      }),
+      canSeed: st.teams.length >= 4, onSeed: () => this.seed(),
+      seeded: Object.values(slots).some(s => s.homeId || s.awayId), onUnseed: () => this.confirm('slots', () => this.setManual({ slots: {} })), unseedLabel: st.armed === 'slots' ? 'Opravdu zrušit?' : 'Zrušit nasazení',
+      tableFix: {
+        order: !!st.manual.order, on: !!st.manual.order || Object.keys(st.manual.fix || {}).length > 0,
+        onSave: (rows, order) => this.fixTable(rows, order), resetLabel: st.armed === 'fix' ? 'Opravdu zrušit úpravy?' : 'Zrušit ruční úpravy', onReset: () => this.confirm('fix', () => { this.setManual({ fix: {}, order: null }); this.toast('Tabulka se zase počítá sama'); }),
+      },
+      onAddResult: (p) => this.saveResult(null, p),
+      liveFix: m ? { ...plainMatch(m), clock: Math.ceil(m.clock), onSave: (p) => this.fixLive(p) } : null,
       statRows: rules.playerStats(st.teams, st.history, m),
       histEmpty: !st.history.length,
       histRows: [...st.history].reverse().map(h => {
         const r = this.rec(h);
         return {
+          fix: plainMatch(h), homeName: r.homeName, awayName: r.awayName, onFix: (p) => this.saveResult(h.id, p),
           line: r.homeName + ' ' + h.sh + ' : ' + h.sa + ' ' + r.awayName + (h.so ? ' (sn)' : ''),
-          sub: h.tag + ' · ' + new Date(h.date).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }),
+          sub: h.tag + (h.manual ? ' · dopsáno ručně' : '') + ' · ' + new Date(h.date).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }),
           canPlay: !(m && m.running) && program.canSummarize(r, { scope: 'match' }), onPlay: () => program.summary(r, { scope: 'match' }),
           delLabel: st.armed === 'match' + h.id ? 'Smazat?' : '×', onDel: () => this.deleteMatch(h.id),
         };

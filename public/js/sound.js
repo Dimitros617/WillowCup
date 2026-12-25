@@ -1,5 +1,5 @@
 // Hudba, siréna, zvuk přechodu a hlas komentátora.
-import { trackUrl, isReady, prepareTracks } from './music.js';
+import { TRACKS, trackUrl, isReady, prepareTracks } from './music.js';
 import { pick, played } from './fronta.js';
 
 export class Sound {
@@ -64,18 +64,28 @@ export class Sound {
     }));
   }
   horn() { this.tone('sawtooth', [440], [[466, 0.3]], 0.3, 0.7, [0, -20]); }
-  // Gól: krátký výkřik a hned po něm hudba. Když zvuk nejde přehrát, zazní krátké zatroubení.
-  async goal() {
-    const my = this.goalNo = (this.goalNo || 0) + 1;
+  // Gól: krátký výkřik a hned po něm gólová píseň týmu, jinak hudba z playlistu.
+  async goal(team) {
+    const my = this.goalNo = (this.goalNo || 0) + 1, song = this.goalSong(team);
+    if (song) this.stopMusic(); // gólová píseň má přednost před tím, co hraje
     if (this.app.state.siren) {
       const el = this.shout; el.currentTime = 0; el.volume = 1;
-      if (this.app.state.outId) await this.applyOutput();
       try { await el.play(); await new Promise(r => { el.onended = el.onpause = r; setTimeout(r, 2500); }); }
       catch (e) { this.horn(); await new Promise(r => setTimeout(r, 700)); }
-    }
+    } else await new Promise(r => setTimeout(r, 600)); // mezitím z TV zmizí reklama i s hudbou
     const m = this.app.state.match;
-    if (my === this.goalNo && m && !m.running) this.dj();
+    if (my !== this.goalNo || !m || m.running) return;
+    if (song) this.play(song, team.id, team.song.cut); else this.dj();
   }
+  // Skladba pro přehrávač, nebo null, když tým píseň nemá nebo nejde pustit.
+  goalSong(team) {
+    const s = team && team.song; if (!s) return null;
+    if (s.track) return [...this.app.state.tracks, ...TRACKS].find(t => t.id === s.track && !this.broken.has(t.id)) || null;
+    const id = 'yt-music-' + s.video;
+    return !this.broken.has(id) && this.app.screenOn() ? { id, name: s.name, yt: s.video } : null;
+  }
+  // Zrušený gól umlčí i svoji píseň.
+  cancelGoal() { this.goalNo = (this.goalNo || 0) + 1; if (this.role !== 'next') this.stopMusic(); }
   buzzer() { this.tone('square', [185, 233], [], 0.45, 1.4); }
   // Fanfára pro vítěze: krátké dechové tóny a dlouhý akord.
   fanfare() {
@@ -107,15 +117,15 @@ export class Sound {
   // ---------- hudba ----------
   level() { return this.app.state.musicVol * (this.speaking ? 0.25 : 1); }
   setLevel() { if (!this.fade) this.music.volume = this.level(); if (this.ytVolume) this.ytVolume(this.level()); }
-  async play(t) {
+  // role: 'next' je hudba z playlistu, jinak id týmu, kterému hraje gólová píseň.
+  async play(t, role = 'next', cut = this.app.state.cuts[t.yt]) {
     const no = this.playNo = (this.playNo || 0) + 1;
     if (t.yt && !this.app.screenOn()) { this.app.toast('Pro YouTube otevři TV okno'); return; }
-    this.last = t.id; this.waiting = !!t.yt; this.recent = played(this.recent, t.id);
+    this.last = t.id; this.role = role; this.waiting = !!t.yt; this.recent = played(this.recent, t.id);
     // Připravené video se jen odkryje, stejné číslo udrží jeho rám.
-    const { ytNext, cuts } = this.app.state, prepared = !!(this.next && this.next.id === t.id);
-    if (prepared) this.next = null;
-    this.app.setState({ nowPlaying: t.name, ...(prepared ? { ytNext: null } : {}),
-      ytMusic: t.yt ? (prepared && ytNext && ytNext.cut === cuts[t.yt] ? ytNext : { video: t.yt, no: ++this.frames, cut: cuts[t.yt] }) : null });
+    const ready = t.yt && this.app.state.ytReady.find(f => f.role === role && f.video === t.yt && f.cut === cut);
+    if (this.next && this.next.id === t.id) this.next = null;
+    this.app.setState(s => ({ nowPlaying: t.name, ytReady: s.ytReady.filter(f => f !== ready), ytMusic: t.yt ? ready || { video: t.yt, no: ++this.frames, cut } : null }));
     if (t.yt) { clearInterval(this.fade); this.fade = null; this.music.pause(); return; }
     try {
       const url = await trackUrl(t);
@@ -141,22 +151,30 @@ export class Sound {
     const ts = this.playable(), t = (this.next && ts.find(x => x.id === this.next.id)) || this.choose(ts);
     if (t) this.play(t);
   }
-  // Drží připravenou další skladbu. Volá se po každé změně stavu, takže si sama všimne
-  // smazané skladby, změněného refrénu i zavřené TV.
-  prepareNext() {
+  // Drží připravenou další skladbu a gólové písně obou týmů. Volá se po každé změně stavu,
+  // takže si sama všimne smazané skladby, změněného refrénu, nového zápasu i zavřené TV.
+  prepareMusic() {
     if (this.waiting) return; // nejdřív ať se rozjede ta, co má hrát teď
-    const { ytNext, cuts } = this.app.state;
-    let ts = this.playable();
-    if (this.next && ts.some(t => t.id === this.next.id) && (!this.next.yt || (ytNext && ytNext.cut === cuts[this.next.yt]))) return;
-    if (Date.now() < this.offlineTo) ts = ts.filter(t => !t.yt);
-    const t = this.next = this.choose(ts);
-    if (t && t.yt) this.app.setState({ ytNext: { video: t.yt, no: ++this.frames, cut: cuts[t.yt] } });
-    else if (ytNext) this.app.setState({ ytNext: null });
+    const { ytReady, cuts, match, teams } = this.app.state, offline = Date.now() < this.offlineTo, want = [];
+    const ts = this.playable();
+    if (!this.next || !ts.some(t => t.id === this.next.id)) this.next = this.choose(offline ? ts.filter(t => !t.yt) : ts);
+    if (this.next && this.next.yt) want.push({ role: 'next', video: this.next.yt, cut: cuts[this.next.yt] });
+    if (match && !offline) for (const id of [match.homeId, match.awayId]) {
+      const team = teams.find(t => t.id === id), song = this.goalSong(team);
+      if (song && song.yt) want.push({ role: id, video: song.yt, cut: team.song.cut });
+    }
+    const list = want.map(w => ytReady.find(f => f.role === w.role && f.video === w.video && f.cut === w.cut) || { ...w, no: ++this.frames });
+    if (list.length !== ytReady.length || list.some((f, i) => f !== ytReady[i])) this.app.setState({ ytReady: list });
   }
-  nextFailed(offline) {
+  readyFailed(frame, offline) {
     if (offline) this.offlineTo = Date.now() + 60000; // bez internetu se zatím chystá místní hudba
-    else if (this.next) this.broken.add(this.next.id);
-    this.next = null; this.app.setState({ ytNext: null });
+    else {
+      this.broken.add('yt-music-' + frame.video);
+      const team = this.app.state.teams.find(t => t.id === frame.role);
+      if (team) this.app.setState({ notice: 'Gólová píseň týmu ' + team.name + ' nejde přehrát, vyber jinou.' });
+    }
+    if (frame.role === 'next') this.next = null;
+    this.app.setState(s => ({ ytReady: s.ytReady.filter(f => f !== frame) }));
   }
   stopMusic() {
     this.waiting = false;

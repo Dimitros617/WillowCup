@@ -15,7 +15,7 @@ export const CATALOG = [
 ];
 const ALL = CATALOG.flatMap(g => g.teams);
 
-const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+export const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 // Hledá bez diakritiky, ve jménu i ve zkratce.
 export function findTeams(group, text) {
   const q = plain(text);

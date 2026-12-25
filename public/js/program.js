@@ -6,7 +6,10 @@ import { podium } from './rules.js';
 import { TRACKS } from './music.js';
 
 export const WIPE_MS = 420; // musí odpovídat délce animace v style.css
+const READ_MS = 700; // jak dlouho pás stojí, aby šel nápis přečíst
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+const TABLE = ['VÝSLEDKOVÁ TABULKA', 'pořadí turnaje'], AD = ['REKLAMA', 'hned jsme zpátky'];
 
 export class Program {
   constructor(app) { this.app = app; this.run = 0; }
@@ -17,10 +20,13 @@ export class Program {
   get busy() { const s = this.app.state; return !!(s.replay || s.ad || s.card || s.scene || s.intermission || s.wipe === 'in'); }
 
   // Pás překryje obraz, pod ním proběhne změna a pak odjede. Drží tak dlouho,
-  // dokud není nový obraz připravený.
-  async wipe(run, change) {
+  // dokud není nový obraz připravený. Nápis title a sub říká, co přijde.
+  async wipe(run, title, sub, change, read = READ_MS) {
     if (!this.alive(run)) return false;
-    if (this.app.state.wipe !== 'in') { this.app.sound.whoosh(); await this.set({ wipe: 'in' }); await sleep(WIPE_MS); }
+    const wipeText = { title, sub };
+    if (this.app.state.wipe !== 'in') { this.app.sound.whoosh(); await this.set({ wipe: 'in', wipeText }); await sleep(WIPE_MS); }
+    else await this.set({ wipeText });
+    await sleep(read); // až potom změna, ať pod pásem neutíká video
     let ok = this.alive(run);
     if (ok) {
       try { await change(); } catch (e) {
@@ -52,12 +58,14 @@ export class Program {
     const run = this.start();
     if (summary) this.app.sound.hush();
     if (this.party) { this.party = false; this.app.sound.hush(); this.app.sound.stopMusic(); }
-    return this.wipe(run, () => this.clear());
+    const m = this.app.state.match;
+    return this.wipe(run, 'ŽIVĚ', m && !m.over ? 'zpět do hry' : 'zpět ke stolu', () => this.clear(), 250); // hra nečeká
   }
 
   // Načte klip a nastaví ho na daný čas. Záznam nemá v hlavičce délku, proto se
   // nejdřív skočí na konec, aby ji prohlížeč zjistil.
   async load(blob, at) {
+    this.end = null;
     const v = this.app.replayRef.current; if (!v) throw new Error('okno s videem je zavřené');
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = URL.createObjectURL(blob);
@@ -72,8 +80,13 @@ export class Program {
     let seek = once('seeked'); v.currentTime = 1e9; await seek;
     const end = isFinite(v.duration) ? v.duration : v.currentTime;
     seek = once('seeked'); v.currentTime = Math.max(0, Math.min(at(end), end - 0.5)); await seek;
-    v.playbackRate = 1;
+    v.playbackRate = 1; this.end = end;
     return v;
+  }
+  // Kolik skutečných sekund replaye zbývá, zpomalený trvá déle.
+  left() {
+    const v = this.app.replayRef.current;
+    return !v || !this.end ? null : v.ended ? 0 : Math.max(0, (this.end - v.currentTime) / v.playbackRate);
   }
 
   // ---------- replay ----------
@@ -82,7 +95,7 @@ export class Program {
     const run = this.start();
     const now = Date.now();
     const clip = this.app.camera.recorder.clip(now - sec * 1000, now);
-    await this.wipe(run, async () => {
+    await this.wipe(run, 'REPLAY', `posledních ${sec} sekund`, async () => {
       await this.clear();
       const c = await clip; if (!c) throw new Error('záznam ještě není k dispozici');
       await this.set({ replay: { mode: 'live', slow: false } });
@@ -103,25 +116,25 @@ export class Program {
   // ---------- titulky ----------
   async card(card, ms, then) {
     const run = this.start();
-    if (!await this.wipe(run, async () => { await this.clear(); await this.set({ card }); })) return;
+    if (!await this.wipe(run, card.title === 'ZAČÍNÁME' ? 'ZAČÍNÁ ZÁPAS' : card.title, card.h.name + ' – ' + card.a.name, async () => { await this.clear(); await this.set({ card }); })) return;
     await sleep(ms);
     if (this.alive(run)) { if (then) then(); else this.live(); }
   }
   table() {
     if (this.app.state.intermission) { this.live(); return; }
-    this.wipe(this.start(), async () => { await this.clear(); await this.set({ intermission: true }); });
+    this.wipe(this.start(), ...TABLE, async () => { await this.clear(); await this.set({ intermission: true }); });
   }
 
   bets() {
     if (this.app.state.scene?.kind === 'bets') { this.live(); return; }
-    this.wipe(this.start(), async () => { await this.clear(); await this.set({ scene: { kind: 'bets' } }); });
+    this.wipe(this.start(), 'SÁZKY', 'aktuální kurzy', async () => { await this.clear(); await this.set({ scene: { kind: 'bets' } }); });
   }
 
   // ---------- slavnostní vyhlášení ----------
   // Stupně vítězů odspodu, nejlepší góly turnaje a nakonec zúčtování sázkařů.
   async ceremony() {
-    const { app } = this, { sound } = app, { teams, history } = app.state;
-    const ids = podium(teams, history), places = ids.map(id => ({ name: app.tName(id), color: app.tColor(id), logo: app.tLogo(id) }));
+    const { app } = this, { sound } = app, { teams, history, manual } = app.state;
+    const ids = podium(teams, history, manual), places = ids.map(id => ({ name: app.tName(id), color: app.tColor(id), logo: app.tLogo(id) }));
     if (!places.length) { app.toast('Nejdřív odehrajte aspoň jeden zápas'); return; }
     const run = this.start();
     sound.stopMusic(); this.party = true;
@@ -129,7 +142,7 @@ export class Program {
     const lines = places.map((p, i) => i === 0 ? `Vítězem turnaje ChristmasCup je ${p.name}! Gratulujeme!` : `${i + 1}. místo: ${p.name}!`);
     [intro, ...lines].forEach(t => sound.prepare(t));
     const show = (shown) => this.set({ scene: { kind: 'podium', places, shown } });
-    if (!await this.wipe(run, async () => { await this.clear(); await show(0); })) return;
+    if (!await this.wipe(run, 'VYHLÁŠENÍ VÍTĚZŮ', 'turnaj ChristmasCup', async () => { await this.clear(); await show(0); })) return;
     await this.orSkip(Promise.all([sound.speak(intro), sleep(3000)]));
     for (let shown = 1; shown <= places.length && this.alive(run); shown++) {
       const i = places.length - shown;
@@ -143,8 +156,8 @@ export class Program {
     if (plan.length && !await this.clips(run, plan, plan.map(p => clipText(p.ev)), 'NEJLEPŠÍ GÓLY')) return;
     // Zúčtování jen když někdo opravdu sázel.
     const table = ((app.state.guests || {}).table || []).filter(r => r.count);
-    if (!table.length) { if (plan.length) this.wipe(run, async () => { await this.clear(); await show(places.length); }); return; }
-    if (!await this.wipe(run, async () => { await this.clear(); await this.set({ scene: { kind: 'king', table } }); })) return;
+    if (!table.length) { if (plan.length) this.wipe(run, 'STUPNĚ VÍTĚZŮ', 'turnaj ChristmasCup', async () => { await this.clear(); await show(places.length); }); return; }
+    if (!await this.wipe(run, 'KRÁL SÁZKAŘŮ', 'velké zúčtování', async () => { await this.clear(); await this.set({ scene: { kind: 'king', table } }); })) return;
     sound.fanfare(); await sleep(2600);
     if (this.alive(run)) sound.speak(`Králem sázkařů je ${table[0].name}!`);
   }
@@ -156,7 +169,7 @@ export class Program {
     if (ad.lines) { this.spot(run, ad); return; }
     if (!this.app.screenOn()) { this.app.toast('Pro reklamu otevři TV okno'); return; }
     if (ad.yt) { this.youtube(run, ad); return; }
-    this.wipe(run, async () => {
+    this.wipe(run, ...AD, async () => {
       await this.clear();
       await this.set({ ad: { name: ad.name } });
       const el = this.app.adRef.current; if (!el) return;
@@ -175,7 +188,7 @@ export class Program {
 
   // Pás drží, dokud video nehraje, nejdéle ale 6 s: YouTube může začít vlastní reklamou.
   youtube(run, ad) {
-    this.wipe(run, async () => {
+    this.wipe(run, ...AD, async () => {
       await this.clear();
       let ready, fail; const playing = new Promise((ok, no) => { ready = ok; fail = no; });
       playing.catch(() => {});
@@ -196,7 +209,7 @@ export class Program {
     const { sound } = this.app, end = spot.brand + '. ' + spot.slogan;
     [...spot.lines, end].forEach(t => sound.prepare(t));
     const show = (step) => this.set({ ad: { name: spot.name, spot, step } });
-    if (!await this.wipe(run, async () => { await this.clear(); this.spotOn = true; await show(0); })) return;
+    if (!await this.wipe(run, ...AD, async () => { await this.clear(); this.spotOn = true; await show(0); })) return;
     sound.play(TRACKS.find(t => t.id === 'v-polka'));
     for (let i = 0; i <= spot.lines.length; i++) {
       await show(i);
@@ -240,17 +253,18 @@ export class Program {
     const title = scope.scope === 'match' ? 'SOUHRN ZÁPASU' : 'SOUHRN ' + scope.period + '. TŘETINY';
     // Titulek naskočí hned a překryje čekání na texty.
     const ready = prepared || this.prepare(rec, scope);
-    if (!await this.wipe(run, async () => { await this.clear(); await this.set({ card: { ...base, title, sub: 'NEJLEPŠÍ MOMENTY' }, reel: { n: 0, of: 0 } }); })) return;
+    if (!await this.wipe(run, title, base.h.name + ' – ' + base.a.name, async () => { await this.clear(); await this.set({ card: { ...base, title, sub: 'NEJLEPŠÍ MOMENTY' }, reel: { n: 0, of: 0 } }); })) return;
     const { plan, texts } = await ready;
     if (!this.alive(run)) return;
     if (!plan.length) { await this.live(); app.setState({ notice: 'Pro souhrn zatím není uložený žádný záběr.' }); return; }
     await this.orSkip(Promise.all([sound.speak(texts.intro), sleep(2500)]));
 
     if (!await this.clips(run, plan, texts.clips)) return;
-    if (!await this.wipe(run, async () => { await this.clear(); await this.set({ card: { ...base, title: scope.scope === 'match' ? 'KONEČNÝ STAV' : 'STAV PO ' + scope.period + '. TŘETINĚ', sub: rec.tag }, reel: { n: plan.length, of: plan.length } }); })) return;
+    const last = scope.scope === 'match' ? 'KONEČNÝ STAV' : 'STAV PO ' + scope.period + '. TŘETINĚ';
+    if (!await this.wipe(run, last, base.h.name + ' – ' + base.a.name, async () => { await this.clear(); await this.set({ card: { ...base, title: last, sub: rec.tag }, reel: { n: plan.length, of: plan.length } }); })) return;
     await this.orSkip(Promise.all([sound.speak(texts.outro), sleep(3500)]));
     if (!this.alive(run)) return;
-    if (scope.scope === 'match') this.wipe(run, async () => { await this.clear(); await this.set({ intermission: true }); });
+    if (scope.scope === 'match') this.wipe(run, ...TABLE, async () => { await this.clear(); await this.set({ intermission: true }); });
     else this.live();
   }
   // Pustí záběry za sebou. Vrátí false, když je přerušil jiný program.
@@ -263,7 +277,7 @@ export class Program {
       const at = this.app.state.clips.find(c => c.id === ev.id)?.at ?? pre;
       const blob = next; next = fetchClip(i + 1);
       let v = null;
-      const shown = await this.wipe(run, async () => {
+      const shown = await this.wipe(run, ev.label.toUpperCase(), `${badge === 'SOUHRN' ? 'záběr' : 'nejlepší góly, záběr'} ${i + 1} z ${plan.length}`, async () => {
         try {
           const b = await blob;
           await this.set({ card: null, ad: null, intermission: false, replay: { mode: 'reel', slow: false }, scene: null, reel: { badge, n: i + 1, of: plan.length, label: ev.label, when: (plan[i].tag ? plan[i].tag.toUpperCase() + ' · ' : '') + ev.period + '. TŘETINA · ' + ev.clock, text: texts[i] } });

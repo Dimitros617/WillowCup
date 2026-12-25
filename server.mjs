@@ -20,7 +20,7 @@ process.removeAllListeners('warning');
 const { openStore } = await import('./db.mjs');
 const { askClaude } = await import('./ai.mjs');
 const { fetchLogo } = await import('./logo.mjs');
-const { lookup, checkSongs } = await import('./youtube.mjs');
+const { lookup, checkSongs, parseLink } = await import('./youtube.mjs');
 const { createGuests, addresses } = await import('./guests.mjs');
 const { createRemote } = await import('./dalka.mjs');
 
@@ -86,6 +86,12 @@ async function api(req, url) {
       const k = kind === 'ad' ? 'ad' : 'music', { videos, skipped, from } = songs ? await checkSongs(songs) : await lookup(link), added = [];
       for (const v of videos) added.push(await store.saveMedia(`yt-${k}-${v.video}`, k, v.name, 'text/x-youtube', [Buffer.from(v.video)]));
       return { added, skipped, from };
+    }
+    case 'POST song': { // gólová píseň týmu, do playlistu se nepřidává
+      const { url: link } = await readJson(req);
+      if (!parseLink(link).video) throw new Error('odkaz vede na playlist, vlož odkaz na jednu písničku');
+      const { videos: [song], from } = await lookup(link);
+      return { ...song, from: from || 0 };
     }
     case 'POST ai': return { text: await askClaude(await readJson(req)) };
     case 'DELETE tournament': store.resetTournament(); guests.touched(); return {};

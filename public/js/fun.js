@@ -7,3 +7,12 @@ export const FUN = [
   { type: 'swear', icon: 'vykricnik', name: 'Sprosté slovo', title: 'Komu dřív ujede sprosté slovo', says: ['{t} použil výraz, který se do vysílání nehodí.', 'Pípnutí! {t} platí do prasátka.'] },
   { type: 'dance', icon: 'nota', name: 'Taneček', title: 'Kdo dřív předvede vítězný taneček', says: ['{t} tančí! Porota dává devět bodů z deseti.', 'Tohle nacvičovali celý advent. {t} a jejich taneček!'] },
 ];
+
+// Možnost sázky podle id. Přesný výsledek má místo seznamu mřížku kurzů od stavu
+// zápasu nahoru: odds[o kolik víc dají domácí][o kolik víc dají hosté].
+export function pickOf(market, id) {
+  if (!market.odds) return market.picks.find(p => p.id === id);
+  const s = /^(\d{1,3})-(\d{1,3})$/.exec(id); if (!s) return undefined;
+  const odds = market.odds[s[1] - market.from[0]]?.[s[2] - market.from[1]];
+  return odds ? { id: Number(s[1]) + '-' + Number(s[2]), label: Number(s[1]) + ' : ' + Number(s[2]), odds } : undefined;
+}

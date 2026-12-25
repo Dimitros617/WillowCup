@@ -36,6 +36,19 @@ p{line-height:1.45;color:var(--tlum);margin:14px 0;}
 .pruh button:active:not(:disabled){filter:brightness(.8);}
 .pruh .on{box-shadow:inset 0 0 0 5px var(--puk);}
 .pruh .ano{--b:#1C7C54;}.pruh .ne{--b:#33475C;}
+/* Vlastní tip na výsledek: ukazatel skóre s barvami týmů. */
+.tip{border-radius:14px;overflow:hidden;background:var(--noc);}
+.tip-tymy{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:var(--cara);}
+.tip-tym{min-width:0;padding:12px 8px 14px;background:var(--b);color:var(--i);text-align:center;font-weight:600;}
+.tip-tym>span{display:block;min-height:1.2em;overflow-wrap:anywhere;line-height:1.2;}
+.tip-tym>div{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;margin-top:8px;}
+.tip-tym b{font:700 60px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;}
+.tip-tym button{height:60px;border:none;border-radius:12px;background:#FFF;color:var(--noc);font-size:30px;font-weight:700;}
+.tip-tym button:active:not(:disabled){filter:brightness(.85);}
+.tip-tym button:disabled{opacity:.35;}
+@media (max-width:400px){.tip-tym>div{grid-template-columns:44px 1fr 44px;}.tip-tym b{font-size:48px;}}
+.tip-vsadit{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:70px;padding:8px 18px;border:none;background:var(--noc);color:#FFF;font-size:19px;font-weight:700;}
+.tip-vsadit b{font:700 34px/1 'Barlow Condensed',sans-serif;white-space:nowrap;}
 
 /* Tiket vyroste z ťuknutého políčka a má jeho barvu. */
 .clona{position:fixed;inset:0;z-index:20;background:rgba(14,34,56,.6);display:flex;align-items:flex-end;justify-content:center;animation:ukaz .2s;}

@@ -3,7 +3,7 @@
 import * as store from './store.js';
 
 // Odkazy na prvky stránky a API klíče počítač nikdy neopustí.
-const PRIVATE = new Set(['replayRef', 'adRef', 'stream', 'oaiKey', 'elKey', 'onOaiKey', 'onElKey', 'onTablet']);
+const PRIVATE = new Set(['replayRef', 'adRef', 'replayLeft', 'ytFrames', 'stream', 'oaiKey', 'elKey', 'onOaiKey', 'onElKey', 'onTablet']);
 const KEEP = 80; // kolik posledních obrazovek jde ještě ovládat
 
 export function pack(v) {

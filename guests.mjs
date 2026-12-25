@@ -5,11 +5,12 @@ import dgram from 'node:dgram';
 import { networkInterfaces } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import * as rules from './bets.mjs';
+import { pickOf } from './public/js/fun.js';
 import { standings, bracket } from './public/js/rules.js';
 
 const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/style.css', '/js/sazky.js': '/js/sazky.js', '/js/lib.js': '/js/lib.js', '/js/ikony.js': '/js/ikony.js', '/js/hokejista.js': '/js/hokejista.js', '/js/turnaj.js': '/js/turnaj.js' };
 // Režie na tabletu. Ovládat jde, jen když je to v nastavení zapnuté, viz dalka.mjs.
-for (const f of ['administrace', 'panel', 'stage', 'teams', 'fun', 'scenes', 'qr', 'youtube']) PAGES[`/js/${f}.js`] = `/js/${f}.js`;
+for (const f of ['administrace', 'panel', 'upravy', 'stage', 'teams', 'fun', 'scenes', 'qr', 'youtube']) PAGES[`/js/${f}.js`] = `/js/${f}.js`;
 PAGES['/administrace'] = '/administrace.html';
 const ASSETS = /^\/(fonts\/[\w-]+\.woff2|vendor\/[\w.-]+\.js)$/;
 const MAX_PLAYERS = 100;
@@ -38,7 +39,7 @@ export function createGuests(store) {
     if (live && !matches.has(live.id)) matches.set(live.id, live);
     const bets = store.bets(), verdicts = store.verdicts(), decided = new Set(verdicts.map(v => v.market));
     return snap = {
-      m: live && !matches.get(live.id).saved ? live : null, so: s.live?.so, on: s.prefs?.bets !== false, tablet: s.prefs?.tablet === true, teams, bets, verdicts, customs: store.customs().filter(c => !decided.has(rules.CUSTOM + c.id)), matches,
+      m: live && !matches.get(live.id).saved ? live : null, so: s.live?.so, on: s.prefs?.bets !== false, tablet: s.prefs?.tablet === true, manual: s.prefs?.manual || {}, teams, bets, verdicts, customs: store.customs().filter(c => !decided.has(rules.CUSTOM + c.id)), matches,
       history: all.matches, rows: rules.accounts(store.players(), bets, (id) => matches.get(id), verdicts),
     };
   }
@@ -62,7 +63,7 @@ export function createGuests(store) {
       out.push({ match, market, icon: k.icon, title: k.title, picks, count: bs.length, stake: bs.reduce((s, b) => s + b.stake, 0), ...rest });
     };
     for (const c of d.customs) add('', rules.CUSTOM + c.id, { icon: 'hvezda', title: c.title }, c.picks, { custom: c.id, closed: c.closed });
-    for (const m of new Set([d.m, d.history.at(-1)].filter(Boolean))) for (const k of rules.FUNNY) {
+    for (const m of new Set([d.m, d.history.findLast(h => !h.manual)].filter(Boolean))) for (const k of rules.FUNNY) {
       if (!waiting.some(b => b.match === m.id && b.market === k.id)) continue;
       add(m.id, k.id, k, k.picks.map(p => { if (p.label) return p; const t = team(d, p.id === 'h' ? m.homeId : m.awayId); return { id: p.id, label: t.name, color: t.color }; }), { past: m !== d.m });
     }
@@ -94,10 +95,11 @@ export function createGuests(store) {
     const d = data(), history = d.history;
     const side = (m, s) => d.teams.has(m[s + 'Id']) ? team(d, m[s + 'Id']) : { name: m[s + 'Name'] || '?', color: m[s + 'Color'] || '#94A3B8', logo: null };
     const brief = (m) => ({ id: m.id, tag: m.tag || 'Zápas', home: side(m, 'home'), away: side(m, 'away'), sh: m.sh, sa: m.sa, so: !!m.so, date: m.date || m.startedAt || 0, live: m === d.m });
-    const m = id ? d.matches.get(id) : d.m || history.at(-1);
+    const m = id ? d.matches.get(id) : d.m || history.findLast(h => !h.manual) || history.at(-1);
     return {
-      table: standings([...d.teams.values()], history).map(({ id, logo, ...r }) => r),
-      bracket: bracket(history, d.m).map(({ match, homeId, awayId, ...g }) => ({ ...g, id: match?.id, sh: match?.sh, sa: match?.sa, home: match ? side(match, 'home') : homeId && team(d, homeId), away: match ? side(match, 'away') : awayId && team(d, awayId) })),
+      byHand: !!(d.manual.order || Object.keys(d.manual.fix || {}).length),
+      table: standings([...d.teams.values()], history, d.manual).map(({ id, logo, ...r }) => r),
+      bracket: bracket(history, d.m, d.manual.slots).map(({ match, homeId, awayId, ...g }) => ({ ...g, id: match?.id, sh: match?.sh, sa: match?.sa, home: match ? side(match, 'home') : homeId && team(d, homeId), away: match ? side(match, 'away') : awayId && team(d, awayId) })),
       matches: [...history].reverse().map(brief),
       detail: m ? { ...brief(m), events: (m.events || []).map(e => ({ id: e.id, type: e.type, label: String(e.label || ''), clock: e.clock, period: e.period, side: e.side || null, sh: e.sh, sa: e.sa })) } : null,
     };
@@ -113,12 +115,12 @@ export function createGuests(store) {
     return { token: id, ...view(id) };
   }
   function bet(id, { market, pick, stake, odds }) {
-    const d = data(), me = mine(d, id), k = open(d).find(x => x.id === market), p = k && k.picks.find(x => x.id === pick);
+    const d = data(), me = mine(d, id), k = open(d).find(x => x.id === market), p = k && pickOf(k, String(pick));
     if (!p) throw oops('Tahle sázka už je zavřená.');
     if (!Number.isInteger(stake) || stake < rules.MIN) throw oops(`Nejmenší sázka je ${rules.MIN} VrbCoinů.`);
     if (stake > me.balance) throw oops('Tolik VrbCoinů nemáš.');
     if (!(p.odds >= Number(odds) * 0.95)) throw oops(`Kurz se mezitím změnil na 1 : ${String(p.odds).replace('.', ',')}. Potvrď sázku znovu.`);
-    store.addBet({ id: randomUUID(), player: id, match: market.startsWith(rules.CUSTOM) ? '' : d.m.id, market, pick, stake, odds: p.odds, at: Date.now(), seen: d.m ? rules.lastSeen(d.m) : 0, label: `${k.title}: ${p.label}` });
+    store.addBet({ id: randomUUID(), player: id, match: market.startsWith(rules.CUSTOM) ? '' : d.m.id, market, pick: p.id, stake, odds: p.odds, at: Date.now(), seen: d.m ? rules.lastSeen(d.m) : 0, label: `${k.title}: ${p.label}` });
     snap = null;
     return view(id);
   }

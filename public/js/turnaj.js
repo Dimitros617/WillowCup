@@ -82,7 +82,7 @@ export function Turnaj({ api }) {
   }
   return html`<div>
     <div class="druhy">${[['tabulka', 'Tabulka'], ['pavouk', 'Pavouk'], ['vysledky', 'Výsledky']].map(([id, label]) => html`<button key=${id} class=${id === part ? 'on' : ''} aria-pressed=${id === part} onClick=${() => { setPart(id); scrollTo(0, 0); }}>${label}</button>`)}</div>
-    ${part === 'tabulka' ? html`<${Tabulka} rows=${cup.table} /><p>Výhra je za 2 body, remíza za 1. Počítají se jen zápasy ve skupině.</p>`
+    ${part === 'tabulka' ? html`<${Tabulka} rows=${cup.table} /><p>Výhra je za 2 body, remíza za 1. Počítají se jen zápasy ve skupině.${cup.byHand ? ' Tabulku upravila režie.' : ''}</p>`
       : part === 'pavouk' ? html`<${Pavouk} games=${cup.bracket} onOpen=${show} /><p>Ťukni na odehraný zápas a uvidíš jeho průběh.</p>`
       : cup.matches.length ? cup.matches.map(m => html`<button class="zapas" key=${m.id} onClick=${() => show(m.id)}><small>${m.tag}, ${day(m.date)}${m.so ? ', po nájezdech' : ''}</small><${Vysledek} m=${m} /></button>`)
       : html`<p>Zatím se nic neodehrálo. První výsledek se tu objeví po konci zápasu.</p>`}

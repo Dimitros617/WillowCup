@@ -35,9 +35,18 @@ Nápovědu ukáže `?` nebo `F1`. Když při replayi nebo souhrnu spustíš čas
 
 ## Týmy a loga
 
-V záložce **Turnaj** klikni u týmu na **Upravit**. Barvu vybereš z nabídky nebo vlastní. Logo jde vzít z katalogu (NHL, česká extraliga, vlajky národních týmů), nebo vložit adresu obrázku z internetu. Vlastní jméno týmu výběr z katalogu nepřepíše.
+V záložce **Turnaj** klikni u týmu na **Upravit**. Barvu vybereš z nabídky nebo vlastní. Logo jde vzít z katalogu (NHL, česká extraliga, vlajky národních týmů), nebo vložit adresu obrázku z internetu. **Gólovou píseň** vyťukáš ze seznamu (stadionové hity, tvoje hudba, vestavěné skladby), nebo vložíš odkaz na YouTube, klidně s časem (Sdílet, Začít v): po gólu týmu zazní výkřik a hned po něm ona, i s vypnutým Auto DJ. Začátek a délku jde upravit. Vlastní jméno týmu výběr z katalogu nepřepíše.
 
 Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V repozitáři nejsou, patří klubům.
+
+## Ruční opravy
+
+Když se něco pokazí, jde to opravit rukou na počítači i na tabletu:
+
+- **Rozehraný zápas:** **Opravit zápas** změní skóre, zbývající čas, týmy i fázi. Nastavený čas znovu otevře třetinu ukončenou omylem.
+- **Odehraný zápas:** v záložce **Turnaj** u zápasu **Opravit**. Tabulka, pavouk i sázky na vítěze a výsledek se přepočítají. **Dopsat výsledek ručně** přidá zápas, který se hrál mimo aplikaci.
+- **Tabulka:** **Upravit tabulku** přepíše kterékoli číslo a šipkami složí vlastní pořadí. Další zápasy se k upraveným číslům přičtou, ruční pořadí ale nezmění. Vše vrátí **Zrušit ruční úpravy**.
+- **Pavouk:** ke každému zápasu play-off jde vybrat týmy, nebo nasadit semifinále podle tabulky (1. se 4., 2. s 3.). **Připravit zápas** ho předvyplní na záložce **Zápas**, **Zapsat výsledek** ho rovnou uloží.
 
 ## Ovládání z tabletu
 
@@ -47,7 +56,7 @@ Heslo tu není: ovládat může každý, kdo je na stejné Wi-Fi a zná adresu. 
 
 ## Sázky z mobilu
 
-Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezdívku. Dostane 1 000 VrbCoinů a sází na vítěze, třetiny, góly i přesný výsledek, nebo na věci kolem stolu: kdo se vymluví na hřiště, poleze pod stůl nebo rozlije pití. Je to jen hra, VrbCoiny nejdou koupit ani vyměnit za peníze.
+Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezdívku. Dostane 1 000 VrbCoinů a sází na vítěze, třetiny, góly i vlastní tip na konečný výsledek, nebo na věci kolem stolu: kdo se vymluví na hřiště, poleze pod stůl nebo rozlije pití. Je to jen hra, VrbCoiny nejdou koupit ani vyměnit za peníze.
 
 - **Průběh a turnaj:** v **Průběh** je časová osa zápasu, v **Turnaj** tabulka, pavouk a výsledky. Ťuknutí na odehraný zápas ukáže jeho průběh.
 - **QR kód v rohu TV:** v záložce **Sázky** nastavíš **Pořád**, **Mimo hru** nebo **Vypnuto**.
@@ -126,6 +135,7 @@ Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a sou
 | `public/sazky.html`, `public/js/sazky.js` | stránka pro mobil hosta |
 | `public/js/panel.js` | režie |
 | `public/js/recorder.js` | průběžný záznam pro replaye a sestřih |
-| `public/js/rules.js` | tabulka, statistiky, nájezdy |
+| `public/js/rules.js` | tabulka, pavouk, statistiky, nájezdy, ruční opravy |
+| `public/js/upravy.js` | dialogy pro ruční opravy a pavouk v režii |
 
 Písma Barlow a Barlow Condensed jsou pod licencí OFL (`public/fonts/OFL.txt`), React a htm jsou přiložené ve `public/vendor`.

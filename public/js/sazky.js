@@ -2,6 +2,7 @@
 import { html, React, ReactDOM } from './lib.js';
 import { Ikona } from './ikony.js';
 import { Hokejista, HO, rekni } from './hokejista.js';
+import { pickOf } from './fun.js';
 import { Prubeh, Turnaj } from './turnaj.js';
 
 const { useState, useEffect, useLayoutEffect, useRef } = React;
@@ -136,6 +137,17 @@ function Tiket({ market, pick, from, me, min, delay, err, onBet, onClose }) {
   </form></div>`;
 }
 
+const place = (el) => { const q = el.getBoundingClientRect(), s = getComputedStyle(el); return { x: q.x, y: q.y, w: q.width, h: q.height, bg: s.backgroundColor, ink: s.color }; };
+// Přesný výsledek: host si ho naťuká sám, začíná od toho, co už padlo.
+function Vysledkovka({ k, match, broke, onPick }) {
+  const [more, setMore] = useState(null), at = [0, 1].map(i => Math.max(k.from[i], more ? more[i] : 0));
+  const pick = pickOf(k, at.join('-')), max = k.odds.length - 1;
+  const side = (i, t) => html`<div class="tip-tym" role="group" aria-label=${t.name} style=${{ '--b': t.color, '--i': ink(t.color) }}><span>${t.name}</span>
+    <div><button aria-label=${t.name + ': o gól míň'} disabled=${at[i] <= k.from[i]} onClick=${() => setMore(at.map((n, j) => j === i ? n - 1 : n))}>−</button><b aria-live="polite">${at[i]}</b><button aria-label=${t.name + ': o gól víc'} disabled=${at[i] >= k.from[i] + max} onClick=${() => setMore(at.map((n, j) => j === i ? n + 1 : n))}>+</button></div></div>`;
+  return html`<div class="tip"><div class="tip-tymy">${side(0, match.home)}${side(1, match.away)}</div>
+    <button class="tip-vsadit" disabled=${broke || !pick} onClick=${(e) => onPick({ market: k.id, pick: pick.id, from: place(e.currentTarget) })}>Vsadit na ${at.join(' : ')}${pick ? html`<b>${kurz(pick.odds)}</b>` : null}</button></div>`;
+}
+
 const GROUPS = [['zapas', 'Zápas'], ['goly', 'Góly'], ['sranda', 'Pro zasmání']];
 const COLORS = { y: 'ano', n: 'ne' };
 const SHAPE = { 2: '', 3: ' tri', 4: ' vic', 5: ' vic sest', 6: ' vic sest' };
@@ -148,7 +160,7 @@ function Nabidka({ v, sel, onPick }) {
   return html`<div class="druhy">${groups.map(([id, label]) => html`<button key=${id} class=${id === now ? 'on' : ''} aria-pressed=${id === now} onClick=${() => { setGroup(id); scrollTo(0, 0); }}>${label}</button>`)}</div>
     ${here.map(k => html`<section class="trh" key=${k.id}>
       <h2><${Ikona} id=${k.icon} />${k.title}</h2>
-      <div class=${'pruh' + (SHAPE[k.picks.length] ?? ' vic')}>${k.picks.map(p => html`<button key=${p.id} class=${(COLORS[p.id] || '') + (sel && sel.market === k.id && sel.pick === p.id ? ' on' : '')} style=${p.color ? { '--b': p.color, '--i': ink(p.color) } : {}} disabled=${v.me.broke} onClick=${(e) => { const q = e.currentTarget.getBoundingClientRect(), s = getComputedStyle(e.currentTarget); onPick({ market: k.id, pick: p.id, from: { x: q.x, y: q.y, w: q.width, h: q.height, bg: s.backgroundColor, ink: s.color } }); }}>${p.label}<b>${kurz(p.odds)}</b></button>`)}</div>
+      ${k.odds ? html`<${Vysledkovka} k=${k} match=${v.match} broke=${v.me.broke} onPick=${onPick} />` : html`<div class=${'pruh' + (SHAPE[k.picks.length] ?? ' vic')}>${k.picks.map(p => html`<button key=${p.id} class=${(COLORS[p.id] || '') + (sel && sel.market === k.id && sel.pick === p.id ? ' on' : '')} style=${p.color ? { '--b': p.color, '--i': ink(p.color) } : {}} disabled=${v.me.broke} onClick=${(e) => onPick({ market: k.id, pick: p.id, from: place(e.currentTarget) })}>${p.label}<b>${kurz(p.odds)}</b></button>`)}</div>`}
     </section>`)}
     ${here.length ? null : html`<p>Tady už je rozhodnuto. Zkus jiný druh sázek.</p>`}`;
 }
@@ -195,7 +207,7 @@ function App() {
   };
   if (!v) return html`<div class="vstup"><h1>ChristmasCup</h1><p role="status">${off || 'Připojuji se…'}</p></div>`;
   if (!v.me) return html`<${Hlava} v=${v} /><${Vstup} err=${off || (msg && msg.text)} onJoin=${(name) => act('join', { name })} />`;
-  const me = v.me, market = sel && v.markets.find(k => k.id === sel.market), pick = market && market.picks.find(p => p.id === sel.pick), waiting = me.bets.filter(b => b.state === 'open').length;
+  const me = v.me, market = sel && v.markets.find(k => k.id === sel.market), pick = market && pickOf(market, sel.pick), waiting = me.bets.filter(b => b.state === 'open').length;
   const close = () => { setSel(null); setMsg(null); };
   return html`<div>
     <${Hlava} v=${v} />

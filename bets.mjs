@@ -14,6 +14,7 @@ const AGAIN = [
   { type: 'injury', per: 0.06, icon: 'kriz', title: 'Zraní se ještě nějaká figurka' },
 ];
 const RACE = [['goal', 'Gól'], ['save', 'Zákrok', 0.25], ['post', 'Tyčka', 0.12], ['scrum', 'Šarvátka', 0.06]];
+const MORE = 20; // o kolik gólů víc jde tipnout v přesném výsledku
 const SIDES = [{ id: 'h' }, { id: 'a' }], YES = [{ id: 'y', label: 'Ano' }, { id: 'n', label: 'Ne' }];
 // Zábavné sázky. Kromě zápisu z hry je může režie rozhodnout i ručně.
 export const FUNNY = [
@@ -40,6 +41,7 @@ export function rates(m, history) {
   const get = (id) => t[id] || (t[id] = { min: K, f: PRIOR * K, a: PRIOR * K });
   let min = K, sum = PRIOR * K * 2;
   for (const h of history) {
+    if (h.manual) continue; // ručně dopsaný výsledek nemá zapsané góly
     const len = (h.periods || 1) * (h.periodMin || 5), sh = goals(h).filter(e => e.side === 'h').length, sa = goals(h).length - sh;
     const H = get(h.homeId), A = get(h.awayId);
     H.min += len; H.f += sh; H.a += sa; A.min += len; A.f += sa; A.a += sh;
@@ -58,7 +60,7 @@ export function totalLine(m, history) {
 }
 // Jak často se něco zapisuje za minutu.
 function pace(type, per, m, history) {
-  const K = 15, all = [...history, m];
+  const K = 15, all = [...history.filter(h => !h.manual), m];
   const min = all.reduce((s, x) => s + (x === m ? (x.periods * x.periodMin - minutesLeft(m)) : (x.periods || 1) * (x.periodMin || 5)), 0);
   return (all.reduce((s, x) => s + (x.events || []).filter(e => e.type === type).length, 0) + per * K) / (min + K);
 }
@@ -93,17 +95,17 @@ export function markets(m, history, bets, clock = m.clock, verdicts = []) {
   };
   const sides = (p) => [['h', null, p], ['a', null, 1 - p]], yes = (p) => [['y', 'Ano', p], ['n', 'Ne', 1 - p]];
 
-  let home = 0, tie = 0, far = 0, both = 0, over = 0; const line = totalLine(m, history), score = new Map();
-  const add2 = (x, y, p) => { const k = x + '-' + y; score.set(k, (score.get(k) || 0) + p); };
+  let home = 0, tie = 0, far = 0, both = 0, over = 0; const line = totalLine(m, history);
+  const score = Array.from({ length: MORE + 1 }, () => Array(MORE + 1).fill(0));
   outcomes(r, left, (p, i, j) => {
-    const d = lead + i - j, x = m.sh + i, y = m.sa + j;
+    const d = lead + i - j;
     if (d > 0) home += p; else if (d === 0) tie += p;
     if (Math.abs(d) >= 2) far += p;
     if (h + i > 0 && a + j > 0) both += p;
     if (n + i + j > line) over += p;
-    if (d) add2(x, y, p); else { add2(x + 1, y, p / 2); add2(x, y + 1, p / 2); } // remízu rozhodnou nájezdy
+    if (i <= MORE && j <= MORE) score[i][j] += p;
   });
-  add('zapas', 'pohar', 'win', 'Kdo vyhraje', sides(home + tie / 2));
+  add('zapas', 'pohar', 'win', 'Kdo vyhraje', sides(tie < 1 ? home / (1 - tie) : 0.5)); // při remíze se vklad vrací
   if (left <= 0) return out;
   const g = r.h / (r.h + r.a), playing = !m.breakAfter && clock > 0;
   add('goly', 'branka', 'goal', n ? 'Kdo dá další gól' : 'Kdo dá první gól', sides(g));
@@ -113,12 +115,13 @@ export function markets(m, history, bets, clock = m.clock, verdicts = []) {
     add('zapas', 'hodiny', 'pw:' + m.period, `Kdo vyhraje ${m.period}. třetinu`, [['h', null, w], ['x', 'Remíza', x], ['a', null, 1 - w - x]]);
     add('goly', 'presypky', 'gp:' + m.period, `Padne ještě gól v ${m.period}. třetině`, yes(1 - Math.exp(-(r.h + r.a) * clock / 60)));
   }
-  add('zapas', 'najezd', 'so', 'Dojde na nájezdy', yes(tie));
   add('zapas', 'naskok', 'far', 'Vyhraje někdo o dva a víc', yes(far));
   if (m.period === 1 && playing && n < line) { const l = String(line).replace('.', ','); add('goly', 'pocet', 'total', 'Kolik padne gólů', [['o' + line, 'Víc než ' + l, over], ['u' + line, 'Míň než ' + l, 1 - over]]); }
   if (!h || !a) add('goly', 'oba', 'both', 'Dají gól oba týmy', yes(both));
-  const best = [...score].sort((x, y) => y[1] - x[1]).slice(0, 6).sort(([x], [y]) => { const [a1, a2] = x.split('-'), [b1, b2] = y.split('-'); return (b1 - b2) - (a1 - a2) || b1 - a1; });
-  add('goly', 'terc', 'score', 'Tipni přesný výsledek', best.map(([k, p]) => [k, k.replace('-', ' : '), p]));
+  // Přesný výsledek si host zadá sám, proto se posílají kurzy na všechny dosažitelné.
+  const tips = new Map(); for (const b of bets) if (b.market === 'score' && settle(b, m, verdicts).state === 'open') tips.set(b.pick, (tips.get(b.pick) || 0) + b.stake);
+  const grid = score.map((row, i) => row.map((p, j) => price([p, Math.max(0, 1 - p)], [tips.get((m.sh + i) + '-' + (m.sa + j)) || 0, 0])[0]));
+  if (grid.every(row => row.every(o => o))) out.push({ id: 'score', group: 'goly', icon: 'terc', title: 'Jak to skončí', picks: [], from: [m.sh, m.sa], odds: grid });
 
   const race = RACE.map(([type, , per]) => type === 'goal' ? r.h + r.a : pace(type, per, m, history)), sum = race.reduce((x, y) => x + y, 0);
   for (const k of FUNNY) {
@@ -170,14 +173,15 @@ function auto(b, m) {
   if (events.some(e => matters(e) && e.t > b.seen && e.t <= from)) return { state: 'void', why: 'něco se stalo hned po sázce' };
   const open = { state: 'open' }, is = (won) => ({ state: won ? 'won' : 'lost' }), none = { state: 'void', why: 'v zápase už se to nestalo', undecided: true };
   const done = m.over || m.saved, tied = m.sh === m.sa, yes = b.pick === 'y', next = (f) => events.find(e => e.t > from && f(e));
-  // Výsledek platí, až když je znám vítěz. Uložená remíza vrací vklad.
-  const final = (f) => !done || (tied && !m.saved) ? open : tied ? { state: 'void', why: 'zápas skončil remízou' } : is(f());
+  // Výsledek platí, až když je zápas rozhodnutý. Remíza platí po uložení, sázku na vítěze vrací.
+  const known = done && (!tied || m.saved);
+  const final = (f) => !known ? open : tied ? { state: 'void', why: 'zápas skončil remízou' } : is(f());
   if (FIRST[kind]) { const e = next(x => x.type === kind && x.side); return e ? is(e.side === b.pick) : done ? none : open; }
   switch (kind) {
     case 'win': return final(() => (m.sh > m.sa ? 'h' : 'a') === b.pick);
-    case 'far': return final(() => (Math.abs(m.sh - m.sa) >= 2) === yes);
-    case 'score': return final(() => `${m.sh}-${m.sa}` === b.pick);
-    case 'so': return events.some(e => e.type === 'soStart') ? is(yes) : final(() => !yes);
+    case 'far': return known ? is((Math.abs(m.sh - m.sa) >= 2) === yes) : open;
+    case 'score': return known ? is(`${m.sh}-${m.sa}` === b.pick) : open;
+    case 'so': /* už se nevypisuje, platí pro dřívější sázky */ return events.some(e => e.type === 'soStart') ? is(yes) : final(() => !yes);
     case 'total': { const over = goals(m).length > Number(b.pick.slice(1)); return over || done ? is(over === (b.pick[0] === 'o')) : open; }
     case 'both': { const all = new Set(goals(m).map(e => e.side)).size === 2; return all || done ? is(all === yes) : open; }
     case 'race': { const e = next(x => RACE.some(r => r[0] === x.type)); return e ? is(e.type === b.pick) : done ? none : open; }
