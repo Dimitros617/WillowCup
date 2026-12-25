@@ -1,13 +1,26 @@
-// Malý statický server jen pro tento počítač. Prohlížeč pustí ke kameře
-// jen stránky z https nebo localhostu, proto nestačí otevřít soubor.
+// Malý server jen pro tento počítač: stránky, databáze a videa. Prohlížeč pustí
+// ke kameře jen stránky z https nebo localhostu, proto nestačí otevřít soubor.
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { createReadStream, existsSync } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major < 22 || (major === 22 && minor < 13)) {
+  console.log(`Node.js ${process.versions.node} je moc starý, databáze potřebuje 22.13 nebo novější.\nNainstaluj aktuální verzi z https://nodejs.org a spusť znovu.`);
+  process.exit(1);
+}
+// Dynamicky, aby starý Node stihl vypsat hlášku výše. Upozornění na
+// experimentální SQLite by v okně jen mátlo.
+process.removeAllListeners('warning');
+const { openStore } = await import('./db.mjs');
+const { askClaude } = await import('./ai.mjs');
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.join(HERE, 'public');
 const PORT = Number(process.env.PORT) || 4173;
 const URL_ = `http://localhost:${PORT}/`;
 const TYPES = {
@@ -15,19 +28,96 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
-const server = http.createServer(async (req, res) => {
-  try {
-    let p = decodeURIComponent(new URL(req.url, URL_).pathname);
-    if (p.endsWith('/')) p += 'index.html';
-    const file = path.join(ROOT, p);
-    if (!file.startsWith(ROOT + path.sep)) throw new Error('mimo složku');
-    const body = await readFile(file);
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(body);
-  } catch {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Nenalezeno');
+let store = null;
+const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+
+async function readJson(req) {
+  let size = 0; const parts = [];
+  for await (const c of req) {
+    size += c.length; if (size > 5e6) throw new Error('moc velká data');
+    parts.push(c);
   }
+  return JSON.parse(Buffer.concat(parts).toString('utf8'));
+}
+
+// Vrací data pro odpověď, nebo undefined, když cesta neexistuje.
+async function api(req, url) {
+  const [, , what, id] = url.pathname.split('/');
+  const q = url.searchParams;
+  if (id && !/^[\w-]{1,64}$/.test(id)) throw new Error('neplatné id');
+  switch (`${req.method} ${what}${id ? '/id' : ''}`) {
+    case 'GET all': return store.all();
+    case 'PUT state': store.saveState(await readJson(req)); return {};
+    case 'PUT matches/id': store.saveMatch(id, await readJson(req)); return {};
+    case 'DELETE matches/id': store.deleteMatch(id); return {};
+    case 'PUT clips/id': return store.saveClip(id, String(q.get('match')), Number(q.get('at')) || 0, req);
+    case 'DELETE clips/id': store.deleteClip(id); return {};
+    case 'DELETE clips':
+      if (q.get('match')) return { deleted: store.deleteClipsOf(q.get('match')) };
+      if (q.has('except')) return { deleted: store.deleteClipsExcept(q.get('except')) };
+      return undefined;
+    case 'PUT media/id': {
+      const type = String(q.get('type'));
+      if (!/^(audio|video)\/[\w.+-]+$/.test(type)) throw new Error('soubor není hudba ani video');
+      return store.saveMedia(id, q.get('kind') === 'ad' ? 'ad' : 'music', String(q.get('name')), type, req);
+    }
+    case 'DELETE media/id': store.deleteMedia(id); return {};
+    case 'POST ai': return { text: await askClaude(await readJson(req)) };
+    case 'DELETE tournament': store.resetTournament(); return {};
+  }
+}
+
+// Videa po částech (Range), aby v nich šlo přeskakovat.
+async function sendFile(req, res, id) {
+  const type = /^[\w-]{1,64}$/.test(id) && (store.mediaType(id) || (store.hasClip(id) && 'video/webm'));
+  if (!type) return notFound(res);
+  const { size } = await stat(store.file(id));
+  const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+  const start = m ? Number(m[1]) : 0;
+  const end = m && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); res.end(); return; }
+  res.writeHead(m ? 206 : 200, {
+    'Content-Type': type, 'Content-Length': end - start + 1, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff',
+    ...(m ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}),
+  });
+  // Přehrávač spojení běžně ukončí dřív, to není chyba.
+  await pipeline(createReadStream(store.file(id), { start, end }), res).catch(() => {});
+}
+
+function notFound(res) {
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('Nenalezeno');
+}
+
+async function handle(req, res) {
+  // Cizí web nesmí přes prohlížeč číst ani měnit data turnaje.
+  const origin = req.headers.origin;
+  if (!HOSTS.has(req.headers.host) || (origin && !HOSTS.has(origin.replace('http://', '')))) {
+    res.writeHead(403); res.end(); return;
+  }
+  const url = new URL(req.url, URL_);
+  if (url.pathname.startsWith('/api/')) {
+    let code = 200, out;
+    try {
+      out = await api(req, url);
+      if (out === undefined) { code = 404; out = { error: 'neznámý požadavek' }; }
+    } catch (e) { console.error('Chyba:', e.message); code = 500; out = { error: e.message }; }
+    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(out));
+    return;
+  }
+  if (url.pathname.startsWith('/files/')) return sendFile(req, res, url.pathname.slice(7));
+  let p = decodeURIComponent(url.pathname);
+  if (p.endsWith('/')) p += 'index.html';
+  const file = path.join(ROOT, p);
+  if (!file.startsWith(ROOT + path.sep)) return notFound(res);
+  const body = await readFile(file);
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+  res.end(body);
+}
+
+const server = http.createServer((req, res) => {
+  handle(req, res).catch(() => { if (res.headersSent) res.destroy(); else notFound(res); });
 });
 
 function openBrowser() {
@@ -60,6 +150,8 @@ server.on('error', (e) => {
   if (open) openBrowser();
 });
 server.listen(PORT, '127.0.0.1', () => {
+  // Až po obsazení portu, aby databázi neotevřely dvě kopie najednou.
+  store = openStore(process.env.WILLOWCUP_DATA || path.join(HERE, 'data'));
   console.log(`ChristmasCup běží na ${URL_}\nToto okno nech otevřené. Ukončíš ho klávesami Ctrl+C.`);
   if (open) openBrowser();
 });

@@ -1,46 +1,73 @@
 # ChristmasCup
 
-Živý přenos rodinného stiga hokeje: GoPro nad hřištěm, čistý obraz na televizi, režie na notebooku. Všechno běží lokálně, bez instalace dalších balíčků.
+Živý přenos rodinného stiga hokeje: GoPro nad hřištěm, čistý obraz na televizi, režie na notebooku. Přechody, replaye a automatické souhrny jako v televizi. Všechno běží lokálně, bez instalace dalších balíčků.
 
 ## Zapojení
 
 1. **GoPro → notebook přes USB-C.** Kamera se musí hlásit jako webkamera „GoPro Webcam“. Pokud se v seznamu kamer neobjeví, nainstaluj z webu GoPro program GoPro Webcam a zapni v něm kameru.
-2. **Notebook → televize přes HDMI.** Ve Windows stiskni `Win + P` a zvol **Rozšířit**.
+2. **Notebook → televize přes HDMI.** Surface Pro 9 HDMI nemá, potřebuje redukci z USB-C. Druhý USB-C port zbude na GoPro, nabíjí se přes Surface Connect. Ve Windows stiskni `Win + P` a zvol **Rozšířit**.
 3. Na televizi zapni **herní režim**. Vypne dodatečné zpracování obrazu, které přidává zpoždění.
 
 ## Spuštění
 
-Potřebuješ [Node.js](https://nodejs.org) 18 nebo novější a Chrome (případně Edge).
+Potřebuješ [Node.js](https://nodejs.org) 22.13 nebo novější a Chrome (případně Edge).
 
 1. Dvojklik na `start.bat`. Černé okno nech otevřené.
 2. Klikni na **Spustit kameru** a povol přístup. Příště se kamera spustí sama. GoPro má při prvním spuštění přednost před vestavěnou kamerou.
 3. Klikni na **Otevřít TV okno** a povol správu oken. Okno se otevře na televizi. Když ne, přetáhni ho tam.
 4. Klikni jednou do TV okna, přepne se na celou obrazovku.
 
-Mezerník spouští a přerušuje čas v obou oknech.
+## Ovládání
+
+Při zápase je všechno na jedné obrazovce. Velké tlačítko uprostřed nabízí vždy krok, který právě dává smysl: spustit hru, přerušit, další třetina, nájezdy, uložit.
+
+| Klávesa | Co dělá | Klávesa | Co dělá |
+|---|---|---|---|
+| Mezerník | čas, další třetina | `V` | souhrn |
+| `A` / `L` | gól domácí / hosté | `N` | další záběr v souhrnu |
+| `X` | zajímavý moment (čas běží dál) | `T` | tabulka na TV |
+| `Z` | vrátit poslední zápis | `R` | reklama |
+| `1` `2` `3` | replay 5, 10, 15 s | `M` | hudba |
+| `S` | zpomalit replay | `Esc` | zpět na kameru |
+
+Nápovědu ukáže `?` nebo `F1`. Když při replayi nebo souhrnu spustíš čas, TV se sama vrátí na kameru.
+
+## Souhrn
+
+Ke gólům, zákrokům, tyčkám, šarvátkám, zraněním, nájezdům a zajímavým momentům se samy ukládají záběry. Po konci třetiny a zápasu se odpočítá 5 sekund a pustí se nejvýš šest nejlepších, góly i zpomaleně. Odpočet jde zrušit, automatiku jde vypnout v Nastavení. Souhrn staršího zápasu pustíš v záložce **Turnaj**.
 
 ## Zvuk
 
-Zvuk hraje do výchozího výstupu Windows. V záložce **Další** jde pro hudbu, sirénu, reklamy a hlas z ElevenLabs / OpenAI vybrat jiný výstup, třeba televizi. Hlas prohlížeče se přesměrovat nedá, ten řídí nastavení Windows.
+Zvuk hraje do výchozího výstupu Windows. V záložce **Nastavení** jde pro hudbu, sirénu, reklamy a hlas z ElevenLabs / OpenAI vybrat jiný výstup, třeba televizi. Hlas prohlížeče se přesměrovat nedá, ten řídí nastavení Windows.
 
 ## Komentátor
 
-- Texty jsou zatím připravené české hlášky. Místo pro napojení AI je v `public/js/ai.js`.
-- Hlas zapneš v záložce **Další**: hlas prohlížeče (zdarma), ElevenLabs nebo OpenAI (s vlastním API klíčem).
+- Základ jsou připravené české hlášky podle událostí a skóre.
+- **AI texty** (Nastavení) píše Claude Code nainstalovaný a přihlášený na tomto počítači. Používá tvoje přihlášení a čerpá z jeho limitů, je to jen pro osobní použití. AI nevidí obraz, zná jen události, časy, skóre a jména. Když nejde, appka ji vypne a jede z připravených hlášek.
+- Hlas zapneš v záložce **Nastavení**: hlas prohlížeče (zdarma), ElevenLabs nebo OpenAI (s vlastním API klíčem).
 - API klíč se ukládá nešifrovaně v prohlížeči tohoto počítače a posílá se jen vybrané službě. Do repozitáře se nedostane.
 
 ## Co se ukládá
 
-Týmy, výsledky, nastavení i rozehraný zápas přežijí zavření. Hudbu, reklamy a záznam pro replaye a sestřih drží appka jen do obnovení stránky.
+Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a soubory s videem a hudbou. Po vypnutí se vrátíš do rozehraného zápasu, čas zůstane stát. Přijdeš nejvýš o poslední 3 sekundy času a o záběr, který se zrovna ukládal.
+
+- Záloha nebo přenos na jiný počítač: ukonči appku a zkopíruj složku `data`.
+- Jeden záběr má až 30 MB. Staré smažeš v Nastavení.
+- Složka `data` se do repozitáře neposílá.
 
 ## Pro vývoj
 
-`npm test` spustí testy pravidel a záznamu. Jiný port: `PORT=5000 node server.mjs`.
+`npm test` spustí testy. Jiný port nastaví proměnná `PORT`, jinou složku s daty `WILLOWCUP_DATA`.
 
 | Soubor | Co dělá |
 |---|---|
-| `server.mjs` | statický server na localhostu, otevře prohlížeč |
-| `public/js/app.js` | stav a logika, vykresluje obě okna |
+| `server.mjs` | server na localhostu, otevře prohlížeč |
+| `db.mjs` | databáze a soubory |
+| `ai.mjs` | texty přes Claude Code |
+| `public/js/app.js` | stav a logika zápasu, vykresluje obě okna |
+| `public/js/program.js` | co běží na TV: přechody, replay, souhrn, reklama |
+| `public/js/summary.js` | výběr záběrů a texty souhrnu |
+| `public/js/camera.js`, `sound.js` | kamera a záběry, zvuk a hlas |
 | `public/js/stage.js` | obraz pro televizi |
 | `public/js/panel.js` | režie |
 | `public/js/recorder.js` | průběžný záznam pro replaye a sestřih |

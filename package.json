@@ -4,7 +4,7 @@
   "private": true,
   "description": "ChristmasCup – živý přenos rodinného stiga hokeje z kamery na TV",
   "type": "module",
-  "engines": { "node": ">=18" },
+  "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node server.mjs --open",
     "test": "node --test \"test/*.test.mjs\""

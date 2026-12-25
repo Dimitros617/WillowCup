@@ -18,7 +18,7 @@ export function pickSegment(segs, from, to, now) {
   return best;
 }
 
-// Starší úseky zůstávají jen tam, kde je událost pro sestřih.
+// Starší úseky zůstávají jen tam, kde záběr události ještě není uložený na disku.
 export function pruneSegments(segs, marks, now) {
   const keep = new Set(marks.map(m => pickSegment(segs, m.from, m.to, now)));
   return segs.filter(s => !s.endedAt || now - s.endedAt < KEEP_MS || keep.has(s));
@@ -65,6 +65,7 @@ export class SegmentRecorder {
       const seg = { rec, startedAt: now, endedAt: null, chunks: [] };
       rec.onstart = () => { seg.startedAt = Date.now(); };
       rec.ondataavailable = (e) => { if (e.data && e.data.size) seg.chunks.push(e.data); };
+      seg.stopped = new Promise(ok => { rec.onstop = ok; });
       rec.start(1000);
       this.segs.push(seg);
     } catch (e) { console.warn('Záznam se nepodařilo spustit:', e); }
@@ -76,18 +77,18 @@ export class SegmentRecorder {
     return live.length ? (Date.now() - Math.min(...live.map(s => s.startedAt))) / 1000 : 0;
   }
 
-  // Vrátí { blob, offset } pro časový úsek v ms, nebo null.
+  // Vrátí { blob, startedAt } úseku pokrývajícího daný čas v ms, nebo null.
   async clip(from, to) {
     const seg = pickSegment(this.segs, from, to, Date.now());
     if (!seg) return null;
     await this.flush(seg);
     if (!seg.chunks.length) return null;
-    return { blob: new Blob(seg.chunks, { type: 'video/webm' }), offset: Math.max(0, (from - seg.startedAt) / 1000) };
+    return { blob: new Blob(seg.chunks, { type: 'video/webm' }), startedAt: seg.startedAt };
   }
 
   // Vytáhne z běžícího nahrávání i poslední necelou sekundu.
   flush(seg) {
-    if (seg.rec.state !== 'recording') return Promise.resolve();
+    if (seg.rec.state !== 'recording') return seg.stopped;
     return new Promise(resolve => {
       const done = () => { clearTimeout(to); resolve(); };
       const to = setTimeout(done, 500);

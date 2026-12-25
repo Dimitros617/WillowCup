@@ -1,124 +1,123 @@
 import { html, css, Fragment } from './lib.js';
 import { Stage } from './stage.js';
 
-function Zapas({ v }) {
-  return html`<${Fragment}>
-    ${v.noMatch ? html`
-      <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;`)}>
-        <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>NOVÝ ZÁPAS</div>
-        <div style=${css(`display:grid;grid-template-columns:1fr 1fr;gap:8px;`)}>
-          <select value=${v.setupHome} onChange=${v.onSetupHome} title="Domácí tým" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:14px;outline:none;`)}>
-            ${v.teamOpts.map((o, i) => html`<${Fragment} key=${i}><option value=${o.id}>${o.name}</option></>`)}
-          </select>
-          <select value=${v.setupAway} onChange=${v.onSetupAway} title="Hostující tým" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:14px;outline:none;`)}>
-            ${v.teamOpts.map((o, i) => html`<${Fragment} key=${i}><option value=${o.id}>${o.name}</option></>`)}
-          </select>
-        </div>
-        <div style=${css(`display:grid;grid-template-columns:1fr 76px 76px;gap:8px;`)}>
-          <select value=${v.setupTag} onChange=${v.onSetupTag} title="Fáze turnaje – Skupina se počítá do tabulky, ostatní plní play-off pavouka" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:14px;outline:none;`)}>
-            ${v.tagOpts.map((o, i) => html`<${Fragment} key=${i}><option value=${o}>${o}</option></>`)}
-          </select>
-          <select value=${v.setupPeriods} onChange=${v.onSetupPeriods} title="Počet třetin" style=${css(`width:100%;padding:9px 8px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:14px;outline:none;`)}>
-            <option value="1">1×</option><option value="2">2×</option><option value="3">3×</option>
-          </select>
-          <input type="number" min="1" max="30" value=${v.setupMin} onChange=${v.onSetupMin} title="Minut na třetinu" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:14px;outline:none;`)} />
-        </div>
-        <button onClick=${v.onStartMatch} disabled=${v.startDisabled} title="Připraví zápas, skóre a časomíru. Hru pak spustíš tlačítkem Spustit hru nebo mezerníkem" style=${css(`padding:12px;border-radius:8px;border:none;background:#D9A441;color:#0A1524;font-weight:700;font-size:15px;cursor:pointer;`)}>Zahájit zápas</button>
-        ${v.startHint ? html`<div style=${css(`font-size:12.5px;color:#F08085;`)}>${v.startHint}</div>` : null}
+const QUICK = [
+  ['save', 'Skvělý zákrok'], ['post', 'Tyčka!'], ['scrum', 'Šarvátka'],
+  ['injury', 'Zraněný hráč'], ['out', 'Puk mimo'], ['timeout', 'Oddechový čas'],
+];
+const KEYS = [
+  ['Mezerník', 'Spustit / přerušit čas, další třetina'], ['A', 'Gól domácí'], ['L', 'Gól hosté'], ['X', 'Zajímavý moment'], ['Z', 'Vrátit poslední zápis'],
+  ['1 2 3', 'Replay 5, 10, 15 sekund'], ['S', 'Zpomalit replay'], ['V', 'Souhrn'], ['N', 'Další záběr v souhrnu'], ['Esc', 'Zpět na kameru'],
+  ['T', 'Tabulka na TV'], ['R', 'Reklama'], ['M', 'Hudba'], ['?', 'Tato nápověda'],
+];
+
+// Na světlé barvě týmu tmavé písmo, jinak bílé.
+function ink(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#0A1524' : '#FFFFFF';
+}
+function B({ k, cls = '', children, ...rest }) {
+  return html`<button class=${'b ' + cls} ...${rest}><span>${children}</span>${k ? html`<kbd>${k}</kbd>` : null}</button>`;
+}
+function Goal({ name, color, k, act }) {
+  return html`<button class="b gol-b" onClick=${act} style=${{ background: color, color: ink(color) }}><span><small>GÓL</small>${name}</span><kbd>${k}</kbd></button>`;
+}
+
+// Zápas: všechno na jedné obrazovce bez posouvání, hlavní tlačítka u krajů.
+function Hra({ v }) {
+  const s = v.mainStep;
+  return html`<div class="hra">
+    <div class="sl">
+      <${Goal} name=${v.homeName} color=${v.homeColor} k="A" act=${v.onGoalH} />
+      <div class="mrizka">
+        ${QUICK.map(([t, l]) => html`<${B} key=${t} onClick=${() => v.onQuick(t, l)} title="Zastaví čas a zapíše událost">${l}</>`)}
       </div>
-      ${v.postOn ? html`
-        <div style=${css(`background:#101C2B;border:1px solid #2C3E1C;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;`)}>
-          <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>ODEHRÁNO</div>
-          <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:22px;color:#EDF3FA;`)}>${v.postLine}</div>
-          <button onClick=${v.onMakeReel} disabled=${v.reelDisabled} style=${css(`padding:11px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#F4D998;font-weight:700;font-size:14px;cursor:pointer;`)}>${v.reelBtnLabel}</button>
-          <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Sestřih vytvoř před startem dalšího zápasu – pak se záznam kamery maže.</div>
-        </div>
-      ` : null}
-    ` : null}
-    ${v.hasMatch ? html`
-                  <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;`)}>
-        <div style=${css(`display:flex;align-items:center;justify-content:space-between;`)}>
-          <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>ČASOMÍRA · ${v.periodDisplay}</div>
-          <div style=${css(`display:flex;gap:6px;`)}>
-            <button onClick=${v.onMinus10} title="Oprava času: ubere 10 sekund" style=${css(`padding:5px 10px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:700;font-size:12px;cursor:pointer;`)}>−10 s</button>
-            <button onClick=${v.onPlus10} title="Oprava času: přidá 10 sekund" style=${css(`padding:5px 10px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:700;font-size:12px;cursor:pointer;`)}>+10 s</button>
-          </div>
-        </div>
-        <div style=${css(`display:flex;align-items:center;gap:12px;`)}>
-          <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:52px;color:#F2F6FB;line-height:1;font-variant-numeric:tabular-nums;min-width:128px;`)}>${v.clockDisplay}</div>
-          <button onClick=${v.onToggleClock} title="Spustí / přeruší časomíru (klávesa mezerník). Při přerušení může hrát hudba, při spuštění sama ztichne" style=${css(`flex:1 1 0;padding:14px;border-radius:8px;border:none;background:${v.clockBtnBg};color:#0A1524;font-weight:700;font-size:16px;cursor:pointer;`)}>${v.clockBtnLabel}</button>
-        </div>
-        <div style=${css(`display:flex;align-items:center;gap:6px;`)}>
-          <div style=${css(`font-size:12px;color:#7E93AC;min-width:56px;`)}>Třetina</div>
-          ${v.periodChips.map((p, i) => html`<${Fragment} key=${i}>
-            <button onClick=${p.onClick} title="Ručně přepne na tuto třetinu. Čas na hodinách zůstane; při 00:00 se nastaví plný čas" style=${p.style}>${p.label}</button>
-          </>`)}
-        </div>
-        ${v.periodBtnOn ? html`
-          <button onClick=${v.onNextPeriod} title="Spustí další třetinu s plným časem na hodinách" style=${css(`padding:11px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#F4D998;font-weight:700;font-size:14px;cursor:pointer;`)}>Zahájit další třetinu</button>
-        ` : null}
-        ${v.soAvailable ? html`
-          <button onClick=${v.onStartSO} title="Otevře režim samostatných nájezdů – týmy se střídají, výsledek se ukazuje na TV" style=${css(`padding:11px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#F4D998;font-weight:700;font-size:14px;cursor:pointer;`)}>Remíza → samostatné nájezdy</button>
-        ` : null}
+    </div>
+
+    <div class="stred">
+      <div class="nahled-obal"><div class="nahled"><${Stage} v=${v} main=${!v.tvOn} /></div></div>
+      <div class="cas">
+        <${B} onClick=${v.onMinus10} title="Ubere 10 sekund">−10 s</>
+        <div class="hodiny"><b>${v.scoreH}</b><time>${v.clockDisplay}</time><b>${v.scoreA}</b></div>
+        <${B} onClick=${v.onPlus10} title="Přidá 10 sekund">+10 s</>
+        <div class="tretiny">${v.periods.map(p => html`<${B} key=${p.n} cls=${p.on ? 'on' : ''} onClick=${p.act} title="Ručně přepnout třetinu">${p.n}.</>`)}</div>
       </div>
-                  <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;`)}>
-        <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>GÓLY</div>
-        <div style=${css(`display:grid;grid-template-columns:1fr 1fr;gap:8px;`)}>
-          <button onClick=${v.onGoalH} title="Připíše gól domácím: zastaví čas, spustí sirénu, animaci na TV a gólový komentář" style=${css(`padding:16px 8px;border-radius:8px;border:none;background:${v.homeColor};color:#FFFFFF;font-weight:700;font-size:15px;cursor:pointer;text-shadow:0 1px 4px rgba(0,0,0,.45);`)}>GÓL · ${v.homeName}</button>
-          <button onClick=${v.onGoalA} title="Připíše gól hostům: zastaví čas, spustí sirénu, animaci na TV a gólový komentář" style=${css(`padding:16px 8px;border-radius:8px;border:none;background:${v.awayColor};color:#FFFFFF;font-weight:700;font-size:15px;cursor:pointer;text-shadow:0 1px 4px rgba(0,0,0,.45);`)}>GÓL · ${v.awayName}</button>
+      ${v.soOn ? html`<div class="rada velka">
+        <${B} cls="green" onClick=${v.onSOGoal}>${v.soTurn}: proměnil</>
+        <${B} onClick=${v.onSOMiss}>${v.soTurn}: neproměnil</>
+        ${v.soWinner ? html`<${B} cls="gold" onClick=${v.onSOFinish}>Vyhrává ${v.soWinner}</>` : null}
+      </div>` : html`<div class="rada velka"><${B} cls=${s.kind} k="mezerník" onClick=${s.act}>${s.label}</></div>`}
+      ${v.countdown ? html`<div class="rada">
+        <${B} cls="gold" k="V" onClick=${v.onSummary}>Pustit souhrn hned (${v.countdown})</>
+        <${B} k="Esc" onClick=${v.onCancelCountdown}>Zrušit souhrn</>
+      </div>` : v.onAir ? html`<div class="rada vysila">
+        ${v.liveReplay ? html`<${B} cls=${v.slow ? 'on' : ''} k="S" onClick=${v.onSlow}>${v.slow ? 'Normální rychlost' : 'Zpomalit'}</>` : null}
+        ${v.reelOn ? html`<${B} k="N" onClick=${v.onSkip}>Další záběr</>` : null}
+        <${B} cls="red" k="Esc" onClick=${v.onLive}>${v.onAir} → zpět na kameru</>
+      </div>` : html`<div class="rada">
+        <${B} k="X" onClick=${v.onMoment} title="Uloží záběr do souhrnu, čas běží dál">★ Zajímavý moment</>
+        <${B} k="Z" onClick=${v.onUndo} disabled=${!v.lastEvent} title="Vrátí poslední zápis">↩ ${v.lastEvent || 'Zatím nic k vrácení'}</>
+      </div>`}
+    </div>
+
+    <div class="sl">
+      <${Goal} name=${v.awayName} color=${v.awayColor} k="L" act=${v.onGoalA} />
+      <div class="mrizka">
+        <div class="trojice">
+          ${[5, 10, 15].map((n, i) => html`<${B} key=${n} cls="fialova" k=${i + 1} disabled=${!v.canReplay} onClick=${() => v.onReplay(n)} title="Opakovaný záběr">${n} s</>`)}
         </div>
-        <button onClick=${v.onUndo} title="Smaže poslední zápis z logu událostí; gól se odečte i ze skóre. Záchrana při překliknutí" style=${css(`padding:8px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:12.5px;cursor:pointer;`)}>Vrátit poslední událost</button>
-        <div style=${css(`display:grid;grid-template-columns:1fr 1fr;gap:8px;`)}>
-          <button onClick=${v.onMusicQuick} title="Pustí / zastaví náhodnou skladbu z playlistu (nahraješ v záložce Média)" style=${css(`padding:8px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:12.5px;cursor:pointer;`)}>${v.musicQuickLabel}</button>
-          <button onClick=${v.onPlayAd} title="Přehraje náhodné reklamní video přes celý přenos (MP4 nahraješ v záložce Média)" style=${css(`padding:8px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:12.5px;cursor:pointer;`)}>Pustit reklamu</button>
+        <${B} cls="fialova" k="V" disabled=${!v.canSummary} onClick=${v.onSummary}>Souhrn</>
+        <${B} k="T" onClick=${v.onTable}>Tabulka</>
+        <${B} k="R" onClick=${v.onAd}>Reklama</>
+        <${B} k="M" cls=${v.nowPlaying ? 'on' : ''} disabled=${!v.hasMusic} onClick=${v.onMusicQuick}>${v.nowPlaying ? 'Ztišit' : 'Hudba'}</>
+        ${v.canEnd ? html`<${B} onClick=${v.onEnd}>${v.endLabel}</>` : null}
+        <${B} cls="nebezpeci" onClick=${v.onCancelMatch}>${v.cancelLabel}</>
+      </div>
+    </div>
+  </div>`;
+}
+
+function Priprava({ v }) {
+  const teams = v.teamOpts.map(o => html`<option key=${o.id} value=${o.id}>${o.name}</option>`);
+  return html`<div class="priprava">
+    <div class="sloupec">
+      <div class="nahled"><${Stage} v=${v} main=${!v.tvOn} /></div>
+      ${v.countdown ? html`<div class="rada">
+        <${B} cls="gold" k="V" onClick=${v.onSummary}>Pustit souhrn hned (${v.countdown})</>
+        <${B} k="Esc" onClick=${v.onCancelCountdown}>Zrušit souhrn</>
+      </div>` : v.onAir ? html`<div class="rada">
+        ${v.reelOn ? html`<${B} k="N" onClick=${v.onSkip}>Další záběr</>` : null}
+        <${B} cls="red" k="Esc" onClick=${v.onLive}>${v.onAir} → zpět na kameru</>
+      </div>` : null}
+      ${v.postLine ? html`<div class="karta">
+        <h2>Odehráno</h2>
+        <div class="vysledek">${v.postLine}</div>
+        <div class="rada">
+          <${B} cls="fialova" k="V" disabled=${!v.canSummary} onClick=${v.onSummary}>Souhrn zápasu</>
+          <${B} k="T" onClick=${v.onTable}>Tabulka</>
         </div>
-      </div>
-                  <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;`)}>
-        <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>RYCHLÉ SITUACE · zastaví čas</div>
-        <div style=${css(`display:grid;grid-template-columns:1fr 1fr;gap:8px;`)}>
-          ${v.quickEvents.map((q, i) => html`<${Fragment} key=${i}>
-            <button onClick=${q.onClick} title=${q.title} style=${css(`padding:11px 8px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13.5px;cursor:pointer;`)}>${q.label}</button>
-          </>`)}
+      </div>` : null}
+    </div>
+    <div class="sloupec">
+      <div class="karta">
+        <h2>Nový zápas</h2>
+        <div class="dva">
+          <label>Domácí<select value=${v.setup.homeId} onChange=${v.onSetupHome}>${teams}</select></label>
+          <label>Hosté<select value=${v.setup.awayId} onChange=${v.onSetupAway}>${teams}</select></label>
         </div>
-      </div>
-                  <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;`)}>
-        <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>OPAKOVANÝ ZÁBĚR</div>
-        <div style=${css(`display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;`)}>
-          <button onClick=${v.onReplay5} disabled=${v.replayDisabled} title="Přehraje posledních 5 sekund záznamu kamery přes celý přenos" style=${css(`padding:11px 8px;border-radius:8px;border:1px solid #3A2E4E;background:#1B1530;color:#E3D7FA;font-weight:700;font-size:14px;cursor:pointer;`)}>5 s</button>
-          <button onClick=${v.onReplay10} disabled=${v.replayDisabled} title="Přehraje posledních 10 sekund záznamu kamery přes celý přenos" style=${css(`padding:11px 8px;border-radius:8px;border:1px solid #3A2E4E;background:#1B1530;color:#E3D7FA;font-weight:700;font-size:14px;cursor:pointer;`)}>10 s</button>
-          <button onClick=${v.onReplay15} disabled=${v.replayDisabled} title="Přehraje posledních 15 sekund záznamu kamery přes celý přenos" style=${css(`padding:11px 8px;border-radius:8px;border:1px solid #3A2E4E;background:#1B1530;color:#E3D7FA;font-weight:700;font-size:14px;cursor:pointer;`)}>15 s</button>
+        <label>Fáze turnaje<select value=${v.setup.tag} onChange=${v.onSetupTag}>${v.tagOpts.map(o => html`<option key=${o} value=${o}>${o}</option>`)}</select></label>
+        <div class="dva">
+          <label>Počet třetin<select value=${v.setup.periods} onChange=${v.onSetupPeriods}><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+          <label>Minut na třetinu<input type="number" inputmode="numeric" min="1" max="30" value=${v.setup.min} onChange=${v.onSetupMin} /></label>
         </div>
-        ${v.replayHint ? html`<div style=${css(`font-size:11.5px;color:#61758C;`)}>${v.replayHint}</div>` : null}
+        <${B} cls="gold hlavni" disabled=${v.sameTeams} onClick=${v.onStartMatch}>${v.sameTeams ? 'Vyber dva různé týmy' : 'Zahájit zápas'}</>
       </div>
-                  ${v.soOn ? html`
-        <div style=${css(`background:#101C2B;border:1px solid #4A3A1C;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;`)}>
-          <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#F4D998;`)}>NÁJEZDY · ${v.soTurnLabel}</div>
-          <div style=${css(`display:grid;grid-template-columns:1fr 1fr;gap:8px;`)}>
-            <button onClick=${v.onSOGoal} title="Tým na řadě nájezd proměnil – zapíše se plný puk a zazní komentář" style=${css(`padding:12px 8px;border-radius:8px;border:none;background:#2EBD85;color:#06231A;font-weight:700;font-size:14px;cursor:pointer;`)}>Proměnil</button>
-            <button onClick=${v.onSOMiss} title="Tým na řadě neproměnil – zapíše se prázdný puk" style=${css(`padding:12px 8px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:700;font-size:14px;cursor:pointer;`)}>Neproměnil</button>
-          </div>
-          ${v.soWinnerLine ? html`
-            <button onClick=${v.onSOFinish} title="Připíše vítězný gól z nájezdů do skóre a nájezdy uzavře" style=${css(`padding:11px;border-radius:8px;border:none;background:#D9A441;color:#0A1524;font-weight:700;font-size:14px;cursor:pointer;`)}>${v.soWinnerLine}</button>
-          ` : null}
-        </div>
-      ` : null}
-                  <div style=${css(`display:grid;grid-template-columns:1fr 1fr;gap:8px;`)}>
-        <button onClick=${v.onEnd} title="Uloží výsledek do tabulky a historie a ukáže přestávkovou tabulku na TV. Potvrzuje se druhým kliknutím" style=${css(`padding:11px;border-radius:8px;border:none;background:#2EBD85;color:#06231A;font-weight:700;font-size:14px;cursor:pointer;`)}>${v.endLabel}</button>
-        <button onClick=${v.onCancelMatch} title="Zahodí rozehraný zápas bez uložení výsledku. Potvrzuje se druhým kliknutím" style=${css(`padding:11px;border-radius:8px;border:1px solid #4A2630;background:transparent;color:#F08085;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.cancelLabel}</button>
-      </div>
-    ` : null}
-              ${v.evLogOn ? html`
-      <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;`)}>
-        <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>ZÁZNAM UDÁLOSTÍ</div>
-        ${v.evRows.map((e, i) => html`<${Fragment} key=${i}>
-          <div style=${css(`display:flex;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px solid #14243A;`)}>
-            <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;color:#D9A441;min-width:74px;font-variant-numeric:tabular-nums;`)}>${e.when}</div>
-            <div style=${css(`font-size:13.5px;color:#C7D4E4;flex:1 1 0;`)}>${e.label}</div>
-          </div>
-        </>`)}
-      </div>
-    ` : null}
-  </>`;
+      ${v.evLogOn ? html`<div class="karta">
+        <h2>Záznam událostí</h2>
+        <div class="log">${v.evRows.map((e, i) => html`<div key=${i}><time>${e.when}</time><span>${e.label}</span></div>`)}</div>
+      </div>` : null}
+    </div>
+  </div>`;
 }
 
 function Turnaj({ v }) {
@@ -187,7 +186,8 @@ function Turnaj({ v }) {
             <div style=${css(`font-size:13.5px;color:#EDF3FA;`)}>${h.line}</div>
             <div style=${css(`font-size:11px;color:#61758C;margin-top:1px;`)}>${h.sub}</div>
           </div>
-          <button onClick=${h.onDel} title="Smazat záznam" style=${css(`width:26px;height:26px;flex:0 0 26px;border-radius:6px;border:1px solid #4A2630;background:transparent;color:#F08085;font-size:14px;cursor:pointer;line-height:1;`)}>×</button>
+          <button onClick=${h.onPlay} disabled=${!h.canPlay} title="Pustí na TV souhrn zápasu z uložených záběrů" style=${css(`padding:8px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#F4D998;font-weight:700;font-size:13px;cursor:pointer;`)}>Souhrn</button>
+              <button onClick=${h.onDel} title="Smazat záznam" style=${css(`min-width:36px;height:36px;padding:0 8px;border-radius:6px;border:1px solid #4A2630;background:transparent;color:#F08085;font-size:14px;cursor:pointer;line-height:1;`)}>${h.delLabel}</button>
         </div>
       </>`)}
     </div>
@@ -202,7 +202,7 @@ function Media({ v }) {
         Klikni a vyber MP3 soubory
         <input type="file" accept="audio/*" multiple=${true} onChange=${v.onMusicFiles} style=${css(`display:none;`)} />
       </label>
-      <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Skladby zůstávají jen do obnovení stránky – po startu je nahraj znovu.</div>
+      <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>${v.uploading ? 'Ukládám soubory…' : 'Skladby se ukládají do tohoto počítače a příště tu budou.'}</div>
       <div style=${css(`display:flex;align-items:center;gap:10px;`)}>
         <button onClick=${v.onAutoDJ} title="Auto DJ: po každém přerušení hry sám pustí náhodnou skladbu" style=${css(`flex:1 1 0;padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.autoDJLabel}</button>
         <button onClick=${v.onMusicQuick} title="Ručně pustí / zastaví náhodnou skladbu" style=${css(`flex:1 1 0;padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.musicQuickLabel}</button>
@@ -232,7 +232,7 @@ function Media({ v }) {
         Klikni a vyber MP4 videa
         <input type="file" accept="video/*" multiple=${true} onChange=${v.onVidFiles} style=${css(`display:none;`)} />
       </label>
-      <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Video překryje přenos jako reklamní přestávka a po skončení se samo vrátí kamera. Tlačítko „Pustit reklamu" v zápase vybírá náhodně. Soubory vydrží jen do obnovení stránky.</div>
+      <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Video překryje přenos jako reklamní přestávka a po skončení se samo vrátí kamera. Tlačítko „Reklama" v zápase vybírá náhodně.</div>
       ${v.vidRows.map((v, i) => html`<${Fragment} key=${i}>
         <div style=${css(`display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #14243A;`)}>
           <button onClick=${v.onPlay} title="Přehraje toto video přes přenos" style=${css(`padding:5px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-size:12px;font-weight:700;cursor:pointer;`)}>Přehrát</button>
@@ -244,13 +244,26 @@ function Media({ v }) {
   </>`;
 }
 
+function Kamera({ v }) {
+  return html`<div class="karta">
+    <h2>Kamera a televize</h2>
+    <select value=${v.camId} onChange=${v.onCamPick} title="Výběr kamery, GoPro se hlásí jako GoPro Webcam">${v.camOpts.map(c => html`<option key=${c.id} value=${c.id}>${c.label}</option>`)}</select>
+    <div class="rada">
+      <${B} onClick=${v.onStartCam}>${v.camInfo ? 'Restartovat kameru' : 'Spustit kameru'}</>
+      <${B} onClick=${v.onRefreshCams}>Obnovit seznam</>
+    </div>
+    <p>${v.camInfo ? 'Kamera běží: ' + v.camInfo + '.' : 'Kamera je vypnutá.'} Windows musí mít obrazovku rozšířenou (Win + P → Rozšířit). V TV okně pak jednou klikni, přepne se na celou obrazovku.</p>
+  </div>`;
+}
+
 function Dalsi({ v }) {
   return html`<${Fragment}>
+    <${Kamera} v=${v} />
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>PŘENOS</div>
       <div style=${css(`display:flex;align-items:center;gap:10px;`)}>
         <div style=${css(`font-size:13px;color:#9FB1C6;min-width:118px;`)}>Styl komentátora</div>
-        <select value=${v.personaSel} onChange=${v.onPersona} title="Projeví se až po napojení AI, připravené hlášky jsou pro všechny styly stejné" style=${css(`flex:1 1 0;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:14px;outline:none;`)}>
+        <select value=${v.personaSel} onChange=${v.onPersona} title="Platí pro AI texty, připravené hlášky jsou pro všechny styly stejné" style=${css(`flex:1 1 0;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:14px;outline:none;`)}>
           <option value="Mix">Mix – vtipný i epický</option>
           <option value="Ironik">Ironik – suchý humor</option>
           <option value="Epik">Epik – velké drama</option>
@@ -303,7 +316,9 @@ function Dalsi({ v }) {
         </div>
       ` : null}
       <button onClick=${v.onSiren} title="Zvuky: siréna při gólu a buzzer na konci třetiny" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>${v.sirenLabel}</button>
-      <button onClick=${v.onToggleIntermission} title="Zobrazí / skryje velkou tabulku přes celý přenos – ideální na TV mezi zápasy" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>${v.intermissionBtnLabel}</button>
+          <button onClick=${v.onAutoSum} title="Po konci třetiny a zápasu se po pětisekundovém odpočtu pustí nejlepší záběry" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>Automatický souhrn po třetině a zápase: ${v.autoSum ? 'zapnuto' : 'vypnuto'}</button>
+          <button onClick=${v.onAi} disabled=${v.aiTest} title="Texty píše Claude Code nainstalovaný a přihlášený na tomto počítači" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>AI texty přes Claude Code: ${v.aiTest ? 'zkouším…' : v.ai ? 'zapnuto' : 'vypnuto'}</button>
+          ${v.aiErr ? html`<div role="alert" style=${css(`font-size:12.5px;color:#F08085;line-height:1.4;`)}>${v.aiErr}</div>` : null}
       <div style=${css(`display:flex;align-items:center;gap:10px;`)}>
             <div style=${css(`font-size:13px;color:#9FB1C6;min-width:118px;`)}>Hláška každých ${v.commentSec} s</div>
             <input type="range" min="15" max="120" step="5" value=${v.commentSec} onChange=${v.onCommentSec} title="Jak často komentátor promluví sám od sebe během hry" style=${css(`flex:1 1 0;accent-color:#D9A441;`)} />
@@ -317,68 +332,39 @@ function Dalsi({ v }) {
     </div>
     <div style=${css(`background:#101C2B;border:1px solid #2C1C20;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>DATA</div>
-      <button onClick=${v.onResetData} title="Smaže týmy, výsledky i nastavení uložené v prohlížeči. Potvrzuje se druhým kliknutím" style=${css(`padding:10px;border-radius:8px;border:1px solid #4A2630;background:transparent;color:#F08085;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.resetLabel}</button>
-      <div style=${css(`font-size:11.5px;color:#61758C;`)}>Týmy, výsledky a nastavení se ukládají do prohlížeče.</div>
+      <button onClick=${v.onPrune} disabled=${!v.oldClips} title="Nechá jen záběry posledního zápasu. Výsledky zůstanou" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>${v.pruneLabel}</button>
+          <button onClick=${v.onResetData} title="Smaže týmy, zápasy, záběry i nastavení. Hudba a reklamy zůstanou. Potvrzuje se druhým kliknutím" style=${css(`padding:10px;border-radius:8px;border:1px solid #4A2630;background:transparent;color:#F08085;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.resetLabel}</button>
+      <div style=${css(`font-size:11.5px;color:#61758C;`)}>Vše se ukládá do složky data vedle appky. Uložené záběry: ${v.clipInfo}.</div>
     </div>
   </>`;
 }
 
+function Napoveda({ v }) {
+  return html`<div class="napoveda" onClick=${v.onHelp}><div role="dialog" aria-label="Klávesové zkratky">
+    <h2>Klávesové zkratky</h2>
+    <dl>${KEYS.map(([k, t]) => html`<div key=${k}><dt><kbd>${k}</kbd></dt><dd>${t}</dd></div>`)}</dl>
+    <p>Fungují v režii i v TV okně. Klikni kamkoli pro zavření.</p>
+  </div></div>`;
+}
+
 export function Panel({ v }) {
   return html`<div class="rezie">
-    <div class="levy">
-      <div style=${css(`display:flex;align-items:center;gap:10px;`)}>
-        <div style=${css(`width:34px;height:34px;border-radius:8px;background:#D9A441;color:#0A1524;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:17px;`)}>CC</div>
-        <div style=${css(`flex:1 1 0;`)}>
-          <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:19px;letter-spacing:1.5px;color:#F2F6FB;line-height:1;`)}>CHRISTMASCUP · REŽIE</div>
-          <div style=${css(`font-size:11px;color:#7E93AC;margin-top:2px;`)}>Mezerník = spustit / přerušit čas</div>
-        </div>
+    <header>
+      <div class="logo">CC</div>
+      <nav>${v.tabs.map(t => html`<button key=${t.k} class=${t.on ? 'on' : ''} aria-current=${t.on ? 'page' : null} onClick=${t.act}>${t.label}</button>`)}</nav>
+      <div class="stavy">
+        ${v.onAir && v.tab !== 'zapas' ? html`<button class="stav zle" onClick=${v.onLive}>${v.onAir} → zpět na kameru</button>` : null}
+        <button class=${'stav ' + (v.camInfo ? 'ok' : 'zle')} onClick=${v.camInfo ? null : v.onStartCam} title=${v.camInfo || 'Spustit kameru'}>${v.camInfo ? 'Kamera běží' : 'Spustit kameru'}</button>
+        <button class=${'stav ' + (v.tvOn ? 'ok' : 'zle')} onClick=${v.onOpenTv}>${v.tvOn ? 'TV připojená' : 'Otevřít TV okno'}</button>
+        <button class="stav" onClick=${v.onHelp} aria-label="Klávesové zkratky">?</button>
       </div>
-      <div class="nahled"><${Stage} v=${v} main=${!v.tvOn} /></div>
-
-      ${v.replayOn || v.adOn ? html`<div style=${css(`background:#101C2B;border:1px solid #C81E2B;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;`)}>
-        <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>PRÁVĚ BĚŽÍ · ${v.replayOn ? v.replayBadge : 'REKLAMA'}</div>
-        <div style=${css(`display:flex;gap:8px;`)}>
-          ${v.replayOn && !v.reelOn ? html`<button onClick=${v.onToggleSlow} style=${css(`flex:1 1 0;padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>${v.slowLabel}</button>` : null}
-          <button onClick=${v.replayOn ? v.onCloseReplay : v.onCloseAd} style=${css(`flex:1 1 0;padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>Zavřít a vrátit kameru</button>
-        </div>
-      </div>` : null}
-      ${v.notice ? html`<div role="alert" style=${css(`padding:10px 12px;border-radius:8px;border:1px solid #4A2630;color:#F08085;font-size:13px;`)}>${v.notice}</div>` : null}
-
-      <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;`)}>
-        <div style=${css(`display:flex;justify-content:space-between;`)}>
-          <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>TELEVIZE</div>
-          <div style=${css(`font-size:12px;font-weight:700;color:${v.tvOn ? '#2EBD85' : '#F08085'};`)}>${v.tvOn ? 'Okno otevřené' : 'Okno zavřené'}</div>
-        </div>
-        <button onClick=${v.onOpenTv} title="Otevře čistý přenos na druhé obrazovce" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer; background:${v.tvOn ? '#152435' : '#D9A441'};color:${v.tvOn ? '#DCE6F2' : '#0A1524'};font-weight:700;`)}>${v.tvOn ? 'Přenést TV okno dopředu' : 'Otevřít TV okno'}</button>
-        <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Windows musí mít obrazovku rozšířenou (Win + P → Rozšířit). V TV okně pak jednou klikni, přepne se na celou obrazovku.</div>
-      </div>
-
-      <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;`)}>
-        <div style=${css(`display:flex;justify-content:space-between;`)}>
-          <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>KAMERA</div>
-          <div style=${css(`font-size:12px;font-weight:700;color:${v.camInfo ? '#2EBD85' : '#F08085'};`)}>${v.camInfo || 'Vypnutá'}</div>
-        </div>
-        <select value=${v.camId} onChange=${v.onCamPick} title="Výběr kamery, GoPro se hlásí jako GoPro Webcam" style=${css(`width:100%;padding:9px 10px;border-radius:8px;border:1px solid #24364D;background:#0F1B2A;color:#E8EEF6;font-size:14px;outline:none;`)}>
-          ${v.camOpts.map(c => html`<option key=${c.id} value=${c.id}>${c.label}</option>`)}
-        </select>
-        <div style=${css(`display:grid;grid-template-columns:1fr 1fr;gap:8px;`)}>
-          <button onClick=${v.onStartCam} title="Spustí vybranou kameru" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;background:${v.camInfo ? '#152435' : '#D9A441'};color:${v.camInfo ? '#DCE6F2' : '#0A1524'};font-weight:700;`)}>${v.camInfo ? 'Restartovat kameru' : 'Spustit kameru'}</button>
-          <button onClick=${v.onRefreshCams} title="Znovu načte seznam připojených kamer" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;`)}>Obnovit seznam</button>
-        </div>
-        ${v.camErr ? html`<div role="alert" style=${css(`font-size:12.5px;color:#F08085;`)}>${v.camErr}</div>` : null}
-      </div>
-    </div>
-
-    <div class="pravy">
-      <div style=${css(`display:flex;border-bottom:1px solid #1B2A3D;`)}>
-        ${v.tabRows.map(t => html`<button key=${t.label} onClick=${t.onClick} title=${t.title} style=${t.style}>${t.label}</button>`)}
-      </div>
-      <div class="karty">
-        ${v.isTabZapas ? html`<${Zapas} v=${v} />` : null}
-        ${v.isTabTurnaj ? html`<${Turnaj} v=${v} />` : null}
-        ${v.isTabHudba ? html`<${Media} v=${v} />` : null}
-        ${v.isTabDalsi ? html`<${Dalsi} v=${v} />` : null}
-      </div>
-    </div>
+    </header>
+    ${[v.saveErr && 'Ukládání nefunguje: ' + v.saveErr + '. Běží ještě černé okno serveru?', v.camErr].filter(Boolean).map(t => html`<div key=${t} class="hlaska" role="alert">${t}</div>`)}
+    ${v.notice ? html`<div class="hlaska" role="alert"><span>${v.notice}</span><button onClick=${v.onCloseNotice}>Zavřít</button></div>` : null}
+    ${v.tab === 'zapas' ? (v.hasMatch ? html`<${Hra} v=${v} />` : html`<${Priprava} v=${v} />`) : html`<div class="karty">
+      ${v.tab === 'turnaj' ? html`<${Turnaj} v=${v} />` : v.tab === 'hudba' ? html`<${Media} v=${v} />` : html`<${Dalsi} v=${v} />`}
+    </div>`}
+    ${v.toast ? html`<div class="toast" role="status">${v.toast}</div>` : null}
+    ${v.help ? html`<${Napoveda} v=${v} />` : null}
   </div>`;
 }

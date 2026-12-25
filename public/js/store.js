@@ -1,0 +1,69 @@
+// Spojení s databází na serveru. API klíče do ní nepatří, zůstávají v prohlížeči.
+const LEGACY = 'willowcup_v2', KEYS = 'willowcup_keys';
+
+async function api(method, path, body, opts = {}) {
+  const r = await fetch('/api/' + path, { method, body, ...opts });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(out.error || 'server ' + r.status);
+  return out;
+}
+const query = (o) => '?' + new URLSearchParams(o);
+
+export const fileUrl = (id) => '/files/' + id;
+export const loadKeys = () => { try { return JSON.parse(localStorage.getItem(KEYS)) || {}; } catch (e) { return {}; } };
+export const saveKeys = (k) => localStorage.setItem(KEYS, JSON.stringify(k));
+
+export async function load() {
+  const all = await api('GET', 'all');
+  if (all.state) return all;
+  // První spuštění s databází: převezme data z předchozí verze.
+  let old = null;
+  try { old = JSON.parse(localStorage.getItem(LEGACY)); } catch (e) {}
+  if (!old) return all;
+  const { oaiKey, elKey, ...prefs } = old.prefs || {};
+  if (oaiKey || elKey) saveKeys({ oaiKey, elKey });
+  all.state = { teams: old.teams, setup: old.setup, prefs, live: { match: old.match, so: old.so } };
+  const name = (id) => ((old.teams || []).find(t => t.id === id) || {}).name || '?';
+  all.matches = (old.history || []).map(h => ({ ...h, homeName: name(h.homeId), awayName: name(h.awayId) }));
+  for (const m of all.matches) await saveMatch(m);
+  await api('PUT', 'state', JSON.stringify(all.state));
+  return all;
+}
+
+// Zápisy jdou po jednom a vždy s nejnovějším stavem.
+let pending = null, busy = false, closed = false, onStatus = () => {};
+export const onSaveStatus = (f) => { onStatus = f; };
+export async function saveState(state) {
+  if (closed) return;
+  pending = JSON.stringify(state);
+  if (busy) return;
+  busy = true;
+  try {
+    await new Promise(r => setTimeout(r, 150));
+    while (pending) { const p = pending; pending = null; await api('PUT', 'state', p); }
+    onStatus(null);
+  } catch (e) { onStatus(e.message); }
+  busy = false;
+}
+window.addEventListener('pagehide', () => { if (pending) api('PUT', 'state', pending, { keepalive: true }).catch(() => {}); });
+
+export const saveMatch = (m) => api('PUT', 'matches/' + m.id, JSON.stringify(m));
+export const deleteMatch = (id) => api('DELETE', 'matches/' + id);
+export const saveClip = (id, match, at, blob) => api('PUT', 'clips/' + id + query({ match, at }), blob);
+export const deleteClip = (id) => api('DELETE', 'clips/' + id);
+export const deleteClipsOf = (match) => api('DELETE', 'clips' + query({ match }));
+export const deleteClipsExcept = (except) => api('DELETE', 'clips' + query({ except }));
+export const saveMedia = (id, kind, file) => api('PUT', 'media/' + id + query({ kind, name: file.name.replace(/\.[^.]+$/, ''), type: file.type }), file);
+export const deleteMedia = (id) => api('DELETE', 'media/' + id);
+export const askAi = async (q) => (await api('POST', 'ai', JSON.stringify(q))).text;
+// Po smazání se už nic neukládá, jinak by doběhlý zápis stará data vrátil.
+export async function resetTournament() {
+  closed = true; pending = null;
+  while (busy) await new Promise(r => setTimeout(r, 50));
+  try { await api('DELETE', 'tournament'); localStorage.removeItem(LEGACY); } catch (e) { closed = false; throw e; }
+}
+export async function clipBlob(id) {
+  const r = await fetch(fileUrl(id));
+  if (!r.ok) throw new Error('záběr na disku chybí');
+  return r.blob();
+}

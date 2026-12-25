@@ -1,0 +1,78 @@
+// Komentář během hry: připravené hlášky a zadání pro AI.
+import * as store from './store.js';
+
+const PERSONA = {
+  'Mix': 'vtipný, lehce ironický a občas přehnaně epický',
+  'Ironik': 'suše ironický a vtipný',
+  'Epik': 'přehnaně dramatický, epický',
+  'Seriózní': 'seriózní profesionální',
+};
+const who = (persona) => 'Jsi ' + (PERSONA[persona] || 'vtipný') + ' český TV komentátor rodinného turnaje ve stolním (stiga) hokeji „ChristmasCup". Hráči jsou členové jedné rodiny a hrají v obýváku, ale ty to komentuješ jako velký hokejový přenos. Nevidíš obraz, znáš jen uvedené události, nic dalšího o průběhu si nevymýšlej. ';
+
+// ctx: { home, away, sc, situ, stand, evs, persona }
+export function prepared(evt, ctx) {
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const { home: hn, away: an, sc } = ctx;
+  const t = (evt && evt.type) || 'flow';
+  const L = {
+    start: ['A je to tady! ' + hn + ' proti ' + an + ' – ať začne bitva o ChristmasCup!', 'Puk je ve hře, ' + hn + ' a ' + an + ' jdou do boje!'],
+    goal: ['GÓÓÓL! ' + (evt && evt.teamName) + ' skóruje a na kostce svítí ' + sc + '!', 'Fantastická trefa! ' + (evt && evt.teamName) + ' mění stav na ' + sc + '!'],
+    out: ['Puk letí do hlediště! Diváci v první řadě se kryjí kávou.', 'Puk opustil hrací plochu – rozhodčí nařizuje vhazování.'],
+    injury: ['Na ledě leží hráč! Lékařský tým (babička s náplastí) už spěchá.', 'Ošklivě to vypadá, hráč zůstává ležet. Snad to figurka rozdýchá.'],
+    save: ['Neuvěřitelný zákrok brankáře! Tohle poletí do sestřihů.', 'Jaký zákrok! Betony jako stodola.'],
+    scrum: ['Před brankou to vře! Strkanice, emoce, ChristmasCup jak má být.', 'Šarvátka před brankovištěm – rozhodčí uklidňuje vášně.'],
+    timeout: ['Oddechový čas. Trenéři kreslí systémy, my doléváme pití.', 'Timeout! Taktická porada u kuchyňského stolu.'],
+    post: ['TYČKA! O milimetry! ' + sc + ' zatím platí.', 'Puk orazítkoval tyč – štěstí ve hře.'],
+    periodEnd: ['Siréna! Třetina končí za stavu ' + sc + '.', 'Konec třetiny, hráči jdou do kabin (na gauč).'],
+    periodStart: ['A pokračujeme! Další třetina je tady.', 'Hráči jsou zpět na ledě, hrajeme dál!'],
+    timeUp: ['KONEC! Utkání končí ' + sc + '!', 'Závěrečná siréna! ' + hn + ' ' + sc + ' ' + an + '.'],
+    tie: ['Remíza ' + sc + '! Tohle rozhodnou až samostatné nájezdy!', 'Nerozhodně! Diváci se třesou, přijdou nájezdy.'],
+    soStart: ['Nájezdy! Jeden na jednoho, nervy z oceli.', 'Samostatné nájezdy – drama vrcholí!'],
+    soGoal: ['Proměněno! ' + (evt && evt.teamName) + ' udeřil v nájezdu!', 'Bekhendová klička a gól! ' + (evt && evt.teamName) + '!'],
+    soWin: ['Rozhodnuto! ' + (evt && evt.teamName) + ' vítězí v nájezdech!', 'Hrdina nájezdů! ' + (evt && evt.teamName) + ' bere výhru!'],
+    final: ['Výsledek je v tabulce. Díky za skvělou podívanou, ChristmasCup pokračuje!', 'Zápas zapsán. Kdo vyzve vítěze příště?'],
+    flow: ['Hra se přelévá ze strany na stranu, ' + sc + ' zatím platí.', hn + ' i ' + an + ' hledají skulinku v obraně soupeře.', 'Tempo jak v NHL, jen led je z plastu a diváci mají bačkory.'],
+  };
+  return pick(L[t] || L.flow);
+}
+
+export async function aiComment(evt, ctx) {
+  const T = {
+    start: 'Zápas právě začíná. Přivítej diváky a představ oba soupeře.',
+    goal: 'PRÁVĚ PADL GÓL! Skóroval tým ' + (evt && evt.teamName) + '. Gólová hláška!',
+    out: 'Puk vyletěl z hrací plochy. Okomentuj to.',
+    injury: 'Na ledě leží zraněný hráč (figurka). Okomentuj to s nadsázkou.',
+    save: 'Brankář předvedl fantastický zákrok. Okomentuj.',
+    scrum: 'Před brankou vypukla šarvátka. Okomentuj.',
+    timeout: 'Trenér si bere oddechový čas. Okomentuj.',
+    post: 'Puk orazítkoval tyčku! Okomentuj.',
+    periodEnd: 'Skončila třetina. Krátké shrnutí.',
+    periodStart: 'Začíná další třetina. Navnaď diváky.',
+    timeUp: 'Zápas skončil. Krátké zhodnocení vítěze.',
+    tie: 'Konec hrací doby a je remíza! Naznač, že přijdou nájezdy.',
+    soStart: 'Začínají samostatné nájezdy. Vybuduj napětí.',
+    soGoal: 'Nájezd proměnil tým ' + (evt && evt.teamName) + '! Okomentuj.',
+    soWin: 'Nájezdy rozhodnuty, vítězí ' + (evt && evt.teamName) + '! Velká hláška.',
+    final: 'Zápas byl uložen do tabulky. Rozluč se a pozvi na další zápas.',
+    flow: 'Okomentuj průběh hry jednou svěží hláškou, klidně se vrať k dřívějším momentům nebo tabulce.',
+  };
+  const task = T[(evt && evt.type) || 'flow'] || T.flow;
+  const out = await store.askAi({
+    system: who(ctx.persona) + 'Piš 1–2 krátké věty, max 160 znaků, česky, bez uvozovek a bez emoji. Používej jména týmů, přeháněj a buduj rivality.',
+    user: ctx.situ + (ctx.stand ? ' Tabulka: ' + ctx.stand + '.' : '') + (ctx.evs ? ' Poslední události: ' + ctx.evs + '.' : '') + ' ' + task,
+  });
+  return out.trim().replace(/^["„']+|["“']+$/g, '');
+}
+
+// Texty k souhrnu: úvod, jedna hláška ke každému záběru a závěr.
+export async function aiSummary(frame, clips, ctx) {
+  const out = await store.askAi({
+    system: who(ctx.persona) + 'Odpovídej POUZE platným JSON bez markdownu.',
+    user: ctx.situ + ' Piš komentář k sestřihu. Záběry v pořadí:\n' + clips.map((c, i) => (i + 1) + '. ' + c).join('\n')
+      + '\nVrať JSON {"intro":"…","clips":["jedna hláška na každý záběr, přesně ' + clips.length + ' položek"],"outro":"…"}. Každý text max 120 znaků.',
+  });
+  const r = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
+  if (!Array.isArray(r.clips) || r.clips.length !== clips.length) throw new Error('AI vrátila jiný počet hlášek');
+  const s = (x, def) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, 200) : def);
+  return { intro: s(r.intro, frame.intro), clips: r.clips.map(x => s(x, '')), outro: s(r.outro, frame.outro) };
+}

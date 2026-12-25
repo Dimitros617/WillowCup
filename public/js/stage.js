@@ -18,6 +18,17 @@ export function LiveVideo({ stream, style }) {
   return html`<video ref=${ref} autoPlay playsInline muted style=${style}></video>`;
 }
 
+// Celoplošný titulek se dvěma týmy: začátek zápasu, třetiny a souhrn.
+function Card({ c }) {
+  return html`<div class="karta-tv">
+    <div class="karta-pul leva" style=${css(`background:linear-gradient(100deg,${c.h.color},#0A1524 85%);`)}></div>
+    <div class="karta-pul prava" style=${css(`background:linear-gradient(260deg,${c.a.color},#0A1524 85%);`)}></div>
+    <div class="karta-titul">${c.title}</div>
+    <div class="karta-tymy"><div>${c.h.name}</div><b>${c.score}</b><div>${c.a.name}</div></div>
+    <div class="karta-pod">${c.sub}</div>
+  </div>`;
+}
+
 // main = okno, ve kterém se opravdu přehrávají replaye a reklamy (se zvukem).
 export function Stage({ v, main }) {
   const box = useRef(null);
@@ -48,10 +59,10 @@ export function Stage({ v, main }) {
     <div style=${css(`display:flex;align-items:center;gap:10px;padding:0 16px;background:#0E1D30;`)}>
       <div style=${css(`width:7px;height:26px;border-radius:2px;background:${v.homeColor};`)}></div>
       <div style=${css(`font-weight:600;font-size:24px;letter-spacing:1px;color:#DDE7F2;`)}>${v.homeAbbr}</div>
-      <div style=${css(`font-weight:700;font-size:32px;color:#FFFFFF;min-width:24px;text-align:center;`)}>${v.scoreH}</div>
+      <div style=${css(`font-weight:700;font-size:32px;color:#FFFFFF;min-width:24px;text-align:center;`)}><span class="cislo" key=${v.scoreH}>${v.scoreH}</span></div>
     </div>
     <div style=${css(`display:flex;align-items:center;gap:10px;padding:0 16px;background:#0E1D30;border-left:1px solid #1C2E44;`)}>
-      <div style=${css(`font-weight:700;font-size:32px;color:#FFFFFF;min-width:24px;text-align:center;`)}>${v.scoreA}</div>
+      <div style=${css(`font-weight:700;font-size:32px;color:#FFFFFF;min-width:24px;text-align:center;`)}><span class="cislo" key=${v.scoreA}>${v.scoreA}</span></div>
       <div style=${css(`font-weight:600;font-size:24px;letter-spacing:1px;color:#DDE7F2;`)}>${v.awayAbbr}</div>
       <div style=${css(`width:7px;height:26px;border-radius:2px;background:${v.awayColor};`)}></div>
     </div>
@@ -64,15 +75,17 @@ export function Stage({ v, main }) {
     ` : null}
   </div>
 ` : null}
+    ${v.countdown ? html`<div class="odpocet"><span>SOUHRN ZA</span><b key=${v.countdown}>${v.countdown}</b></div>` : null}
     ${v.goalOn ? html`
-  <div style=${css(`position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;pointer-events:none;`)}>
-    <div style=${css(`animation:wcGoal 4.6s ease forwards;text-align:center;`)}>
-      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:150px;letter-spacing:8px;color:#FFFFFF;text-shadow:0 0 40px rgba(217,164,65,.9),0 6px 30px rgba(0,0,0,.8);line-height:1;`)}>GÓÓÓL!</div>
-      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:46px;letter-spacing:3px;color:#F4D998;text-shadow:0 4px 20px rgba(0,0,0,.8);margin-top:8px;`)}>${v.goalTeamName}</div>
-      <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:30px;letter-spacing:2px;color:#DDE7F2;text-shadow:0 4px 20px rgba(0,0,0,.8);margin-top:4px;`)}>${v.goalScoreLine}</div>
-    </div>
-  </div>
-` : null}
+      <div class="gol" key=${v.goal.line}>
+        <div class="gol-pas" style=${css(`background:${v.goal.color};`)}></div>
+        <div class="gol-text">
+          <div class="gol-nadpis">GÓÓÓL!</div>
+          <div class="gol-tym">${v.goal.name}</div>
+          <div class="gol-stav">${v.goal.line}</div>
+        </div>
+      </div>
+    ` : null}
     ${v.soOn ? html`
   <div style=${css(`position:absolute;left:50%;bottom:104px;transform:translateX(-50%);z-index:4;background:rgba(7,17,32,.94);border:1px solid #23364E;border-top:3px solid #D9A441;border-radius:8px;padding:14px 22px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 40px rgba(0,0,0,.6);animation:wcSlideUp .35s ease;`)}>
     <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:20px;letter-spacing:3px;color:#F4D998;text-align:center;`)}>SAMOSTATNÉ NÁJEZDY</div>
@@ -136,10 +149,10 @@ export function Stage({ v, main }) {
       <div style=${css(`position:absolute;inset:0;z-index:7;background:#000;`)}>
         ${main ? html`<video ref=${v.replayRef} playsInline muted style=${css(fill + 'object-fit:cover;')}></video>` : elsewhere}
         <div style=${css(`position:absolute;top:18px;right:18px;background:#C81E2B;color:#FFFFFF;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;letter-spacing:3px;animation:wcFlash 1.2s ease infinite;`)}>${v.replayBadge}</div>
-        ${v.reelText ? html`
-          <div style=${css(`position:absolute;left:0;right:0;bottom:0;padding:18px 26px 22px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(5,10,18,.94) 40%);`)}>
-            <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2.5px;color:#D9A441;`)}>SESTŘIH · KOMENTÁŘ</div>
-            <div style=${css(`font-size:24px;font-weight:500;color:#F2F6FB;margin-top:4px;max-width:900px;`)}>${v.reelText}</div>
+        ${v.reel ? html`
+          <div class="titulek" key=${v.reel.n}>
+            <div class="titulek-hlava"><b>${v.reel.n}/${v.reel.of}</b><span>${v.reel.when}</span><strong>${v.reel.label}</strong></div>
+            <div class="titulek-text">${v.reel.text}</div>
           </div>
         ` : null}
       </div>
@@ -155,6 +168,13 @@ export function Stage({ v, main }) {
         <div style=${css(`width:88px;height:88px;border-radius:14px;background:#D9A441;color:#0A1524;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:42px;box-shadow:0 14px 50px rgba(217,164,65,.35);`)}>CC</div>
         <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:58px;letter-spacing:5px;color:#F2F6FB;line-height:1;`)}>CHRISTMASCUP</div>
         <div style=${css(`font-size:15px;font-weight:600;letter-spacing:3px;color:#7E93AC;`)}>RODINNÝ STIGA HOKEJ · ŽIVÝ PŘENOS</div>
+      </div>
+    ` : null}
+    ${v.card ? html`<${Card} c=${v.card} />` : null}
+    ${v.wipe ? html`
+      <div class=${'predel ' + v.wipe} key=${v.wipe}>
+        <div class="pas zlaty"></div>
+        <div class="pas tmavy"><div class="pas-logo"><b>CC</b><span>CHRISTMASCUP</span></div></div>
       </div>
     ` : null}
     </div>

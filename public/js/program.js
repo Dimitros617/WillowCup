@@ -1,0 +1,222 @@
+// Co právě běží na TV místo živé kamery: replay, souhrn, reklama, titulky, tabulka.
+import { planSummary, clipText, frameTexts } from './summary.js';
+import { aiSummary } from './commentary.js';
+import * as store from './store.js';
+
+export const WIPE_MS = 420; // musí odpovídat délce animace v style.css
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+export class Program {
+  constructor(app) { this.app = app; this.run = 0; }
+
+  set(patch) { return new Promise(r => this.app.setState(patch, r)); }
+  start() { this.app.setState({ countdown: null, notice: null }); this.skipNow(); return ++this.run; }
+  alive(run) { return run === this.run; }
+  get busy() { const s = this.app.state; return !!(s.replay || s.ad || s.card || s.intermission || s.wipe === 'in'); }
+
+  // Pás překryje obraz, pod ním proběhne změna a pak odjede. Drží tak dlouho,
+  // dokud není nový obraz připravený.
+  async wipe(run, change) {
+    if (!this.alive(run)) return false;
+    if (this.app.state.wipe !== 'in') { this.app.sound.whoosh(); await this.set({ wipe: 'in' }); await sleep(WIPE_MS); }
+    let ok = this.alive(run);
+    if (ok) {
+      try { await change(); } catch (e) {
+        ok = false;
+        if (this.alive(run)) { await this.clear(); this.app.setState({ notice: 'Záběr se nepodařilo přehrát: ' + (e.message || e.name) }); }
+      }
+    }
+    if (!this.alive(run)) return false; // převzal to jiný přechod, dokončí ho on
+    await this.set({ wipe: 'out' });
+    setTimeout(() => { if (this.app.state.wipe === 'out') this.app.setState({ wipe: null }); }, WIPE_MS);
+    return ok;
+  }
+
+  // Ukončí videa a vrátí stav na živou kameru, bez animace.
+  clear() {
+    const { replayRef, adRef } = this.app;
+    [replayRef.current, adRef.current].forEach(v => {
+      if (!v) return;
+      v.onended = v.onerror = null; v.pause(); v.removeAttribute('src'); try { v.load(); } catch (e) {}
+    });
+    if (this.url) { URL.revokeObjectURL(this.url); this.url = null; }
+    return this.set({ replay: null, reel: null, ad: null, card: null, intermission: false });
+  }
+  // Tvrdé ukončení, když zmizí okno s videem.
+  abort() { this.start(); this.app.sound.hush(); this.clear(); this.app.setState({ wipe: null }); }
+  live() {
+    const summary = !!this.app.state.reel;
+    const run = this.start();
+    if (summary) this.app.sound.hush();
+    return this.wipe(run, () => this.clear());
+  }
+
+  // Načte klip a nastaví ho na daný čas. Záznam nemá v hlavičce délku, proto se
+  // nejdřív skočí na konec, aby ji prohlížeč zjistil.
+  async load(blob, at) {
+    const v = this.app.replayRef.current; if (!v) throw new Error('okno s videem je zavřené');
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = URL.createObjectURL(blob);
+    const once = (ev) => new Promise((ok, no) => {
+      const done = (f, a) => { clearTimeout(to); v.removeEventListener(ev, yes); v.removeEventListener('error', bad); f(a); };
+      const yes = () => done(ok), bad = () => done(no, new Error('video nejde přehrát'));
+      const to = setTimeout(() => done(no, new Error('video se nenačetlo')), 8000);
+      v.addEventListener(ev, yes); v.addEventListener('error', bad);
+    });
+    v.muted = true; v.onended = null;
+    const meta = once('loadedmetadata'); v.src = this.url; await meta;
+    let seek = once('seeked'); v.currentTime = 1e9; await seek;
+    const end = isFinite(v.duration) ? v.duration : v.currentTime;
+    seek = once('seeked'); v.currentTime = Math.max(0, Math.min(at(end), end - 0.5)); await seek;
+    v.playbackRate = 1;
+    return v;
+  }
+
+  // ---------- replay ----------
+  async replay(sec) {
+    if (!this.app.camera.canReplay()) return;
+    const run = this.start();
+    const now = Date.now();
+    const clip = this.app.camera.recorder.clip(now - sec * 1000, now);
+    await this.wipe(run, async () => {
+      await this.clear();
+      const c = await clip; if (!c) throw new Error('záznam ještě není k dispozici');
+      await this.set({ replay: { mode: 'live', slow: false } });
+      const v = await this.load(c.blob, end => end - sec);
+      if (!this.alive(run)) return;
+      if (this.app.state.replay.slow) v.playbackRate = 0.5;
+      v.onended = () => { if (this.alive(run)) this.live(); };
+      await v.play();
+    });
+  }
+  toggleSlow() {
+    const r = this.app.state.replay, v = this.app.replayRef.current;
+    if (!r || r.mode !== 'live' || !v) return;
+    v.playbackRate = r.slow ? 1 : 0.5;
+    this.app.setState({ replay: { ...r, slow: !r.slow } });
+  }
+
+  // ---------- titulky ----------
+  async card(card, ms, then) {
+    const run = this.start();
+    if (!await this.wipe(run, async () => { await this.clear(); await this.set({ card }); })) return;
+    await sleep(ms);
+    if (this.alive(run)) { if (then) then(); else this.live(); }
+  }
+  table() {
+    if (this.app.state.intermission) { this.live(); return; }
+    this.wipe(this.start(), async () => { await this.clear(); await this.set({ intermission: true }); });
+  }
+
+  // ---------- reklama ----------
+  ad(ad) {
+    this.app.sound.stopMusic();
+    const run = this.start();
+    this.wipe(run, async () => {
+      await this.clear();
+      await this.set({ ad: { name: ad.name } });
+      const el = this.app.adRef.current; if (!el) return;
+      const back = () => { if (this.alive(run)) this.live(); };
+      el.src = ad.url; el.volume = this.app.state.musicVol; el.muted = false;
+      if (this.app.state.outId) await this.app.sound.applyOutput(el);
+      try { await el.play(); } catch (e) {
+        if (!this.alive(run)) return;
+        if (e.name !== 'NotAllowedError') throw new Error('video „' + ad.name + '“ nejde přehrát');
+        el.muted = true; await el.play();
+        this.app.setState({ notice: 'Prohlížeč pustil video bez zvuku. Klikni jednou do TV okna, příště už zvuk půjde.' });
+      }
+      el.onended = back; el.onerror = back;
+    });
+  }
+
+  // ---------- souhrn ----------
+  events(rec, scope) { return (rec.events || []).filter(e => scope.scope === 'match' || e.period === scope.period); }
+  hasClip(id) { return this.app.state.clips.some(c => c.id === id); }
+  canSummarize(rec, scope) {
+    return planSummary(this.events(rec, scope), e => this.hasClip(e.id) || this.app.camera.jobs.has(e.id)).length > 0;
+  }
+  // Připraví výběr i texty. Volá se už při odpočtu, aby AI a hlas měly náskok.
+  async prepare(rec, scope) {
+    await this.app.camera.settled();
+    const plan = planSummary(this.events(rec, scope), e => this.hasClip(e.id));
+    const ctx = { ...scope, home: rec.homeName, away: rec.awayName, sh: rec.sh, sa: rec.sa, persona: this.app.state.persona };
+    const frame = frameTexts(ctx);
+    let texts = { ...frame, clips: plan.map(p => clipText(p.ev)) };
+    if (this.app.state.ai && plan.length) {
+      const situ = (scope.scope === 'match' ? 'Zápas ' : 'Právě skončila ' + scope.period + '. třetina zápasu ') + ctx.home + ' ' + ctx.sh + ':' + ctx.sa + ' ' + ctx.away + '.';
+      const lines = plan.map(p => p.ev.period + '. třetina, na hodinách zbývalo ' + p.ev.clock + ': ' + p.ev.label);
+      const ai = await Promise.race([
+        aiSummary(frame, lines, { ...ctx, situ }).catch(e => { this.app.aiFailed(e); return null; }),
+        sleep(15000).then(() => null),
+      ]);
+      if (ai) texts = { ...ai, clips: ai.clips.map((t, i) => t || texts.clips[i]) };
+    }
+    [texts.intro, ...texts.clips, texts.outro].forEach(t => this.app.sound.prepare(t));
+    return { plan, texts };
+  }
+  // rec: rozehraný nebo uložený zápas, scope: { scope: 'match' } | { scope: 'period', period }
+  async summary(rec, scope, prepared) {
+    const run = this.start();
+    const { app } = this, { sound } = app;
+    const base = { h: { name: rec.homeName, color: rec.homeColor }, a: { name: rec.awayName, color: rec.awayColor }, score: rec.sh + ' : ' + rec.sa };
+    const title = scope.scope === 'match' ? 'SOUHRN ZÁPASU' : 'SOUHRN ' + scope.period + '. TŘETINY';
+    // Titulek naskočí hned a překryje čekání na texty.
+    const ready = prepared || this.prepare(rec, scope);
+    if (!await this.wipe(run, async () => { await this.clear(); await this.set({ card: { ...base, title, sub: 'NEJLEPŠÍ MOMENTY' }, reel: { n: 0, of: 0 } }); })) return;
+    const { plan, texts } = await ready;
+    if (!this.alive(run)) return;
+    if (!plan.length) { await this.live(); app.setState({ notice: 'Pro souhrn zatím není uložený žádný záběr.' }); return; }
+    const fetchClip = (i) => { const p = plan[i] && store.clipBlob(plan[i].ev.id); if (p) p.catch(() => {}); return p; };
+    let next = fetchClip(0);
+    await this.orSkip(Promise.all([sound.speak(texts.intro), sleep(2500)]));
+
+    for (let i = 0; i < plan.length && this.alive(run); i++) {
+      const { ev, pre, post, slow } = plan[i];
+      const at = app.state.clips.find(c => c.id === ev.id)?.at ?? pre;
+      const blob = next; next = fetchClip(i + 1);
+      let v = null;
+      const shown = await this.wipe(run, async () => {
+        try {
+          const b = await blob;
+          await this.set({ card: null, ad: null, intermission: false, replay: { mode: 'reel', slow: false }, reel: { n: i + 1, of: plan.length, label: ev.label, when: ev.period + '. TŘETINA · ' + ev.clock, text: texts.clips[i] } });
+          v = await this.load(b, () => at - pre);
+        } catch (e) { v = null; console.warn('Záběr vynechán:', ev.label, e); } // jeden vadný záběr souhrn neukončí
+      });
+      if (!shown) return;
+      if (!v) continue;
+      const no = this.clipNo = (this.clipNo || 0) + 1;
+      const talk = sound.speak(texts.clips[i]);
+      const skipped = await this.orSkip((async () => {
+        await this.playUntil(run, no, v, at + post);
+        if (slow && this.alive(run) && no === this.clipNo) {
+          await this.set({ replay: { mode: 'reel', slow: true } });
+          v.currentTime = Math.max(0, at - 2.5); v.playbackRate = 0.5;
+          await this.playUntil(run, no, v, at + 0.5);
+        }
+        await talk; // když komentátor ještě mluví, poslední snímek počká
+      })());
+      if (skipped) { this.clipNo++; if (this.alive(run)) { v.pause(); sound.hush(); } }
+    }
+    if (!this.alive(run)) return;
+    if (!await this.wipe(run, async () => { await this.clear(); await this.set({ card: { ...base, title: scope.scope === 'match' ? 'KONEČNÝ STAV' : 'STAV PO ' + scope.period + '. TŘETINĚ', sub: rec.tag }, reel: { n: plan.length, of: plan.length } }); })) return;
+    await this.orSkip(Promise.all([sound.speak(texts.outro), sleep(3500)]));
+    if (!this.alive(run)) return;
+    if (scope.scope === 'match') this.wipe(run, async () => { await this.clear(); await this.set({ intermission: true }); });
+    else this.live();
+  }
+  playUntil(run, no, v, end) {
+    const mine = () => this.alive(run) && no === this.clipNo;
+    return new Promise(resolve => {
+      v.play().catch(() => resolve());
+      const iv = setInterval(() => {
+        if (mine() && !v.ended && v.currentTime < end) return;
+        clearInterval(iv); if (mine()) v.pause(); resolve();
+      }, 50);
+    });
+  }
+  // Počká na konec, nebo na tlačítko „Další záběr“. Vrátí true při přeskočení.
+  orSkip(p) {
+    return Promise.race([p.then(() => false), new Promise(r => { this.skip = () => r(true); })]).finally(() => { this.skip = null; });
+  }
+  skipNow() { if (this.skip) this.skip(); }
+}

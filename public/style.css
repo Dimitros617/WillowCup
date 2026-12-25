@@ -25,14 +25,147 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 ::-webkit-scrollbar-thumb{background:#22334A;border-radius:4px;}
 ::-webkit-scrollbar-track{background:transparent;}
 
-/* Režie: vlevo náhled a připojení, vpravo ovládání */
-.rezie{display:grid;grid-template-columns:minmax(320px,38%) minmax(0,1fr);height:100vh;background:#0B141F;}
-.levy{display:flex;flex-direction:column;gap:12px;padding:12px;overflow-y:auto;border-right:1px solid #1B2A3D;}
-.levy>*{flex-shrink:0;}
-.nahled{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:1px solid #1C2C40;}
-.pravy{display:flex;flex-direction:column;min-width:0;min-height:0;}
-.karty{flex:1 1 0;overflow-y:auto;padding:12px;columns:340px 2;column-gap:12px;}
-.karty>*{break-inside:avoid;margin-bottom:12px;}
+/* Režie */
+.rezie{height:100vh;display:flex;flex-direction:column;background:#0B141F;touch-action:manipulation;user-select:none;-webkit-user-select:none;}
+.rezie input{user-select:text;-webkit-user-select:text;}
+.rezie header{display:flex;align-items:center;gap:14px;padding:0 14px;height:56px;flex:0 0 56px;border-bottom:1px solid #1B2A3D;}
+.logo{width:36px;height:36px;border-radius:8px;background:#D9A441;color:#0A1524;display:grid;place-items:center;font:italic 700 18px 'Barlow Condensed',sans-serif;}
+nav{display:flex;height:100%;}
+nav button{padding:0 18px;border:none;border-bottom:3px solid transparent;border-top:3px solid transparent;background:none;color:#9FB1C6;font-weight:700;font-size:16px;cursor:pointer;}
+nav button.on{color:#F4D998;border-bottom-color:#D9A441;}
+.stavy{margin-left:auto;display:flex;gap:8px;}
+.stav{min-height:42px;min-width:42px;padding:0 14px;border-radius:21px;border:1px solid #26384F;background:#101C2B;color:#DCE6F2;font-weight:600;font-size:14px;cursor:pointer;}
+.stav.ok{color:#5BD6A5;}
+.stav.zle{color:#0A1524;background:#D9A441;border-color:#D9A441;}
+.hlaska{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;background:#3A161C;color:#FFC2C5;font-size:14px;}
+.hlaska button{min-height:36px;padding:0 14px;border-radius:8px;border:1px solid #FFC2C5;background:none;color:inherit;cursor:pointer;}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:20;padding:14px 24px;border-radius:10px;background:#F2F6FB;color:#0A1524;font-weight:700;font-size:16px;box-shadow:0 10px 40px rgba(0,0,0,.5);animation:nahoru .2s ease;pointer-events:none;}
+@keyframes nahoru{from{opacity:0;margin-bottom:-14px;}}
+
+/* Tlačítka */
+.b{position:relative;min-height:48px;min-width:0;padding:6px 10px;border-radius:10px;border:1px solid #2A3E58;background:#16263A;color:#E8EEF6;font-weight:700;font-size:16px;line-height:1.15;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;overflow:hidden;}
+.b>span{overflow:hidden;text-overflow:ellipsis;}
+.b:active:not(:disabled){transform:scale(.97);filter:brightness(1.3);}
+.b.green{background:#2EBD85;border-color:#2EBD85;color:#06231A;}
+.b.amber{background:#E5A13C;border-color:#E5A13C;color:#0A1524;}
+.b.gold{background:#D9A441;border-color:#D9A441;color:#0A1524;}
+.b.red{background:#C81E2B;border-color:#C81E2B;color:#FFF;}
+.b.fialova{background:#211A3A;border-color:#46386A;color:#E3D7FA;}
+.b.on{border-color:#D9A441;color:#F4D998;background:#2A2313;}
+.b.nebezpeci{background:none;border-color:#4A2630;color:#F08085;}
+kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;background:rgba(0,0,0,.28);color:inherit;opacity:.75;flex-shrink:0;}
+@media (hover:none) and (pointer:coarse){.b kbd{display:none;}}
+
+/* Zápas */
+.hra{flex:1;min-height:0;display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2.3fr) minmax(210px,1fr);gap:12px;padding:12px;}
+.sl{display:grid;grid-template-rows:minmax(110px,38%) minmax(0,1fr);gap:12px;min-height:0;}
+.gol-b{border:none;font-size:clamp(20px,2.2vw,32px);}
+.gol-b small{display:block;font-size:.6em;letter-spacing:.14em;opacity:.85;}
+.gol-b kbd{position:absolute;right:10px;bottom:10px;}
+.mrizka{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:8px;min-height:0;}
+.trojice{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.stred{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0;}
+.nahled-obal{flex:1;min-height:0;display:grid;place-items:center;container-type:size;}
+.nahled{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;}
+.nahled-obal .nahled{width:min(100cqw,177.78cqh);}
+.cas{display:flex;align-items:stretch;gap:8px;}
+.hodiny{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(12px,2vw,30px);font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;line-height:1;}
+.hodiny time{font-weight:700;font-size:clamp(40px,4.6vw,64px);}
+.hodiny b{font-size:clamp(30px,3.4vw,46px);color:#F4D998;}
+.tretiny{display:flex;gap:6px;}
+.rada{display:flex;gap:8px;}
+.rada .b{flex:1 1 0;min-height:56px;}
+.rada.velka .b{min-height:clamp(64px,10vh,96px);font-size:clamp(18px,2vw,26px);}
+
+/* Příprava zápasu */
+.priprava{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:1.25fr 1fr;gap:14px;padding:14px;align-items:start;}
+.sloupec{display:flex;flex-direction:column;gap:14px;min-width:0;}
+.karta{background:#101C2B;border:1px solid #1C2C40;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;}
+.karta h2{margin:0;font-size:16px;font-weight:700;color:#F2F6FB;}
+.karta p{margin:0;font-size:13px;line-height:1.45;color:#8FA3BC;}
+.karta label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#9FB1C6;}
+.karta select,.karta input{width:100%;min-height:48px;padding:0 12px;border-radius:8px;border:1px solid #2A3E58;background:#0F1B2A;color:#E8EEF6;font-size:17px;}
+.dva{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.hlavni{min-height:64px;font-size:20px;}
+.vysledek{font:600 28px 'Barlow Condensed',sans-serif;}
+.log{max-height:260px;overflow-y:auto;}
+.log div{display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #1C2C40;font-size:15px;}
+.log time{min-width:84px;color:#D9A441;font-weight:600;font-variant-numeric:tabular-nums;}
+
+.karty{flex:1 1 0;overflow-y:auto;padding:14px;columns:360px 3;column-gap:14px;}
+.karty>*{break-inside:avoid;margin-bottom:14px;}
+.karty button{min-height:40px;}
+.karty input[type=range]{height:36px;}
+
+.napoveda{position:fixed;inset:0;z-index:30;background:rgba(4,8,14,.8);display:grid;place-items:center;}
+.napoveda>div{background:#101C2B;border:1px solid #2A3E58;border-radius:14px;padding:24px 28px;max-width:760px;}
+.napoveda h2{margin:0 0 14px;font-size:20px;}
+.napoveda dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;}
+.napoveda dl div{display:flex;align-items:center;gap:12px;}
+.napoveda dt{min-width:76px;}
+.napoveda dd{margin:0;font-size:15px;}
+.napoveda kbd{font-size:14px;padding:4px 9px;background:#22334A;opacity:1;}
+.napoveda p{margin:16px 0 0;color:#8FA3BC;font-size:14px;}
+
+/* Přechod: pás přijede, podrží a odjede. Délka 420 ms je i v program.js (WIPE_MS). */
+.predel{position:absolute;inset:0;z-index:12;overflow:hidden;}
+.pas{position:absolute;top:-10%;bottom:-10%;left:-20%;width:140%;transform:skewX(-14deg);}
+.pas.zlaty{background:linear-gradient(90deg,#8A6420,#F4D998 30%,#D9A441 60%,#8A6420);}
+.pas.tmavy{left:-17%;width:134%;background:linear-gradient(90deg,#0A1524,#16304F 50%,#0A1524);display:grid;place-items:center;}
+.pas-logo{transform:skewX(14deg);display:flex;align-items:center;gap:26px;font:italic 700 84px 'Barlow Condensed',sans-serif;letter-spacing:6px;color:#F2F6FB;}
+.pas-logo b{background:#D9A441;color:#0A1524;border-radius:18px;padding:8px 26px;letter-spacing:0;}
+.in .pas{animation:pasDovnitr .36s cubic-bezier(.3,.7,.3,1) both;}
+.in .tmavy{animation-delay:.06s;}
+.out .pas{animation:pasVen .36s cubic-bezier(.6,0,.8,.4) both;}
+.out .zlaty{animation-delay:.06s;}
+@keyframes pasDovnitr{from{transform:translateX(-125%) skewX(-14deg);}to{transform:translateX(0) skewX(-14deg);}}
+@keyframes pasVen{from{transform:translateX(0) skewX(-14deg);}to{transform:translateX(125%) skewX(-14deg);}}
+
+/* Titulek s týmy */
+.karta-tv{position:absolute;inset:0;z-index:7;background:#0A1524;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;overflow:hidden;font-family:'Barlow Condensed',sans-serif;text-align:center;}
+.karta-pul{position:absolute;top:0;bottom:0;width:56%;opacity:.75;}
+.karta-pul.leva{left:-4%;clip-path:polygon(0 0,100% 0,84% 100%,0 100%);animation:zleva .7s .25s cubic-bezier(.2,.8,.2,1) both;}
+.karta-pul.prava{right:-4%;clip-path:polygon(16% 0,100% 0,100% 100%,0 100%);animation:zprava .7s .25s cubic-bezier(.2,.8,.2,1) both;}
+.karta-titul,.karta-tymy,.karta-pod{position:relative;}
+.karta-titul{font-style:italic;font-weight:700;font-size:92px;letter-spacing:6px;line-height:1;color:#F4D998;text-shadow:0 6px 30px rgba(0,0,0,.7);animation:zdola .5s .4s both;}
+.karta-tymy{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:44px;width:92%;font-weight:700;font-size:78px;line-height:1.05;text-shadow:0 4px 20px rgba(0,0,0,.7);animation:zdola .5s .52s both;}
+.karta-tymy div{overflow-wrap:anywhere;}
+.karta-tymy b{padding:10px 34px;background:#D9A441;color:#0A1524;border-radius:12px;font-size:92px;text-shadow:none;white-space:nowrap;}
+.karta-pod{font-weight:600;font-size:36px;letter-spacing:5px;color:#DDE7F2;text-transform:uppercase;animation:zdola .5s .64s both;}
+@keyframes zleva{from{transform:translateX(-100%);}}
+@keyframes zprava{from{transform:translateX(100%);}}
+@keyframes zdola{from{opacity:0;transform:translateY(40px);}}
+
+/* Titulek pod záběrem v souhrnu */
+.titulek{position:absolute;left:60px;right:60px;bottom:56px;filter:drop-shadow(0 12px 30px rgba(0,0,0,.6));}
+.titulek-hlava{display:inline-flex;align-items:stretch;font:700 32px/56px 'Barlow Condensed',sans-serif;animation:odkryj .45s .45s both;}
+.titulek-hlava b{padding:0 20px;background:#D9A441;color:#0A1524;}
+.titulek-hlava span{padding:0 20px;background:#16304F;color:#DDE7F2;letter-spacing:1px;}
+.titulek-hlava strong{padding:0 24px;background:#F2F6FB;color:#0A1524;}
+.titulek-text{padding:18px 24px;max-width:1180px;width:fit-content;background:rgba(7,17,32,.93);color:#F2F6FB;font-weight:500;font-size:34px;line-height:1.25;animation:odkryj .5s .65s both;}
+@keyframes odkryj{from{clip-path:inset(0 100% 0 0);}to{clip-path:inset(0);}}
+
+/* Gól */
+.gol{position:absolute;inset:0;z-index:5;display:grid;place-items:center;pointer-events:none;overflow:hidden;animation:golPryc .4s 4.2s both;}
+.gol-pas{position:absolute;left:-10%;right:-10%;height:380px;transform:skewY(-4deg);border-block:10px solid #F4D998;box-shadow:0 0 90px rgba(0,0,0,.6);animation:golPas .5s cubic-bezier(.2,.8,.2,1) both;}
+.gol-text{position:relative;text-align:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;color:#FFF;text-shadow:0 5px 24px rgba(0,0,0,.75);animation:golText .5s .25s cubic-bezier(.2,1.6,.4,1) both;}
+.gol-nadpis{font-style:italic;font-size:176px;line-height:.95;letter-spacing:6px;}
+.gol-tym{font-size:64px;}
+.gol-stav{font-size:38px;font-weight:600;}
+@keyframes golPas{from{transform:translateX(-110%) skewY(-4deg);}}
+@keyframes golText{from{transform:scale(.4);opacity:0;}}
+@keyframes golPryc{to{opacity:0;}}
+.cislo{display:inline-block;animation:cislo .5s cubic-bezier(.2,1.6,.4,1);}
+@keyframes cislo{from{transform:scale(2.4);color:#F4D998;}}
+
+.odpocet{position:absolute;right:28px;top:22px;z-index:4;display:flex;align-items:center;gap:16px;padding:8px 10px 8px 24px;border-radius:10px;background:#0E1D30;font:700 28px 'Barlow Condensed',sans-serif;letter-spacing:2px;}
+.odpocet b{min-width:58px;text-align:center;border-radius:8px;background:#D9A441;color:#0A1524;font-size:42px;line-height:54px;letter-spacing:0;}
+
+@media (prefers-reduced-motion:reduce){
+  .in .pas,.out .pas,.karta-tv *,.titulek *,.gol *,.cislo{animation-name:prolnuti;}
+  .out .pas{animation-direction:reverse;}
+}
+@keyframes prolnuti{from{opacity:0;}}
 
 /* TV okno */
 #tv,#tv>div{position:absolute;inset:0;}
@@ -42,5 +175,4 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 
 @keyframes wcPulse{0%,100%{opacity:1;}50%{opacity:.2;}}
 @keyframes wcFlash{0%,100%{opacity:1;}50%{opacity:.35;}}
-@keyframes wcGoal{0%{transform:scale(.55);opacity:0;}10%{transform:scale(1.08);opacity:1;}16%{transform:scale(1);}84%{transform:scale(1);opacity:1;}100%{transform:scale(1.05);opacity:0;}}
 @keyframes wcSlideUp{from{transform:translateY(16px);opacity:0;}to{transform:translateY(0);opacity:1;}}
