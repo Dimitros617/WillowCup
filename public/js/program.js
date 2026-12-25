@@ -221,21 +221,20 @@ export class Program {
   }
 
   // ---------- souhrn ----------
-  events(rec, scope) { return (rec.events || []).filter(e => scope.scope === 'match' || e.period === scope.period); }
   hasClip(id) { return this.app.state.clips.some(c => c.id === id); }
-  canSummarize(rec, scope) {
-    return planSummary(this.events(rec, scope), e => this.hasClip(e.id) || this.app.camera.jobs.has(e.id)).length > 0;
+  canSummarize(rec) {
+    return planSummary(rec.events || [], e => this.hasClip(e.id) || this.app.camera.jobs.has(e.id)).length > 0;
   }
   // Připraví výběr i texty. Volá se už při odpočtu, aby AI a hlas měly náskok.
-  async prepare(rec, scope) {
+  async prepare(rec) {
     await this.app.camera.settled();
-    const plan = planSummary(this.events(rec, scope), e => this.hasClip(e.id));
-    const ctx = { ...scope, home: rec.homeName, away: rec.awayName, sh: rec.sh, sa: rec.sa, persona: this.app.state.persona };
+    const plan = planSummary(rec.events || [], e => this.hasClip(e.id));
+    const ctx = { home: rec.homeName, away: rec.awayName, sh: rec.sh, sa: rec.sa, persona: this.app.state.persona };
     const frame = frameTexts(ctx);
     let texts = { ...frame, clips: plan.map(p => clipText(p.ev)) };
     if (this.app.state.ai && plan.length) {
-      const situ = (scope.scope === 'match' ? 'Zápas ' : 'Právě skončila ' + scope.period + '. třetina zápasu ') + ctx.home + ' ' + ctx.sh + ':' + ctx.sa + ' ' + ctx.away + '.';
-      const lines = plan.map(p => p.ev.period + '. třetina, na hodinách zbývalo ' + p.ev.clock + ': ' + p.ev.label);
+      const situ = 'Zápas ' + ctx.home + ' ' + ctx.sh + ':' + ctx.sa + ' ' + ctx.away + '.';
+      const lines = plan.map(p => 'Na hodinách zbývalo ' + p.ev.clock + ': ' + p.ev.label);
       const ai = await Promise.race([
         aiSummary(frame, lines, { ...ctx, situ }).catch(e => { this.app.aiFailed(e); return null; }),
         sleep(15000).then(() => null),
@@ -245,14 +244,14 @@ export class Program {
     [texts.intro, ...texts.clips, texts.outro].forEach(t => this.app.sound.prepare(t));
     return { plan, texts };
   }
-  // rec: rozehraný nebo uložený zápas, scope: { scope: 'match' } | { scope: 'period', period }
-  async summary(rec, scope, prepared) {
+  // rec: rozehraný nebo uložený zápas
+  async summary(rec, prepared) {
     const run = this.start();
     const { app } = this, { sound } = app;
     const base = { h: { name: rec.homeName, color: rec.homeColor, logo: rec.homeLogo }, a: { name: rec.awayName, color: rec.awayColor, logo: rec.awayLogo }, score: rec.sh + ' : ' + rec.sa };
-    const title = scope.scope === 'match' ? 'SOUHRN ZÁPASU' : 'SOUHRN ' + scope.period + '. TŘETINY';
+    const title = 'SOUHRN ZÁPASU';
     // Titulek naskočí hned a překryje čekání na texty.
-    const ready = prepared || this.prepare(rec, scope);
+    const ready = prepared || this.prepare(rec);
     if (!await this.wipe(run, title, base.h.name + ' – ' + base.a.name, async () => { await this.clear(); await this.set({ card: { ...base, title, sub: 'NEJLEPŠÍ MOMENTY' }, reel: { n: 0, of: 0 } }); })) return;
     const { plan, texts } = await ready;
     if (!this.alive(run)) return;
@@ -260,12 +259,11 @@ export class Program {
     await this.orSkip(Promise.all([sound.speak(texts.intro), sleep(2500)]));
 
     if (!await this.clips(run, plan, texts.clips)) return;
-    const last = scope.scope === 'match' ? 'KONEČNÝ STAV' : 'STAV PO ' + scope.period + '. TŘETINĚ';
+    const last = rec.over === false ? 'PRŮBĚŽNÝ STAV' : 'KONEČNÝ STAV';
     if (!await this.wipe(run, last, base.h.name + ' – ' + base.a.name, async () => { await this.clear(); await this.set({ card: { ...base, title: last, sub: rec.tag }, reel: { n: plan.length, of: plan.length } }); })) return;
     await this.orSkip(Promise.all([sound.speak(texts.outro), sleep(3500)]));
     if (!this.alive(run)) return;
-    if (scope.scope === 'match') this.wipe(run, ...TABLE, async () => { await this.clear(); await this.set({ intermission: true }); });
-    else this.live();
+    this.wipe(run, ...TABLE, async () => { await this.clear(); await this.set({ intermission: true }); });
   }
   // Pustí záběry za sebou. Vrátí false, když je přerušil jiný program.
   async clips(run, plan, texts, badge = 'SOUHRN') {
@@ -280,7 +278,7 @@ export class Program {
       const shown = await this.wipe(run, ev.label.toUpperCase(), `${badge === 'SOUHRN' ? 'záběr' : 'nejlepší góly, záběr'} ${i + 1} z ${plan.length}`, async () => {
         try {
           const b = await blob;
-          await this.set({ card: null, ad: null, intermission: false, replay: { mode: 'reel', slow: false }, scene: null, reel: { badge, n: i + 1, of: plan.length, label: ev.label, when: (plan[i].tag ? plan[i].tag.toUpperCase() + ' · ' : '') + ev.period + '. TŘETINA · ' + ev.clock, text: texts[i] } });
+          await this.set({ card: null, ad: null, intermission: false, replay: { mode: 'reel', slow: false }, scene: null, reel: { badge, n: i + 1, of: plan.length, label: ev.label, when: (plan[i].tag ? plan[i].tag.toUpperCase() + ' · ' : '') + ev.clock, text: texts[i] } });
           v = await this.load(b, () => at - pre);
         } catch (e) { v = null; console.warn('Záběr vynechán:', ev.label, e); } // jeden vadný záběr souhrn neukončí
       });

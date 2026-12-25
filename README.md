@@ -19,11 +19,11 @@ Potřebuješ [Node.js](https://nodejs.org) 22.13 nebo novější a Chrome (pří
 
 ## Ovládání
 
-Při zápase je všechno na jedné obrazovce. Velké tlačítko uprostřed nabízí vždy krok, který právě dává smysl: spustit hru, přerušit, další třetina, nájezdy, uložit.
+Při zápase je všechno na jedné obrazovce. Velké tlačítko uprostřed nabízí vždy krok, který právě dává smysl: spustit hru, přerušit, uložit. Hraje se na jeden čas, délku (třeba 3 nebo 5 minut) nastavíš před zápasem. Remíza ve skupině platí, v play-off se nabídne prodloužení o minutu nebo nájezdy.
 
 | Klávesa | Co dělá | Klávesa | Co dělá |
 |---|---|---|---|
-| Mezerník | čas, další třetina | `V` | souhrn |
+| Mezerník | spustit / přerušit čas | `V` | souhrn |
 | `A` / `L` | gól domácí / hosté | `N` | další záběr v souhrnu |
 | `X` | zajímavý moment (čas běží dál) | `T` | tabulka na TV |
 | `Z` | vrátit poslední zápis | `R` | reklama |
@@ -43,7 +43,7 @@ Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V re
 
 Když se něco pokazí, jde to opravit rukou na počítači i na tabletu:
 
-- **Rozehraný zápas:** **Opravit zápas** změní skóre, zbývající čas, týmy i fázi. Nastavený čas znovu otevře třetinu ukončenou omylem.
+- **Rozehraný zápas:** **Opravit zápas** změní skóre, zbývající čas, týmy i fázi. Nastavený čas znovu otevře zápas ukončený omylem.
 - **Odehraný zápas:** v záložce **Turnaj** u zápasu **Opravit**. Tabulka, pavouk i sázky na vítěze a výsledek se přepočítají. **Dopsat výsledek ručně** přidá zápas, který se hrál mimo aplikaci.
 - **Tabulka:** **Upravit tabulku** přepíše kterékoli číslo a šipkami složí vlastní pořadí. Další zápasy se k upraveným číslům přičtou, ruční pořadí ale nezmění. Vše vrátí **Zrušit ruční úpravy**.
 - **Pavouk:** ke každému zápasu play-off jde vybrat týmy, nebo nasadit semifinále podle tabulky (1. se 4., 2. s 3.). **Připravit zápas** ho předvyplní na záložce **Zápas**, **Zapsat výsledek** ho rovnou uloží.
@@ -56,7 +56,7 @@ Heslo tu není: ovládat může každý, kdo je na stejné Wi-Fi a zná adresu. 
 
 ## Sázky z mobilu
 
-Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezdívku. Dostane 1 000 VrbCoinů a sází na vítěze, třetiny, góly i vlastní tip na konečný výsledek, nebo na věci kolem stolu: kdo se vymluví na hřiště, poleze pod stůl nebo rozlije pití. Je to jen hra, VrbCoiny nejdou koupit ani vyměnit za peníze.
+Host se připojí na stejnou Wi-Fi, naskenuje QR kód z televize a zadá přezdívku. Dostane 1 000 VrbCoinů a sází na vítěze, góly i vlastní tip na konečný výsledek, nebo na věci kolem stolu: kdo se vymluví na hřiště, poleze pod stůl nebo rozlije pití. Je to jen hra, VrbCoiny nejdou koupit ani vyměnit za peníze.
 
 - **Průběh a turnaj:** v **Průběh** je časová osa zápasu, v **Turnaj** tabulka, pavouk a výsledky. Ťuknutí na odehraný zápas ukáže jeho průběh.
 - **QR kód v rohu TV:** v záložce **Sázky** nastavíš **Pořád**, **Mimo hru** nebo **Vypnuto**.
@@ -89,7 +89,7 @@ V **Médiích** ťukni na **Přidat 28 refrénů na přerušení** a zapni **Aut
 
 ## Souhrn
 
-Ke gólům, zákrokům, tyčkám, šarvátkám, zraněním, nájezdům a zajímavým momentům se samy ukládají záběry. Po konci třetiny a zápasu se odpočítá 5 sekund a pustí se nejvýš šest nejlepších, góly i zpomaleně. Odpočet jde zrušit, automatiku jde vypnout v Nastavení. Souhrn staršího zápasu pustíš v záložce **Turnaj**.
+Ke gólům, zákrokům, tyčkám, šarvátkám, zraněním, nájezdům a zajímavým momentům se samy ukládají záběry. Po konci zápasu se odpočítá 5 sekund a pustí se nejvýš šest nejlepších, góly i zpomaleně. Odpočet jde zrušit, automatiku jde vypnout v Nastavení. Souhrn staršího zápasu pustíš v záložce **Turnaj**.
 
 ## Zvuk
 
@@ -126,7 +126,8 @@ Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a sou
 | `youtube.mjs` | názvy videí z YouTube |
 | `public/js/app.js` | stav a logika zápasu, vykresluje obě okna |
 | `public/js/program.js` | co běží na TV: přechody, replay, souhrn, reklama |
-| `public/js/music.js`, `spots.js` | vestavěná hudba a reklamy |
+| `public/js/music.js`, `spots.js` | vestavěná hudba a texty reklam |
+| `public/js/reklamy/` | animované scény k reklamám, jeden soubor na reklamu |
 | `public/js/teams.js` | katalog týmů |
 | `public/js/summary.js` | výběr záběrů a texty souhrnu |
 | `public/js/camera.js`, `sound.js` | kamera a záběry, zvuk a hlas |

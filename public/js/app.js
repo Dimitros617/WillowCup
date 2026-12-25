@@ -37,14 +37,15 @@ class App extends React.Component {
     const saved = boot.state || {}, live = saved.live || {}, keys = store.loadKeys();
     const media = (kind) => boot.media.filter(m => m.kind === kind).map(store.playable);
     // Rozehraný zápas přežije vypnutí, čas ale zůstane stát.
-    const match = live.match ? { id: 'm' + Date.now(), ...live.match, running: false } : null;
+    const match = live.match ? { id: 'm' + Date.now(), ...live.match, periods: live.match.period || 1, running: false } : null;
+    if (match && match.breakAfter) Object.assign(match, { breakAfter: false, over: true }); // uložený ještě se třetinami
     const prefs = pickPrefs(saved.prefs || {});
     if (prefs.hitsVersion < HITS_VERSION) Object.assign(prefs, { hitsVersion: HITS_VERSION, cuts: moveCuts(prefs.cuts) });
     this.state = {
       ...prefs,
       oaiKey: keys.oaiKey || '', elKey: keys.elKey || '',
       teams: (saved.teams && saved.teams.length) ? saved.teams : PALETTE.slice(0, 6).map((color, i) => ({ id: 't' + (i + 1), name: 'Tým ' + (i + 1), color })),
-      setup: saved.setup || { homeId: 't1', awayId: 't2', tag: 'Skupina', periods: '3', min: '5' },
+      setup: saved.setup || { homeId: 't1', awayId: 't2', tag: 'Skupina', min: '5' },
       history: boot.matches, clips: boot.clips,
       match, so: live.so || null, postMatch: live.postMatch || null, lastGoal: live.lastGoal || null,
       tab: 'zapas', help: false, fun: false, edit: null, armed: null, toast: match ? 'Pokračujeme v rozehraném zápase' : null, notice: null, saveErr: null, aiErr: null, ttsErr: null,
@@ -108,7 +109,7 @@ class App extends React.Component {
   clearGuests() {
     this.confirm('guests', () => { store.clearGuests().then(() => this.loadGuests()).catch(this.failed('Sázkaře se nepodařilo smazat')); });
   }
-  // Tablet se během třetiny bez dotyku nesmí uspat.
+  // Tablet se během zápasu bez dotyku nesmí uspat.
   async keepAwake() {
     if (document.visibilityState !== 'visible' || !navigator.wakeLock) return;
     try { await navigator.wakeLock.request('screen'); } catch (e) {}
@@ -194,7 +195,7 @@ class App extends React.Component {
     const ready = this.camera.canReplay();
     if (ready !== this.wasReady) { this.wasReady = ready; this.forceUpdate(); }
     const cd = this.state.countdown;
-    if (cd) { if (now >= cd.at) this.playSummary(cd.scope); else this.forceUpdate(); }
+    if (cd) { if (now >= cd.at) this.playSummary(); else this.forceUpdate(); }
     const m = this.state.match;
     if (!m || !m.running) return;
     m.clock -= dt;
@@ -205,19 +206,14 @@ class App extends React.Component {
   }
   timeUp(m) {
     m.clock = 0; m.running = false; this.sound.buzzer();
-    if (m.period < m.periods) {
-      m.breakAfter = true;
-      this.addEvent('period', 'Konec ' + m.period + '. třetiny'); this.comment({ type: 'periodEnd' });
-      this.offerSummary({ scope: 'period', period: m.period });
-    } else {
-      m.over = true;
-      this.addEvent('end', 'Konec základní hrací doby'); this.comment({ type: m.sh === m.sa ? 'tie' : 'timeUp' });
-      if (m.sh !== m.sa) this.offerSummary({ scope: 'match' }); // při remíze se počká na nájezdy
-    }
+    m.over = true;
+    const tie = m.sh === m.sa;
+    this.addEvent('end', 'Konec hrací doby'); this.comment({ type: !tie ? 'timeUp' : this.playOff() ? 'tie' : 'draw' });
+    if (!tie || !this.playOff()) this.offerSummary(); // v play-off se při remíze ještě hraje
     this.sound.dj();
   }
   toggleClock() {
-    const m = this.state.match; if (!m || m.over || m.breakAfter) return;
+    const m = this.state.match; if (!m || m.over) return;
     m.running = !m.running;
     if (m.running) {
       this.sound.dropWaiting(); this.lastT = Date.now(); this.setState({ countdown: null });
@@ -229,27 +225,21 @@ class App extends React.Component {
   mainStep() {
     const m = this.state.match, so = this.state.so; if (!m) return null;
     if (so && !so.done) return null;
-    if (m.breakAfter) return { label: 'Zahájit ' + (m.period + 1) + '. třetinu', kind: 'gold', act: () => this.nextPeriod() };
-    if (m.over && m.sh === m.sa) return { label: 'Samostatné nájezdy', kind: 'gold', act: () => this.startSO() };
+    if (m.over && m.sh === m.sa && this.playOff()) return { label: 'Prodloužit o minutu', kind: 'gold', act: () => this.extend() };
     if (m.over) return { label: this.state.armed === 'end' ? 'Opravdu uložit?' : 'Ukončit a uložit zápas', kind: 'gold', act: () => this.endMatch(), clickOnly: true };
     return m.running ? { label: 'Přerušit hru', kind: 'amber', act: () => this.toggleClock() } : { label: 'Spustit hru', kind: 'green', act: () => this.toggleClock() };
   }
   mainAction(fromKey) { const s = this.mainStep(); if (s && !(fromKey && s.clickOnly)) s.act(); }
   adjustClock(d) { const m = this.state.match; if (!m) return; m.clock = Math.max(0, m.clock + d); this.persist(); this.forceUpdate(); }
-  setPeriod(n) {
-    const m = this.state.match; if (!m || m.period === n) return;
-    if (n > m.periods) m.periods = n;
-    m.period = n; m.breakAfter = false; m.over = false;
-    if (m.clock <= 0) m.clock = m.periodMin * 60;
+  // Ve skupině remíza platí, v play-off se musí rozhodnout.
+  playOff() { const m = this.state.match; return !!m && m.tag !== 'Skupina'; }
+  extend() {
+    const m = this.state.match; if (!m || !m.over) return;
+    m.over = false; m.clock = 60;
     this.setState({ countdown: null });
-    this.addEvent('period', 'Ručně přepnuto na ' + n + '. třetinu');
-  }
-  nextPeriod() {
-    const m = this.state.match; if (!m || !m.breakAfter) return;
-    m.period += 1; m.clock = m.periodMin * 60; m.breakAfter = false;
-    this.addEvent('period', 'Začíná ' + m.period + '. třetina');
-    this.program.card(this.matchCard(m.period + '. TŘETINA', true), 2600);
-    this.comment({ type: 'periodStart' });
+    this.addEvent('period', 'Prodloužení o minutu');
+    this.program.card(this.matchCard('PRODLOUŽENÍ', true), 2600);
+    this.comment({ type: 'extend' });
   }
 
   // ---------- zápas ----------
@@ -303,8 +293,8 @@ class App extends React.Component {
     const min = Math.max(1, Math.min(30, parseInt(su.min, 10) || 5));
     const match = {
       id: 'm' + Date.now(), homeId: su.homeId, awayId: su.awayId, sh: 0, sa: 0, tag: su.tag,
-      periods: parseInt(su.periods, 10) || 1, periodMin: min, period: 1,
-      clock: min * 60, running: false, events: [], over: false, breakAfter: false, startedAt: Date.now(),
+      periods: 1, periodMin: min, period: 1,
+      clock: min * 60, running: false, events: [], over: false, startedAt: Date.now(),
     };
     this.setState({ match, postMatch: null, so: null, goalFlash: null, lastGoal: null, armed: null }, () => {
       this.persist();
@@ -361,7 +351,7 @@ class App extends React.Component {
     this.setState({
       countdown: null,
       goalFlash: { name, logo: this.tLogo(side === 'h' ? m.homeId : m.awayId), color: this.tColor(side === 'h' ? m.homeId : m.awayId), line: this.tName(m.homeId) + '\u2003' + m.sh + ' : ' + m.sa + '\u2003' + this.tName(m.awayId) },
-      lastGoal: { line: name + ' · ' + this.fmt(m.clock) + ' (' + m.period + '. tř.)' },
+      lastGoal: { line: name + ' · ' + this.fmt(m.clock) },
     }, () => this.persist());
     this.goalTO = setTimeout(() => this.setState({ goalFlash: null }), 4600);
     this.comment({ type: 'goal', teamName: name });
@@ -386,13 +376,13 @@ class App extends React.Component {
     this.confirm('end', () => {
       const m = this.state.match; if (!m) return;
       const summarized = m.summarized;
-      const { running, clock, breakAfter, over, ...rest } = this.rec(m);
+      const { running, clock, over, ...rest } = this.rec(m);
       const rec = { ...rest, date: Date.now(), so: !!this.state.so };
       store.saveMatch(rec).catch(this.failed('Zápas se nepodařilo uložit'));
       this.setState({ history: [...this.state.history, rec], match: null, so: null, postMatch: rec, lastGoal: null, goalFlash: null }, () => {
         this.persist();
         this.comment({ type: 'final', post: rec });
-        if (!summarized && this.offerSummary({ scope: 'match' })) return;
+        if (!summarized && this.offerSummary()) return;
         if (!this.state.reel && !this.state.intermission) this.program.table();
       });
     });
@@ -418,19 +408,18 @@ class App extends React.Component {
   // ---------- souhrn ----------
   summaryRec() { const m = this.state.match || this.state.postMatch; return m ? this.rec(m) : null; }
   // Odpočet na TV i v režii. Texty a hlas se připravují už během něj.
-  offerSummary(scope) {
+  offerSummary() {
     const rec = this.summaryRec();
-    if (!this.state.autoSum || !rec || !this.program.canSummarize(rec, scope)) return false;
-    this.setState({ countdown: { at: Date.now() + AUTO_MS, scope, prepared: this.program.prepare(rec, scope) } });
+    if (!this.state.autoSum || !rec || !this.program.canSummarize(rec)) return false;
+    this.setState({ countdown: { at: Date.now() + AUTO_MS, prepared: this.program.prepare(rec) } });
     return true;
   }
-  playSummary(scope) {
+  playSummary() {
     const rec = this.summaryRec(); if (!rec) return;
     const cd = this.state.countdown, m = this.state.match;
-    const what = scope || (cd && cd.scope) || (m && m.breakAfter ? { scope: 'period', period: m.period } : { scope: 'match' });
-    if (!this.program.canSummarize(rec, what)) { this.setState({ countdown: null }); this.toast('Pro souhrn zatím není žádný záběr'); return; }
-    if (m && what.scope === 'match' && m.over) m.summarized = true;
-    this.program.summary(rec, what, cd && cd.prepared);
+    if (!this.program.canSummarize(rec)) { this.setState({ countdown: null }); this.toast('Pro souhrn zatím není žádný záběr'); return; }
+    if (m && m.over) m.summarized = true;
+    this.program.summary(rec, cd && cd.prepared);
   }
 
   // ---------- nájezdy ----------
@@ -456,7 +445,7 @@ class App extends React.Component {
     this.addEvent('soWin', 'Vítězný nájezd – ' + name + ' (' + m.sh + ':' + m.sa + ')', { side });
     this.sound.goal(this.state.teams.find(t => t.id === (side === 'h' ? m.homeId : m.awayId)));
     this.comment({ type: 'soWin', teamName: name });
-    this.offerSummary({ scope: 'match' });
+    this.offerSummary();
   }
 
   // ---------- komentář ----------
@@ -465,7 +454,7 @@ class App extends React.Component {
     const r = this.rec(m), sc = r.sh + ':' + r.sa;
     return {
       home: r.homeName, away: r.awayName, sc, persona: this.state.persona,
-      situ: this.state.match ? 'Stav: ' + r.homeName + ' ' + sc + ' ' + r.awayName + ', ' + m.period + '. třetina, na hodinách ' + this.fmt(m.clock) + ' (' + m.tag + ').' : 'Zápas skončil: ' + r.homeName + ' ' + sc + ' ' + r.awayName + '.',
+      situ: this.state.match ? 'Stav: ' + r.homeName + ' ' + sc + ' ' + r.awayName + ', na hodinách zbývá ' + this.fmt(m.clock) + ' (' + m.tag + ').' : 'Zápas skončil: ' + r.homeName + ' ' + sc + ' ' + r.awayName + '.',
       evs: m.events.slice(-6).map(e => e.clock + ' ' + e.label).join('; '),
       stand: this.standings().slice(0, 6).map((x, i) => (i + 1) + '. ' + x.name + ' ' + x.b + 'b').join(', '),
     };
@@ -628,7 +617,7 @@ class App extends React.Component {
     Object.assign(m, rules.correct(m, base, x => this.tName(x)));
     if ('clock' in p) {
       m.clock = whole(p.clock, 5999); this.lastT = Date.now();
-      if (m.clock > 0) { m.over = false; m.breakAfter = false; this.setState({ countdown: null }); } // konec odpískaný omylem
+      if (m.clock > 0) { m.over = false; this.setState({ countdown: null }); } // konec odpískaný omylem
     }
     this.setState({ lastGoal: 'homeId' in p || 'awayId' in p ? null : this.state.lastGoal }, () => this.persist());
     this.toast('Zápas opravený'); return true;
@@ -660,7 +649,6 @@ class App extends React.Component {
     if (m) {
       if (so && !so.done) statusChip = 'NÁJEZDY';
       else if (m.over) statusChip = 'KONEC';
-      else if (m.breakAfter) statusChip = 'PŘESTÁVKA';
       else if (!m.running) statusChip = 'PŘERUŠENO';
     }
     const lastH = st.history[st.history.length - 1];
@@ -695,7 +683,7 @@ class App extends React.Component {
       bugOn: !!m, homeAbbr: abbrOf(hn), awayAbbr: abbrOf(an), homeLogo: m && this.tLogo(m.homeId), awayLogo: m && this.tLogo(m.awayId), homeName: hn, awayName: an,
       homeColor: m ? this.tColor(m.homeId) : '#94A3B8', awayColor: m ? this.tColor(m.awayId) : '#94A3B8',
       scoreH: m ? m.sh : 0, scoreA: m ? m.sa : 0,
-      clockDisplay: m ? this.fmt(m.clock) : '00:00', periodDisplay: m ? (m.period + '/' + m.periods + ' TŘETINA') : '', statusChip,
+      clockDisplay: m ? this.fmt(m.clock) : '00:00', phase: m ? m.tag : '', statusChip,
       goalOn: !!st.goalFlash, goal: st.goalFlash || {},
       lastGoalOn: !!st.lastGoal, lastGoalLine: st.lastGoal ? st.lastGoal.line : '',
       commentLabel: 'KOMENTÁŘ · STUDIO CHRISTMASCUP', commentText: st.commentary.text,
@@ -725,7 +713,7 @@ class App extends React.Component {
       replayLeft: () => program.left(), liveReplay: !!st.replay && st.replay.mode === 'live', slow: !!st.replay && st.replay.slow, reelOn: !!st.reel,
       onSlow: () => program.toggleSlow(), onSkip: () => program.skipNow(), onLive: () => program.live(),
       onReplay: (s) => program.replay(s), canReplay: camera.canReplay(),
-      onSummary: () => this.playSummary(), canSummary: !!rec && program.canSummarize(rec, m && m.breakAfter ? { scope: 'period', period: m.period } : { scope: 'match' }),
+      onSummary: () => this.playSummary(), canSummary: !!rec && program.canSummarize(rec),
       onCancelCountdown: () => this.setState({ countdown: null }),
       onTable: () => program.table(), onAd: () => this.randomAd(), hasAds: this.allAds().length > 0, spot: st.ad && st.ad.spot ? st.ad : null,
       ytAd: st.ad && st.ad.video ? { ...st.ad, volume: st.musicVol, bind: () => {} } : null,
@@ -738,8 +726,8 @@ class App extends React.Component {
       mainStep: this.mainStep(), onMoment: () => this.moment(), onUndo: () => this.undo(), lastEvent: last ? last.label : '',
       onGoalH: () => this.goal('h'), onGoalA: () => this.goal('a'), onQuick: (t, l) => this.quickEvent(t, l),
       onPlus10: () => this.adjustClock(10), onMinus10: () => this.adjustClock(-10),
-      periods: m ? Array.from({ length: Math.max(3, m.periods) }, (x, i) => ({ n: i + 1, on: m.period === i + 1, act: () => this.setPeriod(i + 1) })) : [],
-      canEnd: !!m && !(m.over && m.sh !== m.sa), endLabel: st.armed === 'end' ? 'Opravdu uložit?' : 'Ukončit dřív', onEnd: () => this.endMatch(),
+      canSO: !!m && !!m.over && !so && m.sh === m.sa && this.playOff(), onSO: () => this.startSO(),
+      canEnd: !!m && !(m.over && (m.sh !== m.sa || !this.playOff())), endLabel: st.armed === 'end' ? 'Opravdu uložit?' : 'Ukončit dřív', onEnd: () => this.endMatch(),
       cancelLabel: st.armed === 'cancel' ? 'Opravdu zahodit?' : 'Zahodit zápas', onCancelMatch: () => this.cancelMatch(),
       soOn: !!so && !so.done,
       soRows: so && m ? [
@@ -755,10 +743,10 @@ class App extends React.Component {
       // nový zápas
       hasMatch: !!m,
       teamOpts: st.teams, tagOpts: TAGS, setup: st.setup,
-      onSetupHome: setSetup('homeId'), onSetupAway: setSetup('awayId'), onSetupTag: setSetup('tag'), onSetupPeriods: setSetup('periods'), onSetupMin: setSetup('min'),
+      onSetupHome: setSetup('homeId'), onSetupAway: setSetup('awayId'), onSetupTag: setSetup('tag'), onSetupMin: setSetup('min'), onLength: (min) => this.put({ setup: { ...st.setup, min: String(min) } }),
       onStartMatch: () => this.startMatch(), sameTeams: st.setup.homeId === st.setup.awayId,
       postLine: st.postMatch ? (r => r.homeName + ' ' + r.sh + ' : ' + r.sa + ' ' + r.awayName)(this.rec(st.postMatch)) : '',
-      evLogOn: evSrc.length > 0, evRows: [...evSrc].reverse().map(e => ({ when: e.period + '. tř. ' + e.clock, label: e.label })),
+      evLogOn: evSrc.length > 0, evRows: [...evSrc].reverse().map(e => ({ when: e.clock, label: e.label })),
       // turnaj
       teamRows: st.teams.map(t => ({ id: t.id, name: t.name, color: t.color, logo: t.logo, onName: (e) => this.setTeam(t.id, { name: e.target.value }), onEdit: () => this.editTeam(t.id) })),
       onAddTeam: () => {
@@ -820,7 +808,7 @@ class App extends React.Component {
           fix: plainMatch(h), homeName: r.homeName, awayName: r.awayName, onFix: (p) => this.saveResult(h.id, p),
           line: r.homeName + ' ' + h.sh + ' : ' + h.sa + ' ' + r.awayName + (h.so ? ' (sn)' : ''),
           sub: h.tag + (h.manual ? ' · dopsáno ručně' : '') + ' · ' + new Date(h.date).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }),
-          canPlay: !(m && m.running) && program.canSummarize(r, { scope: 'match' }), onPlay: () => program.summary(r, { scope: 'match' }),
+          canPlay: !(m && m.running) && program.canSummarize(r), onPlay: () => program.summary(r),
           delLabel: st.armed === 'match' + h.id ? 'Smazat?' : '×', onDel: () => this.deleteMatch(h.id),
         };
       }),

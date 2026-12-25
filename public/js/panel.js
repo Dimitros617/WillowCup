@@ -11,7 +11,7 @@ const QUICK = [
   ['injury', 'Zraněný hráč'], ['timeout', 'Oddechový čas'],
 ];
 const KEYS = [
-  ['Mezerník', 'Spustit / přerušit čas, další třetina'], ['A', 'Gól domácí'], ['L', 'Gól hosté'], ['X', 'Zajímavý moment'], ['Z', 'Vrátit poslední zápis'],
+  ['Mezerník', 'Spustit / přerušit čas'], ['A', 'Gól domácí'], ['L', 'Gól hosté'], ['X', 'Zajímavý moment'], ['Z', 'Vrátit poslední zápis'],
   ['1 2 3', 'Replay 5, 10, 15 sekund'], ['S', 'Zpomalit replay'], ['V', 'Souhrn'], ['N', 'Další záběr v souhrnu'], ['Esc', 'Zpět na kameru'],
   ['T', 'Tabulka na TV'], ['B', 'Sázky na TV'], ['P', 'Perličky'], ['R', 'Reklama'], ['M', 'Hudba'], ['?', 'Tato nápověda'],
 ];
@@ -44,12 +44,11 @@ function Hra({ v, open }) {
     </div>
 
     <div class="stred">
-      ${v.remote ? html`<p class="na-tv">${v.periodDisplay.toLowerCase()}${v.statusChip ? ', ' + v.statusChip.toLowerCase() : ''}<b>Na TV: ${(v.onAir || 'kamera').toLowerCase()}</b></p>` : html`<div class="nahled-obal"><div class="nahled"><${Stage} v=${v} main=${!v.tvOn} /></div></div>`}
+      ${v.remote ? html`<p class="na-tv">${v.phase}${v.statusChip ? ', ' + v.statusChip.toLowerCase() : ''}<b>Na TV: ${(v.onAir || 'kamera').toLowerCase()}</b></p>` : html`<div class="nahled-obal"><div class="nahled"><${Stage} v=${v} main=${!v.tvOn} /></div></div>`}
       <div class="cas">
         <${B} onClick=${v.onMinus10} title="Ubere 10 sekund">−10 s</>
         <div class="hodiny"><b>${v.scoreH}</b><time>${v.clockDisplay}</time><b>${v.scoreA}</b></div>
         <${B} onClick=${v.onPlus10} title="Přidá 10 sekund">+10 s</>
-        <div class="tretiny">${v.periods.map(p => html`<${B} key=${p.n} cls=${p.on ? 'on' : ''} onClick=${p.act} title="Ručně přepnout třetinu">${p.n}.</>`)}</div>
       </div>
       ${v.soOn ? html`<div class="rada velka">
         <${B} cls="green" onClick=${v.onSOGoal}>${v.soTurn}: proměnil</>
@@ -81,6 +80,7 @@ function Hra({ v, open }) {
         <${B} k="R" onClick=${v.onAd}>Reklama</>
         <${B} k="M" cls=${v.nowPlaying ? 'on' : ''} disabled=${!v.hasMusic} onClick=${v.onMusicQuick}>${v.nowPlaying ? 'Ztišit' : 'Hudba'}</>
         <${B} onClick=${() => open({ kind: 'live', id: v.liveFix.id })} title="Opraví skóre, čas, týmy nebo fázi">Opravit zápas</>
+        ${v.canSO ? html`<${B} onClick=${v.onSO}>Rozhodnout nájezdy</>` : null}
         ${v.canEnd ? html`<${B} onClick=${v.onEnd}>${v.endLabel}</>` : null}
         <${B} cls="nebezpeci" onClick=${v.onCancelMatch}>${v.cancelLabel}</>
       </div>
@@ -118,9 +118,9 @@ function Priprava({ v }) {
           <label>Hosté<select value=${v.setup.awayId} onChange=${v.onSetupAway}>${teams}</select></label>
         </div>
         <label>Fáze turnaje<select value=${v.setup.tag} onChange=${v.onSetupTag}>${v.tagOpts.map(o => html`<option key=${o} value=${o}>${o}</option>`)}</select></label>
-        <div class="dva">
-          <label>Počet třetin<select value=${v.setup.periods} onChange=${v.onSetupPeriods}><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
-          <label>Minut na třetinu<input type="number" inputmode="numeric" min="1" max="30" value=${v.setup.min} onChange=${v.onSetupMin} /></label>
+        <div class="delka" role="group" aria-label="Délka zápasu"><span>Délka zápasu</span>
+          ${['3', '5', '10'].map(n => html`<${B} key=${n} cls=${String(v.setup.min) === n ? 'on' : ''} aria-pressed=${String(v.setup.min) === n} onClick=${() => v.onLength(n)}>${n} min</>`)}
+          <label>Jinak (minut)<input type="number" inputmode="numeric" min="1" max="30" value=${v.setup.min} onChange=${v.onSetupMin} aria-label="Délka zápasu v minutách" /></label>
         </div>
         <${B} cls="gold hlavni" disabled=${v.sameTeams} onClick=${v.onStartMatch}>${v.sameTeams ? 'Vyber dva různé týmy' : 'Zahájit zápas'}</>
       </div>
@@ -382,8 +382,8 @@ function Dalsi({ v }) {
           ${v.ttsErr ? html`<div style=${css(`font-size:12px;color:#F08085;line-height:1.4;`)}>${v.ttsErr}</div>` : null}
         </div>
       ` : null}
-      <button onClick=${v.onSiren} title="Zvuky: výkřik při gólu a buzzer na konci třetiny" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>${v.sirenLabel}</button>
-          <button onClick=${v.onAutoSum} title="Po konci třetiny a zápasu se po pětisekundovém odpočtu pustí nejlepší záběry" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>Automatický souhrn po třetině a zápase: ${v.autoSum ? 'zapnuto' : 'vypnuto'}</button>
+      <button onClick=${v.onSiren} title="Zvuky: výkřik při gólu a buzzer na konci zápasu" style=${css(`padding:10px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>${v.sirenLabel}</button>
+          <button onClick=${v.onAutoSum} title="Po konci zápasu se po pětisekundovém odpočtu pustí nejlepší záběry" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>Automatický souhrn po třetině a zápase: ${v.autoSum ? 'zapnuto' : 'vypnuto'}</button>
           <button onClick=${v.onAi} disabled=${v.aiTest} title="Texty píše Claude Code nainstalovaný a přihlášený na tomto počítači" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>AI texty přes Claude Code: ${v.aiTest ? 'zkouším…' : v.ai ? 'zapnuto' : 'vypnuto'}</button>
           ${v.aiErr ? html`<div role="alert" style=${css(`font-size:12.5px;color:#F08085;line-height:1.4;`)}>${v.aiErr}</div>` : null}
       <div style=${css(`display:flex;align-items:center;gap:10px;`)}>

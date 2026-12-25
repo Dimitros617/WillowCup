@@ -12,7 +12,7 @@ const PAGES = { '/': '/sazky.html', '/sazky.css': '/sazky.css', '/style.css': '/
 // Režie na tabletu. Ovládat jde, jen když je to v nastavení zapnuté, viz dalka.mjs.
 for (const f of ['administrace', 'panel', 'upravy', 'stage', 'teams', 'fun', 'scenes', 'qr', 'youtube']) PAGES[`/js/${f}.js`] = `/js/${f}.js`;
 PAGES['/administrace'] = '/administrace.html';
-const ASSETS = /^\/(fonts\/[\w-]+\.woff2|vendor\/[\w.-]+\.js)$/;
+const ASSETS = /^\/(fonts\/[\w-]+\.woff2|js\/reklamy\/\w+\.js|vendor\/[\w.-]+\.js)$/;
 const MAX_PLAYERS = 100;
 const clean = (x) => String(x ?? '').normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim();
 const oops = (text) => Object.assign(new Error(text), { user: true });
@@ -85,7 +85,7 @@ export function createGuests(store) {
   function view(id) {
     const d = data(), m = d.m, me = id ? mine(d, id) : null;
     return {
-      match: m && { home: team(d, m.homeId), away: team(d, m.awayId), sh: m.sh, sa: m.sa, clock: Math.ceil(clock(m)), period: m.period, periods: m.periods, tag: m.tag, running: !!m.running && !silent(m), over: !!m.over, pause: !!m.breakAfter, so: !!d.so },
+      match: m && { home: team(d, m.homeId), away: team(d, m.awayId), sh: m.sh, sa: m.sa, clock: Math.ceil(clock(m)), tag: m.tag, running: !!m.running && !silent(m), over: !!m.over, so: !!d.so },
       on: d.on, markets: open(d), table: table(d), min: rules.MIN, delay: rules.DELAY,
       me: me && { name: me.name, balance: me.balance, loans: me.loans, won: me.won, lost: me.lost, net: me.net, open: me.open, broke: me.balance < rules.MIN, bets: me.bets.slice(-30).reverse().map(({ match, market, by, ...b }) => ({ ...b, undo: b.state === 'open' ? undoSeconds(d, b.id) : 0 })) },
     };

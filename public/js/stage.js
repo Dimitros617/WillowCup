@@ -3,6 +3,7 @@ import { html, css, Fragment, React } from './lib.js';
 
 import { Youtube } from './youtube.js';
 import { Scene, QrRoh, kurz } from './scenes.js';
+import { REKLAMY } from './reklamy/index.js';
 
 const { useEffect, useRef, useState } = React;
 
@@ -41,7 +42,7 @@ export function Logo({ id, color, size }) {
     : color ? html`<div style=${{ width: 7, height: Math.min(26, size), borderRadius: 2, flexShrink: 0, background: color }}></div>` : null;
 }
 
-// Celoplošný titulek se dvěma týmy: začátek zápasu, třetiny a souhrn.
+// Celoplošný titulek se dvěma týmy: začátek zápasu, prodloužení a souhrn.
 function Card({ c }) {
   return html`<div class="karta-tv">
     <div class="karta-pul leva" style=${css(`background:linear-gradient(100deg,${c.h.color},#0A1524 85%);`)}></div>
@@ -52,9 +53,15 @@ function Card({ c }) {
   </div>`;
 }
 
-// Vestavěná reklama na smyšlenou značku.
+// Vestavěná reklama na smyšlenou značku. Záběr .zN je vidět v kroku N a teprve tehdy se rozběhnou jeho animace.
 function Spot({ ad: { spot, step } }) {
-  const end = step >= spot.lines.length;
+  const end = step >= spot.lines.length, film = REKLAMY[spot.id];
+  if (film) return html`<div class=${`spot film r-${spot.id.slice(2)} jen-${step}`} style=${{ '--barva': spot.color }}>
+    <style>${film.css}</style>
+    <svg class="scena" viewBox="0 0 1600 900" aria-hidden="true"><${film.Scena} /></svg>
+    ${end ? html`<div class="film-konec"><div class="spot-znacka">${spot.brand}</div><div class="spot-slogan">${spot.slogan}</div></div>`
+      : html`<div class="film-veta" key=${step}>${spot.lines[step]}</div>`}
+  </div>`;
   return html`<div class=${'spot' + (end ? ' konec' : '')} style=${{ '--barva': spot.color }}>
     <div class="spot-paprsky"></div>
     <div class="spot-ikona" key=${end ? 'k' : 'i'}><${Ikona} id=${spot.icon} /></div>
@@ -102,7 +109,7 @@ export function Stage({ v, main }) {
     </div>
     <div style=${css(`display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 16px;background:#071120;border-left:1px solid #1C2E44;min-width:86px;`)}>
       <div style=${css(`font-weight:700;font-size:26px;color:#F2F6FB;line-height:1;font-variant-numeric:tabular-nums;`)}>${v.clockDisplay}</div>
-      <div style=${css(`font-weight:600;font-size:13px;letter-spacing:2px;color:#8FA3BC;margin-top:2px;`)}>${v.periodDisplay}</div>
+      <div style=${css(`font-weight:600;font-size:13px;letter-spacing:1px;white-space:nowrap;color:#8FA3BC;margin-top:2px;`)}>${v.phase.toUpperCase()}</div>
     </div>
     ${v.statusChip ? html`
       <div style=${css(`display:flex;align-items:center;padding:0 14px;background:#D9A441;color:#0A1524;font-weight:700;font-size:17px;letter-spacing:2px;animation:wcFlash 1.6s ease infinite;`)}>${v.statusChip}</div>

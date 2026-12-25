@@ -34,5 +34,5 @@ test('příběh gólu podle skóre', () => {
 });
 
 test('závěr pojmenuje vítěze i při výhře hostů', () => {
-  assert.match(frameTexts({ scope: 'match', home: 'A', away: 'B', sh: 1, sa: 3 }).outro, /Vítězem je B, konečný stav 3:1/);
+  assert.match(frameTexts({ home: 'A', away: 'B', sh: 1, sa: 3 }).outro, /Vítězem je B, konečný stav 3:1/);
 });

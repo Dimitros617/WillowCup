@@ -8,7 +8,7 @@ import { openStore } from '../db.mjs';
 import { createGuests } from '../guests.mjs';
 
 const PORT = 4391, teams = [{ id: 't1', name: 'Vlci', color: '#111111' }, { id: 't2', name: 'Lišky', color: '#222222' }];
-const live = (o = {}) => ({ id: 'm1', homeId: 't1', awayId: 't2', sh: 0, sa: 0, tag: 'Skupina', periods: 3, periodMin: 5, period: 1, clock: 300, running: false, events: [], ...o });
+const live = (o = {}) => ({ id: 'm1', homeId: 't1', awayId: 't2', sh: 0, sa: 0, tag: 'Skupina', periods: 1, periodMin: 5, period: 1, clock: 300, running: false, events: [], ...o });
 function call(method, url, { token, body, headers = {} } = {}) {
   return new Promise((ok, no) => {
     const q = http.request({ host: '127.0.0.1', port: PORT, path: url, method, headers: { Host: 'localhost:' + PORT, ...(token ? { Authorization: 'Bearer ' + token } : {}), ...headers } }, r => {

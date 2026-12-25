@@ -30,9 +30,9 @@ const Vysledek = ({ m }) => html`<div class="konecny"><span><${Znak} t=${m.home}
 function Osa({ m }) {
   if (!m.events.length) return html`<p>${m.live ? 'Zatím se nic nestalo. Góly a další události se tu objeví hned, jak je režie zapíše.' : 'U tohohle zápasu není nic zapsané.'}</p>`;
   // Při hře je nahoře to nejnovější, odehraný zápas se čte od začátku.
-  const parts = [];
+  const parts = [], thirds = m.events.some(e => e.period > 1); // starší zápasy se hrály na třetiny
   for (const e of m.events) {
-    const name = inSo(e) ? 'Nájezdy' : e.period + '. třetina', last = parts.at(-1);
+    const name = inSo(e) ? 'Nájezdy' : thirds ? e.period + '. třetina' : 'Zápas', last = parts.at(-1);
     if (last && last.name === name) last.events.push(e); else parts.push({ name, events: [e] });
   }
   if (m.live) { parts.reverse(); parts.forEach(p => p.events.reverse()); }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { undoLeft, markets, settle, accounts, minutesLeft } from '../bets.mjs';
 import { pickOf } from '../public/js/fun.js';
 
-const match = (o = {}) => ({ id: 'm1', homeId: 't1', awayId: 't2', sh: 0, sa: 0, periods: 3, periodMin: 5, period: 1, clock: 300, events: [], ...o });
+const match = (o = {}) => ({ id: 'm1', homeId: 't1', awayId: 't2', sh: 0, sa: 0, periods: 1, periodMin: 5, period: 1, clock: 300, events: [], ...o });
 const bet = (o = {}) => ({ id: 'b1', player: 'p1', match: 'm1', market: 'win', pick: 'h', stake: 100, odds: 2.5, at: 10000, seen: 0, label: 'x', ...o });
 const goal = (t, side) => ({ type: 'goal', t, side });
 const odds = (m, id = 'win', h = [], b = []) => markets(m, h, b).find(x => x.id === id).picks.map(p => p.odds);
@@ -13,7 +13,7 @@ test('vyrovnaný začátek má kurz přesně 1 : 2', () => {
   assert.deepEqual([h, a], [2, 2]);
 });
 test('kurz sleduje skóre a zbývající čas', () => {
-  const early = odds(match({ sh: 1 })), late = odds(match({ sh: 1, period: 3, clock: 60 }));
+  const early = odds(match({ sh: 1 })), late = odds(match({ sh: 1, clock: 60 }));
   assert.ok(early[0] < early[1] && late[0] < early[0] && late[1] > early[1], JSON.stringify([early, late]));
   assert.ok(late[0] >= 1.01 && late[1] <= 50);
 });
@@ -28,20 +28,19 @@ test('ručně dopsaný výsledek kurzy neposune', () => {
 });
 test('sázky na všechny možnosti nikdy nevydělají jistě', () => {
   const crowd = ['h', 'n', 'x', 'goal'].flatMap(pick => ['win', 'goal', 'far', 'pw:1', 'race', 'both'].map(market => bet({ market, pick, stake: 7000 })));
-  for (const m of [match(), match({ sh: 3 }), match({ period: 3, clock: 5, sa: 1 }), match({ clock: 20 })]) for (const c of [[], crowd]) for (const k of markets(m, [], c)) {
+  for (const m of [match(), match({ sh: 3 }), match({ clock: 5, sa: 1 }), match({ clock: 20 })]) for (const c of [[], crowd]) for (const k of markets(m, [], c)) {
     if (k.id === 'score') continue; // má mřížku, viz další test
     assert.ok(k.picks.reduce((s, p) => s + 1 / p.odds, 0) >= 1 - 1e-9, k.id + JSON.stringify(k.picks));
   }
 });
 test('co je kdy otevřené', () => {
   const ids = (m) => markets(m, [], []).map(x => x.id).join();
-  const all = [...new Set([...ids(match()).split(','), ...ids(match({ clock: 40, periods: 1 })).split(',')])];
-  assert.ok(!all.includes('so')); // na nájezdy se nehraje
-  for (const id of ['win', 'goal', 'out', 'total', 'pw:1', 'gp:1', 'far', 'both', 'score', 'race', 'excuse', 'crawl', 'again:post']) assert.ok(all.includes(id), id);
-  assert.ok(!ids(match({ period: 2 })).includes('total')); assert.ok(!ids(match({ breakAfter: true, clock: 0 })).includes('pw:'));
-  assert.ok(!ids(match({ sh: 9, period: 3, clock: 20 })).split(',').includes('win')); // rozhodnutý zápas
+  const all = [...new Set([...ids(match()).split(','), ...ids(match({ clock: 40 })).split(',')])];
+  assert.ok(!all.includes('so') && !all.includes('pw:1')); // na nájezdy ani třetiny se nehraje
+  for (const id of ['win', 'goal', 'out', 'total', 'gp:1', 'far', 'both', 'score', 'race', 'excuse', 'crawl', 'again:post']) assert.ok(all.includes(id), id);
+  assert.ok(!ids(match({ sh: 9, clock: 20 })).split(',').includes('win')); // rozhodnutý zápas
   assert.equal(ids(match({ over: true })), '');
-  assert.equal(minutesLeft(match({ breakAfter: true, clock: 0 })), 10);
+  assert.equal(minutesLeft(match({ clock: 90 })), 1.5);
 });
 test('gól do 3 sekund po sázce, nebo ještě neviděný, vrací vklad', () => {
   const b = bet({ market: 'goal' });
@@ -96,7 +95,7 @@ test('nové kategorie se vyhodnotí správně', () => {
   assert.equal(s('again:post', 'y', { events: [ev('post', 9000)], over: true }, { seen: 9000 }), 'lost');
 });
 test('přesný výsledek si host zadá sám, i remízu', () => {
-  const m = match({ sh: 2, sa: 1, period: 3, clock: 120 }), k = (b = []) => markets(m, [], b).find(x => x.id === 'score'), free = k();
+  const m = match({ sh: 2, sa: 1, clock: 120 }), k = (b = []) => markets(m, [], b).find(x => x.id === 'score'), free = k();
   assert.deepEqual(pickOf(free, '3-2').label, '3 : 2');
   assert.ok(pickOf(free, '2-2') && pickOf(free, '22-21'));
   for (const id of ['1-1', '2-0', '23-1', '3', '3-2-1', '__proto__', '-1-2']) assert.equal(pickOf(free, id), undefined, id);
@@ -107,6 +106,10 @@ test('přesný výsledek si host zadá sám, i remízu', () => {
   const s = (market, pick, o) => settle(bet({ market, pick }), match({ sh: 2, sa: 2, ...o })).state;
   assert.equal(s('score', '2-2', { over: true }), 'open'); // čeká na uložení
   assert.deepEqual([s('score', '2-2', { saved: true }), s('score', '3-2', { saved: true }), s('far', 'n', { saved: true })], ['won', 'lost', 'won']);
+});
+test('remíza v play-off čeká na prodloužení, ve skupině platí', () => {
+  const s = (tag, o = {}) => settle(bet({ market: 'gp:1', pick: 'n' }), match({ tag, over: true, ...o })).state;
+  assert.deepEqual([s('Finále'), s('Skupina'), s('Finále', { sh: 1 }), s('Finále', { over: false, saved: true })], ['open', 'won', 'won', 'won']);
 });
 test('ruční rozhodnutí', () => {
   const v = (o) => [{ id: 'v', match: 'm', market: 'crawl', pick: 'a', at: 60000, ...o }];

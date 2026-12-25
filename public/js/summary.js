@@ -54,15 +54,11 @@ export function clipText(ev, rnd = Math.random) {
   }
 }
 
-// ctx: { scope: 'match' | 'period', period, home, away, sh, sa }
+// ctx: { home, away, sh, sa }
 export function frameTexts(ctx) {
   const sc = ctx.sh + ':' + ctx.sa;
   const lead = ctx.sh === ctx.sa ? null : (ctx.sh > ctx.sa ? ctx.home : ctx.away);
   const best = Math.max(ctx.sh, ctx.sa) + ':' + Math.min(ctx.sh, ctx.sa);
-  if (ctx.scope === 'period') return {
-    intro: 'Podívejme se, co přinesla ' + ctx.period + '. třetina zápasu ' + ctx.home + ' proti ' + ctx.away + '.',
-    outro: lead ? 'Po ' + ctx.period + '. třetině vede ' + lead + ' ' + best + '. Za chvíli pokračujeme!' : 'Zatím nerozhodně ' + sc + '. Za chvíli pokračujeme!',
-  };
   return {
     intro: 'Tohle byl zápas ' + ctx.home + ' proti ' + ctx.away + '. Tady jsou nejlepší momenty!',
     outro: lead ? 'Vítězem je ' + lead + ', konečný stav ' + best + '. ChristmasCup pokračuje!' : 'Bez vítěze, ' + sc + '. ChristmasCup pokračuje!',
