@@ -39,7 +39,7 @@ V záložce **Turnaj** klikni u týmu na **Upravit**. Barvu vybereš z nabídky 
 
 ### Tým na mobilu
 
-Každý tým má čtyřmístný **kód**, vidíš ho v záložce **Turnaj**. Někdo z týmu ho napíše na mobilu na stránce sázek, nebo naskenuje QR kód z **Upravit**, **Mobil, fotka a popis**. Pak si tým sám nastaví jméno, fotku, barvu, logo, gólovou píseň, sestavu a pár vět o sobě. Sázet může ze stejného mobilu taky.
+Každý tým má čtyřmístný **kód**, vidíš ho v záložce **Turnaj**. Někdo z týmu na stránce sázek klepne na **Hraju za tým** a napíše ho, nebo naskenuje QR kód z **Upravit**, **Mobil, fotka a popis**. Pak si tým sám nastaví jméno, fotku, barvu, logo, gólovou píseň, sestavu a pár vět o sobě. Sázet může ze stejného mobilu taky.
 
 - **Fotka** se ukáže před zápasem, u gólu a při vyhlášení vítězů. Nevhodnou odebereš v úpravě týmu.
 - **Sestavu a popis** používá komentátor. Se zapnutou AI se posílají Claude spolu se stavem zápasu, s hlasem z internetu je dostane i služba, která text čte.

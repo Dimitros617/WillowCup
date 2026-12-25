@@ -230,7 +230,7 @@ p{line-height:1.45;color:var(--tlum);margin:14px 0;}
 /* Tým na mobilu. */
 .dole{grid-template-columns:repeat(6,1fr);}
 .hl.tmave{background:var(--noc);}
-.kod-vstup{padding-top:26px;border-top:2px solid #CFDEE8;}
+
 .obsah .vstup{padding:26px 0;border:0;}
 .kod-vstup h2{margin:0;font:italic 700 36px/1 'Barlow Condensed',sans-serif;}
 #app .cislice{text-align:center;font:700 44px/1 'Barlow Condensed',sans-serif;letter-spacing:.35em;text-indent:.35em;}

@@ -204,7 +204,7 @@ const trh = (v, sel) => sel && (sel.market.startsWith('vlastni:') || sel.match =
 function App() {
   const [v, setV] = useState(null), [sel, setSel] = useState(null), [msg, setMsg] = useState(null), [off, setOff] = useState(null), [tab, setTab] = useState('sazet');
   const [result, setResult] = useState(null), [gift, setGift] = useState(null);
-  const [tym, setTym] = useState(null), [kodErr, setKodErr] = useState(null);
+  const [tym, setTym] = useState(null), [kodErr, setKodErr] = useState(null), [zaTym, setZaTym] = useState(false);
   // Bez argumentu obnoví přihlášení z minula.
   const enter = async (code) => {
     if (code) setCode(code);
@@ -247,7 +247,8 @@ function App() {
   };
   if (!v) return html`<div class="vstup"><h1>ChristmasCup</h1><p role="status">${off || 'Připojuji se…'}</p></div>`;
   const vstup = html`<${Vstup} err=${off || (msg && msg.text)} onJoin=${async (name) => { if (await act('join', { name })) setTab('sazet'); }} />`, kod = html`<${Kod} err=${kodErr} onCode=${enter} />`;
-  if (!v.me && !tym) return html`<${Hlava} v=${v} />${vstup}${kod}`;
+  // Většina lidí jen sází, přihlášení týmu se proto otevře až malým odkazem.
+  if (!v.me && !tym) return html`<${Hlava} v=${v} />${zaTym ? kod : vstup}<button type="button" class="tiche" onClick=${() => { setZaTym(!zaTym); setKodErr(null); }}>${zaTym ? 'Zpět na sázení' : 'Hraju za tým'}</button>`;
   // Přihlášený tým bez sázkaře vidí všechno, jen místo sázek je přihláška.
   const me = v.me || { bets: [], balance: 0 }, market = trh(v, sel), pick = market && pickOf(market, sel.pick), waiting = me.bets.filter(b => b.state === 'open').length;
   const close = () => { setSel(null); setMsg(null); };
