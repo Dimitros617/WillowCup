@@ -2,6 +2,7 @@
 import { planSummary, clipText, frameTexts } from './summary.js';
 import { aiSummary } from './commentary.js';
 import * as store from './store.js';
+import { TRACKS } from './music.js';
 
 export const WIPE_MS = 420; // musí odpovídat délce animace v style.css
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -40,10 +41,11 @@ export class Program {
       v.onended = v.onerror = null; v.pause(); v.removeAttribute('src'); try { v.load(); } catch (e) {}
     });
     if (this.url) { URL.revokeObjectURL(this.url); this.url = null; }
+    if (this.spotOn) { this.spotOn = false; this.app.sound.hush(); this.app.sound.stopMusic(); }
     return this.set({ replay: null, reel: null, ad: null, card: null, intermission: false });
   }
   // Tvrdé ukončení, když zmizí okno s videem.
-  abort() { this.start(); this.app.sound.hush(); this.clear(); this.app.setState({ wipe: null }); }
+  abort() { this.start(); if (this.app.state.ytMusic) this.app.sound.stopMusic(); this.app.sound.hush(); this.clear(); this.app.setState({ wipe: null }); }
   live() {
     const summary = !!this.app.state.reel;
     const run = this.start();
@@ -112,6 +114,9 @@ export class Program {
   ad(ad) {
     this.app.sound.stopMusic();
     const run = this.start();
+    if (ad.lines) { this.spot(run, ad); return; }
+    if (!this.app.screenOn()) { this.app.toast('Pro reklamu otevři TV okno'); return; }
+    if (ad.yt) { this.youtube(run, ad); return; }
     this.wipe(run, async () => {
       await this.clear();
       await this.set({ ad: { name: ad.name } });
@@ -127,6 +132,40 @@ export class Program {
       }
       el.onended = back; el.onerror = back;
     });
+  }
+
+  // Pás drží, dokud video nehraje, nejdéle ale 6 s: YouTube může začít vlastní reklamou.
+  youtube(run, ad) {
+    this.wipe(run, async () => {
+      await this.clear();
+      let ready, fail; const playing = new Promise((ok, no) => { ready = ok; fail = no; });
+      playing.catch(() => {});
+      let shown = false;
+      await this.set({ ad: {
+        name: ad.name, video: ad.yt, onPlaying: ready, onEnd: () => { if (this.alive(run)) this.live(); },
+        onError: (why) => {
+          const text = '„' + ad.name + '“: ' + why;
+          if (!shown) { fail(new Error(text)); return; }
+          if (this.alive(run)) { this.live(); this.app.setState({ notice: 'Reklama nehraje: ' + text + '.' }); } // live() hlášky maže
+        },
+      } });
+      try { await Promise.race([playing, sleep(6000)]); } finally { shown = true; }
+    });
+  }
+  // Vestavěná reklama: věty jedna po druhé, pak značka se sloganem.
+  async spot(run, spot) {
+    const { sound } = this.app, end = spot.brand + '. ' + spot.slogan;
+    [...spot.lines, end].forEach(t => sound.prepare(t));
+    const show = (step) => this.set({ ad: { name: spot.name, spot, step } });
+    if (!await this.wipe(run, async () => { await this.clear(); this.spotOn = true; await show(0); })) return;
+    sound.play(TRACKS.find(t => t.id === 'v-polka'));
+    for (let i = 0; i <= spot.lines.length; i++) {
+      await show(i);
+      const last = i === spot.lines.length;
+      await Promise.all([sleep(last ? 4200 : 2800), sound.speak(last ? end : spot.lines[i])]);
+      if (!this.alive(run)) return;
+    }
+    this.live();
   }
 
   // ---------- souhrn ----------

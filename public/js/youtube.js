@@ -1,0 +1,36 @@
+import { html, React } from './lib.js';
+
+const ORIGIN = 'https://www.youtube-nocookie.com';
+
+// Přehrávač YouTube v izolovaném rámu. Domlouvá se zprávami, takže se do režie
+// nenačítá žádný cizí skript. bind dostane funkci na změnu hlasitosti.
+export function Youtube({ video, volume, bind, onPlaying, onEnd, onError }) {
+  const ref = React.useRef(null);
+  const now = React.useRef({}); now.current = { onPlaying, onEnd, onError };
+  React.useEffect(() => {
+    // Rám může být v TV okně, zprávy pak chodí tam.
+    const el = ref.current, win = el.ownerDocument.defaultView;
+    let heard = false, played = false, over = false, vol = Math.round(volume * 100);
+    const post = win.toFrame || ((frame, text, origin) => frame.postMessage(text, origin));
+    const send = (m) => { if (el.contentWindow) post(el.contentWindow, JSON.stringify({ id: video, channel: 'widget', ...m }), ORIGIN); };
+    const command = (func, ...args) => send({ event: 'command', func, args });
+    const finish = (what, arg) => { if (over) return; over = true; now.current[what](arg); };
+    const message = (e) => {
+      if (e.source !== el.contentWindow || e.origin !== ORIGIN) return;
+      let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (!heard) { heard = true; command('addEventListener', 'onError'); command('addEventListener', 'onStateChange'); command('unMute'); command('setVolume', vol); command('playVideo'); }
+      const state = m.event === 'onStateChange' ? m.info : m.info && m.info.playerState;
+      if (m.event === 'onError') finish('onError', 'autor přehrávání mimo YouTube zakázal nebo video smazal');
+      else if (state === 1 && !played) { played = true; command('setVolume', vol); now.current.onPlaying(); }
+      else if (state === 0 && played) finish('onEnd');
+    };
+    win.addEventListener('message', message);
+    const knock = setInterval(() => { if (heard) clearInterval(knock); else send({ event: 'listening' }); }, 250);
+    const noNet = setTimeout(() => { if (!heard) finish('onError', 'YouTube neodpovídá, zkontroluj internet'); }, 10000);
+    const stuck = setTimeout(() => { if (!played) finish('onError', 'video se nerozjelo'); }, 45000); // rezerva na reklamu YouTube
+    bind((x) => { vol = Math.round(x * 100); command('setVolume', vol); });
+    return () => { over = true; bind(null); win.removeEventListener('message', message); clearInterval(knock); clearTimeout(noNet); clearTimeout(stuck); };
+  }, [video]);
+  const src = ORIGIN + '/embed/' + video + '?' + new URLSearchParams({ autoplay: 1, enablejsapi: 1, playsinline: 1, controls: 0, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, origin: window.location.origin });
+  return html`<iframe ref=${ref} src=${src} title="YouTube" allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe>`;
+}

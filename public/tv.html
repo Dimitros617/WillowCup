@@ -15,6 +15,8 @@
 const hint = document.getElementById('hint');
 const rezie = () => { try { return window.opener && window.opener.WillowCup; } catch (e) { return null; } };
 let known = null;
+// YouTube poslouchá jen své rodičovské okno, proto zprávu musí odeslat kód odsud, ne z režie.
+function toFrame(frame, text, origin) { frame.postMessage(text, origin); }
 function connect() {
   const r = rezie();
   if (r && r !== known) { known = r; r.attachTv(document); }

@@ -8,6 +8,8 @@ import { Program } from './program.js';
 import { Panel } from './panel.js';
 import { Stage } from './stage.js';
 import { abbrOf, canRename } from './teams.js';
+import { TRACKS } from './music.js';
+import { SPOTS } from './spots.js';
 
 const PALETTE = ['#E5484D', '#3E7BFA', '#2EBD85', '#EAB308', '#A855F7', '#F97316', '#14B8A6', '#EC4899', '#94A3B8'];
 const TAGS = ['Skupina', 'Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'];
@@ -17,7 +19,7 @@ const AUTO_MS = 5000; // odpočet před automatickým souhrnem
 const PREFS = {
   tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
-  outId: '', camId: '', camLabel: '',
+  outId: '', camId: '', camLabel: '', packMusic: true, packAds: true,
 };
 const pickPrefs = (o) => Object.fromEntries(Object.keys(PREFS).map(k => [k, o[k] == null ? PREFS[k] : o[k]]));
 
@@ -28,7 +30,7 @@ class App extends React.Component {
     this.adRef = React.createRef();
     const { boot } = props;
     const saved = boot.state || {}, live = saved.live || {}, keys = store.loadKeys();
-    const media = (kind) => boot.media.filter(m => m.kind === kind).map(m => ({ id: m.id, name: m.name, url: store.fileUrl(m.id) }));
+    const media = (kind) => boot.media.filter(m => m.kind === kind).map(store.playable);
     // Rozehraný zápas přežije vypnutí, čas ale zůstane stát.
     const match = live.match ? { id: 'm' + Date.now(), ...live.match, running: false } : null;
     this.state = {
@@ -44,7 +46,7 @@ class App extends React.Component {
       commentary: { text: 'Vítejte u živého přenosu turnaje ChristmasCup!' }, goalFlash: null,
       // co běží na TV, viz program.js
       replay: null, reel: null, ad: null, card: null, intermission: false, wipe: null, countdown: null,
-      tracks: media('music'), vids: media('ad'), nowPlaying: null, uploading: 0,
+      tracks: media('music'), vids: media('ad'), nowPlaying: null, ytMusic: null, uploading: 0, ytBusy: null, ytErr: {},
     };
     this.sound = new Sound(this);
     this.camera = new Camera(this);
@@ -449,12 +451,28 @@ class App extends React.Component {
       this.setState(s => ({ uploading: s.uploading - 1 }));
     }
   }
+  async addYoutube(url, kind, key) {
+    if (this.state.ytBusy) return false;
+    this.setState({ ytBusy: kind, ytErr: {} });
+    try {
+      const { added, skipped } = await store.saveYoutube(url, kind);
+      const ids = new Set(added.map(m => m.id));
+      this.setState(s => ({ [key]: [...s[key].filter(x => !ids.has(x.id)), ...added.map(store.playable)] }));
+      this.toast('Přidáno videí: ' + added.length + (skipped ? ', nejde přehrát: ' + skipped : ''));
+      return true;
+    } catch (e) { this.setState({ ytErr: { [kind]: 'Nepodařilo se přidat: ' + e.message + '.' } }); return false; }
+    finally { this.setState({ ytBusy: null }); }
+  }
   removeMedia(key, x) {
     this.setState({ [key]: this.state[key].filter(y => y.id !== x.id) });
     store.deleteMedia(x.id).catch(this.failed('Soubor se nepodařilo smazat'));
   }
+  // Je kde ukázat video: v TV okně, nebo v náhledu na záložce Zápas.
+  screenOn() { return !!this.state.tvDoc || this.state.tab === 'zapas'; }
+  allTracks() { return [...this.state.tracks, ...(this.state.packMusic ? TRACKS : [])]; }
+  allAds() { return [...this.state.vids, ...(this.state.packAds ? SPOTS : [])]; }
   randomAd() {
-    const vs = this.state.vids;
+    const vs = this.screenOn() ? this.allAds() : this.state.packAds ? SPOTS : this.allAds();
     if (!vs.length) { this.toast('Nejdřív nahraj video v záložce Média'); return; }
     const pool = vs.length > 1 ? vs.filter(v => v.id !== this.lastAd) : vs;
     const v = pool[Math.floor(Math.random() * pool.length)];
@@ -543,7 +561,9 @@ class App extends React.Component {
       onReplay: (s) => program.replay(s), canReplay: camera.canReplay(),
       onSummary: () => this.playSummary(), canSummary: !!rec && program.canSummarize(rec, m && m.breakAfter ? { scope: 'period', period: m.period } : { scope: 'match' }),
       onCancelCountdown: () => this.setState({ countdown: null }),
-      onTable: () => program.table(), onAd: () => this.randomAd(), hasAds: st.vids.length > 0,
+      onTable: () => program.table(), onAd: () => this.randomAd(), hasAds: this.allAds().length > 0, spot: st.ad && st.ad.spot ? st.ad : null,
+      ytAd: st.ad && st.ad.video ? { ...st.ad, volume: st.musicVol, bind: () => {} } : null,
+      ytMusic: st.ytMusic ? { ...st.ytMusic, name: st.nowPlaying, volume: sound.level(), bind: (f) => { sound.ytVolume = f; }, onPlaying: () => {}, onEnd: () => sound.ended(), onError: (why) => sound.ytFailed(why) } : null,
       // zápas
       mainStep: this.mainStep(), onMoment: () => this.moment(), onUndo: () => this.undo(), lastEvent: last ? last.label : '',
       onGoalH: () => this.goal('h'), onGoalA: () => this.goal('a'), onQuick: (t, l) => this.quickEvent(t, l),
@@ -602,10 +622,13 @@ class App extends React.Component {
       }),
       // média
       uploading: st.uploading,
+      ytBusy: st.ytBusy, ytErr: st.ytErr, onYtMusic: (url) => this.addYoutube(url, 'music', 'tracks'), onYtAd: (url) => this.addYoutube(url, 'ad', 'vids'),
       onMusicFiles: (e) => this.upload(e, 'music', 'tracks'), onVidFiles: (e) => this.upload(e, 'ad', 'vids'),
-      trackRows: st.tracks.map(t => ({ name: t.name, onPlay: () => sound.play(t), onDel: () => { if (st.nowPlaying === t.name) sound.stopMusic(); this.removeMedia('tracks', t); } })),
-      vidRows: st.vids.map(v => ({ name: v.name, onPlay: () => program.ad(v), onDel: () => { if (st.ad && st.ad.name === v.name) program.live(); this.removeMedia('vids', v); } })),
-      nowPlaying: st.nowPlaying, onSkipTrack: () => sound.playRandom(), hasMusic: st.tracks.length > 0,
+      trackRows: st.tracks.map(t => ({ name: t.name, yt: !!t.yt, onPlay: () => sound.play(t), onDel: () => { if (st.nowPlaying === t.name) sound.stopMusic(); this.removeMedia('tracks', t); } })),
+      vidRows: st.vids.map(v => ({ name: v.name, yt: !!v.yt, onPlay: () => program.ad(v), onDel: () => { if (st.ad && st.ad.name === v.name) program.live(); this.removeMedia('vids', v); } })),
+      nowPlaying: st.nowPlaying, onSkipTrack: () => sound.playRandom(), hasMusic: this.allTracks().length > 0,
+      packMusic: st.packMusic, onPackMusic: flip('packMusic'), packTracks: TRACKS.map(t => ({ name: t.name, onPlay: () => sound.play(t) })),
+      packAds: st.packAds, onPackAds: flip('packAds'), packSpots: SPOTS.map(s => ({ name: s.name, onPlay: () => program.ad(s) })),
       musicQuickLabel: st.nowPlaying ? 'Zastavit hudbu' : 'Pustit hudbu', onMusicQuick: () => sound.toggleMusic(),
       autoDJLabel: 'Auto DJ při přerušení: ' + (st.autoDJ ? 'zapnuto' : 'vypnuto'), onAutoDJ: flip('autoDJ'),
       musicVol: st.musicVol, onMusicVol: (e) => this.setState({ musicVol: parseFloat(e.target.value) }, () => { sound.setLevel(); this.persist(); }),

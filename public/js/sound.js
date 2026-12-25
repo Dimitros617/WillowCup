@@ -1,15 +1,20 @@
 // Hudba, siréna, zvuk přechodu a hlas komentátora.
+import { trackUrl } from './music.js';
+
 export class Sound {
   constructor(app) {
     this.app = app;
     this.music = new Audio();
     this.voices = new Map(); // text → Promise<Blob>, předpřipravené hlášky
     this.speaking = false;
-    this.music.onended = () => {
-      const m = app.state.match;
-      if (app.state.autoDJ && !(m && m.running)) this.playRandom();
-      else app.setState({ nowPlaying: null });
-    };
+    this.broken = new Set();
+    this.music.onended = () => this.ended();
+  }
+
+  ended() {
+    const m = this.app.state.match;
+    if (this.app.state.autoDJ && !(m && m.running)) this.playRandom();
+    else this.app.setState({ nowPlaying: null, ytMusic: null });
   }
 
   // ---------- výstup ----------
@@ -70,22 +75,38 @@ export class Sound {
 
   // ---------- hudba ----------
   level() { return this.app.state.musicVol * (this.speaking ? 0.25 : 1); }
-  setLevel() { if (!this.fade) this.music.volume = this.level(); }
-  play(t) {
-    clearInterval(this.fade); this.fade = null;
-    this.music.src = t.url; this.setLevel();
-    this.music.play().catch(() => {});
+  setLevel() { if (!this.fade) this.music.volume = this.level(); if (this.ytVolume) this.ytVolume(this.level()); }
+  async play(t) {
+    const no = this.playNo = (this.playNo || 0) + 1;
+    if (t.yt && !this.app.screenOn()) { this.app.toast('Pro YouTube otevři TV okno'); return; }
     this.last = t.id;
-    this.app.setState({ nowPlaying: t.name });
+    this.app.setState({ nowPlaying: t.name, ytMusic: t.yt ? { video: t.yt, no } : null });
+    if (t.yt) { clearInterval(this.fade); this.fade = null; this.music.pause(); return; }
+    try {
+      const url = await trackUrl(t);
+      if (no !== this.playNo) return; // mezitím se hudba vypnula nebo změnila
+      clearInterval(this.fade); this.fade = null;
+      this.music.src = url; this.setLevel();
+      await this.music.play();
+    } catch (e) {
+      if (no !== this.playNo || e.name === 'AbortError') return;
+      this.app.setState({ nowPlaying: null, notice: 'Skladba „' + t.name + '“ nejde přehrát.' });
+    }
+  }
+  // Video, které nejde přehrát, už DJ do obnovení stránky nenabídne.
+  ytFailed(why) {
+    this.app.setState({ notice: 'Skladba „' + this.app.state.nowPlaying + '“ nehraje: ' + why + '.' });
+    this.broken.add(this.last); this.ended();
   }
   playRandom() {
-    const ts = this.app.state.tracks; if (!ts.length) return;
+    const ts = this.app.allTracks().filter(t => !this.broken.has(t.id) && (!t.yt || this.app.screenOn())); if (!ts.length) return;
     const pool = ts.length > 1 ? ts.filter(t => t.id !== this.last) : ts;
     this.play(pool[Math.floor(Math.random() * pool.length)]);
   }
   stopMusic() {
     const el = this.music;
-    if (this.app.state.nowPlaying) this.app.setState({ nowPlaying: null });
+    this.playNo = (this.playNo || 0) + 1;
+    if (this.app.state.nowPlaying) this.app.setState({ nowPlaying: null, ytMusic: null });
     if (el.paused || this.fade) return;
     this.fade = setInterval(() => {
       el.volume = Math.max(0, el.volume - 0.09);

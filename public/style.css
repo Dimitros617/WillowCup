@@ -134,6 +134,29 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .gol-b .logo-tymu{display:grid;margin:0 auto 10px;}
 .karta-tymy .logo-tymu{display:grid;margin:0 auto 22px;box-shadow:0 14px 50px rgba(0,0,0,.45);}
 
+/* Vestavěná hudba a reklamy */
+.balicek{display:flex;flex-direction:column;gap:8px;}
+.balicek summary{padding:10px 4px;color:#F4D998;font-weight:600;font-size:14px;cursor:pointer;}
+.balicek details .b{width:100%;margin-bottom:6px;justify-content:flex-start;font-size:14px;}
+.spot{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;background:var(--barva);color:#FFF;text-align:center;font-family:'Barlow Condensed',sans-serif;}
+.spot::after{content:'';position:absolute;inset:0;background:radial-gradient(circle,transparent 35%,rgba(0,0,0,.6));}
+.spot>*{position:relative;z-index:1;}
+.spot-paprsky{position:absolute;inset:-60%;z-index:0;background:repeating-conic-gradient(rgba(255,255,255,.1) 0 9deg,transparent 9deg 18deg);animation:toc 40s linear infinite;}
+.spot-ikona{font:200px/1.15 'Segoe UI Emoji',sans-serif;filter:drop-shadow(0 16px 30px rgba(0,0,0,.45));animation:golText .6s cubic-bezier(.2,1.6,.4,1) both;}
+.spot-veta{max-width:1300px;padding:0 40px;font-weight:700;font-size:88px;line-height:1.08;text-shadow:0 5px 22px rgba(0,0,0,.55);animation:zdola .45s both;}
+.spot-znacka{max-width:1400px;padding:14px 50px;background:#F2F6FB;color:#0A1524;font-style:italic;font-weight:700;font-size:118px;line-height:1.05;border-radius:16px;box-shadow:0 20px 70px rgba(0,0,0,.5);animation:golText .5s .1s both;}
+.spot-slogan{font-weight:600;font-size:64px;text-shadow:0 4px 18px rgba(0,0,0,.6);animation:zdola .5s .5s both;}
+@keyframes toc{to{transform:rotate(360deg);}}
+
+/* YouTube */
+.yt-cela iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
+.yt-hudba{position:absolute;right:28px;bottom:104px;z-index:9;width:384px;background:#0E1D30;border:2px solid #D9A441;border-radius:8px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.6);}
+.yt-hudba iframe,.yt-hudba div{display:grid;place-items:center;width:100%;height:216px;border:0;color:#8FA3BC;font:700 26px 'Barlow Condensed',sans-serif;}
+.yt-hudba p{margin:0;padding:7px 12px;font-size:17px;font-weight:600;color:#F2F6FB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.yt-form input{flex:1;min-width:0;min-height:48px;padding:0 12px;border-radius:8px;border:1px solid #2A3E58;background:#0F1B2A;color:#E8EEF6;font-size:15px;}
+.yt-form .b{flex:0 0 auto;min-height:48px;}
+.balicek p{margin:0;font-size:12px;line-height:1.4;color:#8FA3BC;}
+
 /* Přechod: pás přijede, podrží a odjede. Délka 420 ms je i v program.js (WIPE_MS). */
 .predel{position:absolute;inset:0;z-index:12;overflow:hidden;}
 .pas{position:absolute;top:-10%;bottom:-10%;left:-20%;width:140%;transform:skewX(-14deg);}
@@ -189,7 +212,8 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .odpocet b{min-width:58px;text-align:center;border-radius:8px;background:#D9A441;color:#0A1524;font-size:42px;line-height:54px;letter-spacing:0;}
 
 @media (prefers-reduced-motion:reduce){
-  .in .pas,.out .pas,.karta-tv *,.titulek *,.gol *,.cislo{animation-name:prolnuti;}
+  .in .pas,.out .pas,.karta-tv *,.titulek *,.gol *,.cislo,.spot *{animation-name:prolnuti;}
+  .spot-paprsky{animation:none;}
   .out .pas{animation-direction:reverse;}
 }
 @keyframes prolnuti{from{opacity:0;}}

@@ -38,6 +38,12 @@ V záložce **Turnaj** klikni u týmu na **Upravit**. Barvu vybereš z nabídky 
 
 Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V repozitáři nejsou, patří klubům.
 
+## Hudba a reklamy
+
+V záložce **Média** jsou vestavěné skladby (varhany s lidovkami, Vltava, rolničky, bubny kotle) a reklamy na smyšlené značky. Obojí jde vypnout. Vlastní MP3 a MP4 přidáš tamtéž a hrají se dohromady. Auto DJ pouští hudbu sám při každém přerušení hry.
+
+Přidat jde i odkaz z YouTube, z playlistu se vezme prvních 15 videí. Reklama běží přes celou TV, písnička v okénku v rohu. Video se nestahuje, hraje ho přehrávač YouTube, takže potřebuje internet, může začít vlastní reklamou a zní z výchozího výstupu Windows. Videa, která autor mimo YouTube nepovolil, appka přeskočí.
+
 ## Souhrn
 
 Ke gólům, zákrokům, tyčkám, šarvátkám, zraněním, nájezdům a zajímavým momentům se samy ukládají záběry. Po konci třetiny a zápasu se odpočítá 5 sekund a pustí se nejvýš šest nejlepších, góly i zpomaleně. Odpočet jde zrušit, automatiku jde vypnout v Nastavení. Souhrn staršího zápasu pustíš v záložce **Turnaj**.
@@ -71,8 +77,10 @@ Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a sou
 | `db.mjs` | databáze a soubory |
 | `ai.mjs` | texty přes Claude Code |
 | `logo.mjs` | stažení loga z internetu |
+| `youtube.mjs` | názvy videí z YouTube |
 | `public/js/app.js` | stav a logika zápasu, vykresluje obě okna |
 | `public/js/program.js` | co běží na TV: přechody, replay, souhrn, reklama |
+| `public/js/music.js`, `spots.js` | vestavěná hudba a reklamy |
 | `public/js/teams.js` | katalog týmů |
 | `public/js/summary.js` | výběr záběrů a texty souhrnu |
 | `public/js/camera.js`, `sound.js` | kamera a záběry, zvuk a hlas |

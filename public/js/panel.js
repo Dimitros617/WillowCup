@@ -193,6 +193,25 @@ function Turnaj({ v }) {
   </>`;
 }
 
+// Playlisty a reklamy na jedno ťuknutí.
+const TIPS = {
+  music: [['Hokejové písně CZ/SK', 'https://www.youtube.com/playlist?list=PL4XD1TH8pvrtNCIveu4HudtMIZH5ZIDdJ'], ['Hokejové songy a rock', 'https://www.youtube.com/playlist?list=PLDhaVO5BnyDREvx3MtzVfJkUXsN4ofevj'], ['Zavolejte stráže', 'https://www.youtube.com/watch?v=JqgoGMdIYaA']],
+  ad: [['Vánoční reklamy', 'https://www.youtube.com/playlist?list=PL755A8BBF30CBACE8'], ['Kofola: zlaté prasátko', 'https://www.youtube.com/watch?v=f5hEBU725ec'], ['Škoda: Jedině Růčo', 'https://www.youtube.com/watch?v=hv54XKNu-R8'], ['Kaufland: Tak určitě!', 'https://www.youtube.com/watch?v=sh23AdNgfhA'], ['Reklamy 90. let', 'https://www.youtube.com/playlist?list=PLsf0IiTvpSlgk1_d8fhzo5qTzvXIx5DFI']],
+};
+function PridatYoutube({ v, kind, add }) {
+  const [url, setUrl] = React.useState('');
+  const send = async (e) => { e.preventDefault(); if (url.trim() && await add(url)) setUrl(''); };
+  return html`<div class="balicek">
+    <form class="rada yt-form" onSubmit=${send}>
+      <input value=${url} onChange=${(e) => setUrl(e.target.value)} placeholder="Odkaz na video nebo playlist z YouTube" aria-label=${kind === 'ad' ? 'YouTube odkaz na reklamu' : 'YouTube odkaz na hudbu'} />
+      <button class="b" disabled=${!!v.ytBusy || !url.trim()}>${v.ytBusy === kind ? 'Přidávám…' : 'Přidat'}</button>
+    </form>
+    ${v.ytErr[kind] ? html`<div class="chyba" role="alert">${v.ytErr[kind]}</div>` : null}
+    <details><summary>Tipy z YouTube</summary>${TIPS[kind].map(([name, link]) => html`<button key=${link} class="b" disabled=${!!v.ytBusy} onClick=${() => add(link)}>+ ${name}</button>`)}</details>
+    <p>Z playlistu se přidá prvních 15 videí. YouTube potřebuje internet a zní vždy z výchozího výstupu Windows.</p>
+  </div>`;
+}
+
 function Media({ v }) {
   return html`<${Fragment}>
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;`)}>
@@ -217,10 +236,15 @@ function Media({ v }) {
           <button onClick=${v.onSkipTrack} title="Přeskočí na jinou náhodnou skladbu" style=${css(`padding:5px 10px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-size:12px;font-weight:700;cursor:pointer;`)}>Další</button>
         </div>
       ` : null}
+      <div class="balicek">
+        <button class=${'b' + (v.packMusic ? ' on' : '')} aria-pressed=${v.packMusic} onClick=${v.onPackMusic}>Vestavěné skladby: ${v.packMusic ? 'zapnuto' : 'vypnuto'}</button>
+        <details><summary>Vyzkoušet skladby</summary>${v.packTracks.map(t => html`<button key=${t.name} class="b" onClick=${t.onPlay}>${t.name}</button>`)}</details>
+      </div>
+      <${PridatYoutube} v=${v} kind="music" add=${v.onYtMusic} />
       ${v.trackRows.map((t, i) => html`<${Fragment} key=${i}>
         <div style=${css(`display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #14243A;`)}>
           <button onClick=${t.onPlay} title="Pustí tuto skladbu" style=${css(`padding:5px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-size:12px;font-weight:700;cursor:pointer;`)}>Přehrát</button>
-          <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${t.name}</div>
+          <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${t.yt ? '▶ ' : ''}${t.name}</div>
           <button onClick=${t.onDel} title="Odebere skladbu z playlistu" style=${css(`width:24px;height:24px;flex:0 0 24px;border-radius:6px;border:1px solid #4A2630;background:transparent;color:#F08085;font-size:13px;cursor:pointer;line-height:1;`)}>×</button>
         </div>
       </>`)}
@@ -232,10 +256,15 @@ function Media({ v }) {
         <input type="file" accept="video/*" multiple=${true} onChange=${v.onVidFiles} style=${css(`display:none;`)} />
       </label>
       <div style=${css(`font-size:11.5px;color:#61758C;line-height:1.4;`)}>Video překryje přenos jako reklamní přestávka a po skončení se samo vrátí kamera. Tlačítko „Reklama" v zápase vybírá náhodně.</div>
+      <div class="balicek">
+        <button class=${'b' + (v.packAds ? ' on' : '')} aria-pressed=${v.packAds} onClick=${v.onPackAds}>Vestavěné reklamy: ${v.packAds ? 'zapnuto' : 'vypnuto'}</button>
+        <details><summary>Vyzkoušet reklamy</summary>${v.packSpots.map(t => html`<button key=${t.name} class="b" onClick=${t.onPlay}>${t.name}</button>`)}</details>
+      </div>
+      <${PridatYoutube} v=${v} kind="ad" add=${v.onYtAd} />
       ${v.vidRows.map((v, i) => html`<${Fragment} key=${i}>
         <div style=${css(`display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #14243A;`)}>
           <button onClick=${v.onPlay} title="Přehraje toto video přes přenos" style=${css(`padding:5px 12px;border-radius:6px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-size:12px;font-weight:700;cursor:pointer;`)}>Přehrát</button>
-          <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${v.name}</div>
+          <div style=${css(`flex:1 1 0;min-width:0;font-size:13px;color:#C7D4E4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${v.yt ? '▶ ' : ''}${v.name}</div>
           <button onClick=${v.onDel} title="Odebere video ze seznamu" style=${css(`width:24px;height:24px;flex:0 0 24px;border-radius:6px;border:1px solid #4A2630;background:transparent;color:#F08085;font-size:13px;cursor:pointer;line-height:1;`)}>×</button>
         </div>
       </>`)}

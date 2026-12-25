@@ -55,6 +55,9 @@ export const deleteClipsOf = (match) => api('DELETE', 'clips' + query({ match })
 export const deleteClipsExcept = (except) => api('DELETE', 'clips' + query({ except }));
 export const saveMedia = (id, kind, file) => api('PUT', 'media/' + id + query({ kind, name: file.name.replace(/\.[^.]+$/, ''), type: file.type }), file);
 export const saveLogo = async (url) => (await api('POST', 'logos', JSON.stringify({ url }))).id;
+export const saveYoutube = (url, kind) => api('POST', 'youtube', JSON.stringify({ url, kind }));
+// Záznam z databáze pro přehrávání: soubor má adresu, YouTube číslo videa.
+export const playable = (m) => m.type === 'text/x-youtube' ? { id: m.id, name: m.name, yt: m.id.slice(-11) } : { id: m.id, name: m.name, url: fileUrl(m.id) };
 export const deleteMedia = (id) => api('DELETE', 'media/' + id);
 export const askAi = async (q) => (await api('POST', 'ai', JSON.stringify(q))).text;
 // Po smazání se už nic neukládá, jinak by doběhlý zápis stará data vrátil.

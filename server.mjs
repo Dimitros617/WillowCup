@@ -20,6 +20,7 @@ process.removeAllListeners('warning');
 const { openStore } = await import('./db.mjs');
 const { askClaude } = await import('./ai.mjs');
 const { fetchLogo } = await import('./logo.mjs');
+const { lookup } = await import('./youtube.mjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, 'public');
@@ -69,6 +70,12 @@ async function api(req, url) {
       // Stejný obrázek se uloží jen jednou.
       const logo = 'logo-' + createHash('sha256').update(body).digest('hex').slice(0, 24);
       return store.saveMedia(logo, 'logo', 'logo', type, [body]);
+    }
+    case 'POST youtube': {
+      const { url: link, kind } = await readJson(req);
+      const k = kind === 'ad' ? 'ad' : 'music', { videos, skipped } = await lookup(link), added = [];
+      for (const v of videos) added.push(await store.saveMedia(`yt-${k}-${v.video}`, k, v.name, 'text/x-youtube', [Buffer.from(v.video)]));
+      return { added, skipped };
     }
     case 'POST ai': return { text: await askClaude(await readJson(req)) };
     case 'DELETE tournament': store.resetTournament(); return {};
