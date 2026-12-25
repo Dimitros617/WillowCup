@@ -93,7 +93,7 @@ export class Sound {
     const no = this.playNo = (this.playNo || 0) + 1;
     if (t.yt && !this.app.screenOn()) { this.app.toast('Pro YouTube otevři TV okno'); return; }
     this.last = t.id;
-    this.app.setState({ nowPlaying: t.name, ytMusic: t.yt ? { video: t.yt, no } : null });
+    this.app.setState({ nowPlaying: t.name, ytMusic: t.yt ? { video: t.yt, no, cut: this.app.state.cuts[t.yt] } : null });
     if (t.yt) { clearInterval(this.fade); this.fade = null; this.music.pause(); return; }
     try {
       const url = await trackUrl(t);

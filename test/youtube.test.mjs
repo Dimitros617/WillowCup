@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLink } from '../youtube.mjs';
+import { parseLink, checkSongs } from '../youtube.mjs';
+import { HITS, seconds, clock } from '../public/js/hity.js';
 
 test('odkazy na YouTube', () => {
   const v = { video: 'f5hEBU725ec' };
@@ -8,5 +9,15 @@ test('odkazy na YouTube', () => {
   assert.deepEqual(parseLink('https://www.youtube.com/playlist?list=PL755A8BBF30CBACE8'), { list: 'PL755A8BBF30CBACE8' });
   assert.throws(() => parseLink('https://youtube.com.evil.cz/watch?v=f5hEBU725ec'), /nevede na YouTube/);
   assert.throws(() => parseLink('https://www.youtube.com/@kanal'), /video ani na playlist/);
+  for (const [t, from] of [['65', 65], ['65s', 65], ['1m5s', 65], ['2m', 120]]) assert.deepEqual(parseLink('https://youtu.be/f5hEBU725ec?t=' + t), { ...v, from }, t);
+  for (const t of ['0', 'abc', '-5', '']) assert.deepEqual(parseLink('https://youtu.be/f5hEBU725ec?t=' + t), v, t);
   assert.throws(() => parseLink('Kabát'), /není odkaz/);
+});
+
+test('refrény na přerušení', async () => {
+  assert.deepEqual(['1:05', '65', ' 0:07 ', '1:75', 'abc', '', '-3'].map(seconds), [65, 65, 7, null, null, null, null]);
+  assert.equal(clock(65), '1:05');
+  assert.equal(new Set(HITS.map(h => h.video)).size, HITS.length);
+  for (const h of HITS) assert.ok(/^[\w-]{11}$/.test(h.video) && h.from > 0 && h.name, h.name);
+  for (const bad of [null, [], [{ video: '../x' }], Array(61).fill(HITS[0])]) await assert.rejects(checkSongs(bad), /neplatný/);
 });

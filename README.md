@@ -74,6 +74,10 @@ V záložce **Média** jsou vestavěné skladby (varhany s lidovkami, Vltava, ro
 
 Přidat jde i odkaz z YouTube, z playlistu se vezme prvních 15 videí. Reklama běží přes celou TV, písnička v okénku v rohu. Video se nestahuje, hraje ho přehrávač YouTube, takže potřebuje internet, může začít vlastní reklamou a zní z výchozího výstupu Windows. Videa, která autor mimo YouTube nepovolil, appka přeskočí.
 
+### Refrény do přerušení
+
+V **Médiích** ťukni na **Přidat 28 refrénů na přerušení** a zapni **Auto DJ při přerušení**. Při zastavení času pak hraje náhodný refrén, po spuštění hry hned ztichne. U každé písničky z YouTube jde nastavit, od kdy a kolik sekund hraje. Začátky v sadě jsou odhad podle nejpřehrávanější části videa.
+
 ## Souhrn
 
 Ke gólům, zákrokům, tyčkám, šarvátkám, zraněním, nájezdům a zajímavým momentům se samy ukládají záběry. Po konci třetiny a zápasu se odpočítá 5 sekund a pustí se nejvýš šest nejlepších, góly i zpomaleně. Odpočet jde zrušit, automatiku jde vypnout v Nastavení. Souhrn staršího zápasu pustíš v záložce **Turnaj**.

@@ -11,6 +11,7 @@ import { abbrOf, canRename } from './teams.js';
 import { TRACKS } from './music.js';
 import { SPOTS } from './spots.js';
 import { Remote, mediaItem } from './dalka.js';
+import { HITS, CUT, seconds, clock } from './hity.js';
 
 const PALETTE = ['#E5484D', '#3E7BFA', '#2EBD85', '#EAB308', '#A855F7', '#F97316', '#14B8A6', '#EC4899', '#94A3B8'];
 const TAGS = ['Skupina', 'Semifinále 1', 'Semifinále 2', 'O 3. místo', 'Finále'];
@@ -21,6 +22,7 @@ const PREFS = {
   tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
   outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true, qr: 'auto', tablet: false,
+  cuts: {}, // video na YouTube → { from, len }, když má hrát jen refrén
 };
 const pickPrefs = (o) => Object.fromEntries(Object.keys(PREFS).map(k => [k, o[k] == null ? PREFS[k] : o[k]]));
 
@@ -491,17 +493,34 @@ class App extends React.Component {
       this.setState(s => ({ uploading: s.uploading - 1 }));
     }
   }
-  async addYoutube(url, kind, key) {
+  async addYoutube(what, kind, key) {
     if (this.state.ytBusy) return false;
     this.setState({ ytBusy: kind, ytErr: {} });
     try {
-      const { added, skipped } = await store.saveYoutube(url, kind);
+      const { added, skipped, from } = await store.saveYoutube(what, kind);
+      if (kind === 'music') {
+        const cuts = { ...this.state.cuts }, starts = Object.fromEntries((what.songs || []).map(s => [s.video, s.from]));
+        // Co si režie už nastavila sama, připravená sada nepřepíše.
+        for (const { yt } of added.map(store.playable)) if (from) cuts[yt] = { from, len: CUT }; else if (starts[yt] && !cuts[yt]) cuts[yt] = { from: starts[yt], len: CUT };
+        this.put({ cuts });
+      }
       const ids = new Set(added.map(m => m.id));
       this.setState(s => ({ [key]: [...s[key].filter(x => !ids.has(x.id)), ...added.map(store.playable)] }));
       this.toast('Přidáno videí: ' + added.length + (skipped ? ', nejde přehrát: ' + skipped : ''));
       return true;
     } catch (e) { this.setState({ ytErr: { [kind]: 'Nepodařilo se přidat: ' + e.message + '.' } }); return false; }
     finally { this.setState({ ytBusy: null }); }
+  }
+  // Prázdný začátek znamená celou písničku.
+  setCut(video, start, length) {
+    const { [video]: old, ...cuts } = this.state.cuts;
+    if (String(start).trim()) {
+      const from = seconds(start), len = seconds(length);
+      if (from === null || len === null || len < 5 || len > 300) { this.toast('Začátek napiš jako 1:05, délku 5 až 300 sekund'); return false; }
+      cuts[video] = { from, len };
+    }
+    this.put({ cuts }); this.toast(cuts[video] ? 'Hraje se jen vybraný kousek' : 'Hraje se celá písnička');
+    return true;
   }
   removeMedia(key, x) {
     this.setState({ [key]: this.state[key].filter(y => y.id !== x.id) });
@@ -679,9 +698,10 @@ class App extends React.Component {
       }),
       // média
       uploading: st.uploading,
-      ytBusy: st.ytBusy, ytErr: st.ytErr, onYtMusic: (url) => this.addYoutube(url, 'music', 'tracks'), onYtAd: (url) => this.addYoutube(url, 'ad', 'vids'),
+      ytBusy: st.ytBusy, ytErr: st.ytErr, onYtMusic: (url) => this.addYoutube({ url }, 'music', 'tracks'), onYtAd: (url) => this.addYoutube({ url }, 'ad', 'vids'),
+      hits: HITS.length, hasHits: HITS.every(h => st.tracks.some(t => t.yt === h.video)), onHits: () => this.addYoutube({ songs: HITS }, 'music', 'tracks'),
       onMusicFiles: (e) => this.upload(e, 'music', 'tracks'), onVidFiles: (e) => this.upload(e, 'ad', 'vids'),
-      trackRows: st.tracks.map(t => ({ name: t.name, yt: !!t.yt, onPlay: () => sound.play(t), onDel: () => { if (st.nowPlaying === t.name) sound.stopMusic(); this.removeMedia('tracks', t); } })),
+      trackRows: st.tracks.map(t => ({ id: t.id, name: t.name, yt: !!t.yt, cut: st.cuts[t.yt] ? { from: clock(st.cuts[t.yt].from), len: String(st.cuts[t.yt].len) } : null, onCut: (from, len) => this.setCut(t.yt, from, len), onPlay: () => sound.play(t), onDel: () => { if (st.nowPlaying === t.name) sound.stopMusic(); this.removeMedia('tracks', t); } })),
       vidRows: st.vids.map(v => ({ name: v.name, yt: !!v.yt, onPlay: () => program.ad(v), onDel: () => { if (st.ad && st.ad.name === v.name) program.live(); this.removeMedia('vids', v); } })),
       nowPlaying: st.nowPlaying, onSkipTrack: () => sound.playRandom(), hasMusic: this.allTracks().length > 0,
       packMusic: st.packMusic, onPackMusic: flip('packMusic'), packTracks: TRACKS.map(t => ({ name: t.name, onPlay: () => sound.play(t) })),

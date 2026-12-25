@@ -1,10 +1,12 @@
 import { html, React } from './lib.js';
 
 const ORIGIN = 'https://www.youtube-nocookie.com';
+const FADE = 2; // sekundy ztlumení na konci kousku
 
 // Přehrávač YouTube v izolovaném rámu. Domlouvá se zprávami, takže se do režie
 // nenačítá žádný cizí skript. bind dostane funkci na změnu hlasitosti.
-export function Youtube({ video, volume, bind, onPlaying, onEnd, onError }) {
+// cut { from, len } přehraje jen kousek a na konci ho ztlumí.
+export function Youtube({ video, cut, volume, bind, onPlaying, onEnd, onError }) {
   const ref = React.useRef(null);
   const now = React.useRef({}); now.current = { onPlaying, onEnd, onError };
   React.useEffect(() => {
@@ -20,7 +22,14 @@ export function Youtube({ video, volume, bind, onPlaying, onEnd, onError }) {
       let m; try { m = JSON.parse(e.data); } catch (x) { return; }
       if (!heard) { heard = true; command('addEventListener', 'onError'); command('addEventListener', 'onStateChange'); command('unMute'); command('setVolume', vol); command('playVideo'); }
       const state = m.event === 'onStateChange' ? m.info : m.info && m.info.playerState;
-      if (m.event === 'onError') finish('onError', 'autor přehrávání mimo YouTube zakázal nebo video smazal');
+      // Čas hlásí přehrávač sám, takže načítání ani reklama kousek nezkrátí.
+      const at = m.info && m.info.currentTime;
+      if (cut && played && typeof at === 'number') {
+        const left = cut.from + cut.len - at;
+        if (left <= 0) { finish('onEnd'); return; }
+        if (left < FADE) command('setVolume', Math.round(vol * left / FADE));
+      }
+      if (m.event === 'onError') finish('onError', m.info === 5 ? 'přehrávač YouTube hlásí chybu, zkus to znovu' : 'autor přehrávání mimo YouTube zakázal nebo video smazal');
       else if (state === 1 && !played) { played = true; command('setVolume', vol); now.current.onPlaying(); }
       else if (state === 0 && played) finish('onEnd');
     };
@@ -31,6 +40,6 @@ export function Youtube({ video, volume, bind, onPlaying, onEnd, onError }) {
     bind((x) => { vol = Math.round(x * 100); command('setVolume', vol); });
     return () => { over = true; bind(null); win.removeEventListener('message', message); clearInterval(knock); clearTimeout(noNet); clearTimeout(stuck); };
   }, [video]);
-  const src = ORIGIN + '/embed/' + video + '?' + new URLSearchParams({ autoplay: 1, enablejsapi: 1, playsinline: 1, controls: 0, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, origin: window.location.origin });
+  const src = ORIGIN + '/embed/' + video + '?' + new URLSearchParams({ autoplay: 1, enablejsapi: 1, playsinline: 1, controls: 0, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, ...(cut ? { start: cut.from } : {}), origin: window.location.origin });
   return html`<iframe ref=${ref} src=${src} title="YouTube" allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe>`;
 }
