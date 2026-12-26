@@ -20,7 +20,7 @@ const AUTO_MS = 5000; // odpočet před automatickým souhrnem
 
 // Nastavení, která se ukládají do databáze, a jejich výchozí hodnoty.
 const PREFS = {
-  tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, autoSum: true, ai: false,
+  tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, zoom: 100, zoomX: 50, zoomY: 50, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
   outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true, qr: 'auto', tablet: false,
   manual: {}, // ruční zásahy do tabulky a pavouka, viz rules.js
@@ -951,6 +951,7 @@ class App extends React.Component {
       camOpts: [...(st.camId ? [] : [{ id: '', label: 'Automaticky (GoPro, pokud je připojená)' }]), ...saved, ...st.cams],
       camId: st.camId, onCamPick: (e) => this.setState({ camId: e.target.value }, () => camera.start()), onRefreshCams: () => camera.refresh(),
       commentSec: st.commentSec, onCommentSec: pref('commentSec', Number),
+      zoom: st.zoom, zoomX: st.zoomX, zoomY: st.zoomY, onZoom: pref('zoom', Number), onZoomX: pref('zoomX', Number), onZoomY: pref('zoomY', Number), onZoomOff: () => this.put({ zoom: 100, zoomX: 50, zoomY: 50 }),
       autoSum: st.autoSum, onAutoSum: flip('autoSum'),
       ai: st.ai, aiErr: st.aiErr, aiTest: !!st.aiTest, onAi: () => this.toggleAi(),
       clipInfo: st.clips.length + ' (' + gb(st.clips) + ')', oldClips: oldClips.length,

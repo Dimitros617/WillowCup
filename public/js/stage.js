@@ -24,6 +24,9 @@ const size = (title) => title.length <= 9 ? 210 : title.length <= 20 ? 140 : tit
 // takže náhled v režii i TV vypadají stejně.
 const W = 1600, H = 900;
 
+// Záznam zůstává celý, přibližuje se až při zobrazení. Procenta v transform-origin nepustí výřez za okraj obrazu.
+export const zoomCss = (v) => v.zoom > 100 ? `transform:scale(${v.zoom / 100});transform-origin:${v.zoomX}% ${v.zoomY}%;` : '';
+
 export function LiveVideo({ stream, style }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -111,10 +114,11 @@ export function Stage({ v, main }) {
   // Okénko s písničkou patří jen ke kameře. Jinde by překrývalo obsah, tak se schová a hraje dál.
   const camera = !(v.intermissionOn || v.scene || v.card || v.replayOn || v.adOn || v.showStart);
   const fill = 'position:absolute;inset:0;width:100%;height:100%;background:#000;';
+  const zoom = zoomCss(v);
   const elsewhere = html`<div style=${css(`position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:54px;letter-spacing:4px;color:#8FA3BC;`)}>PRÁVĚ BĚŽÍ NA TV</div>`;
   return html`<div ref=${box} style=${css(`position:absolute;inset:0;overflow:hidden;background:#000;`)}>
     <div style=${css(`position:absolute;left:50%;top:50%;width:${W}px;height:${H}px;overflow:hidden;background:#000;transform:translate(-50%,-50%) scale(${k});`)}>
-    <${LiveVideo} stream=${v.stream} style=${css(fill + 'object-fit:cover;')} />
+    <${LiveVideo} stream=${v.stream} style=${css(fill + 'object-fit:cover;' + zoom)} />
     ${v.noCamBg ? html`
       <div style=${css(`position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#0D1B2E 0%,#060B13 70%);display:flex;align-items:center;justify-content:center;`)}>
         <div style=${css(`font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:64px;letter-spacing:6px;color:rgba(255,255,255,.07);`)}>CHRISTMASCUP</div>
@@ -196,7 +200,7 @@ export function Stage({ v, main }) {
     ${v.intermissionOn ? html`<${Tabulka} v=${v} />` : null}
     ${v.replayOn ? html`
       <div style=${css(`position:absolute;inset:0;z-index:7;background:#000;`)}>
-        ${main ? html`<video ref=${v.replayRef} playsInline muted style=${css(fill + 'object-fit:cover;')}></video>` : elsewhere}
+        ${main ? html`<video ref=${v.replayRef} playsInline muted style=${css(fill + 'object-fit:cover;' + zoom)}></video>` : elsewhere}
         <div class="replay-roh" style=${{ right: v.qrCorner ? 266 : 34 }}>
         <div style=${css(`background:#C81E2B;color:#FFFFFF;padding:8px 16px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:24px;letter-spacing:3px;animation:wcFlash 1.2s ease infinite;`)}>${v.replayBadge}</div>
         ${v.liveReplay ? html`<${Odpocet} left=${v.replayLeft} />` : null}

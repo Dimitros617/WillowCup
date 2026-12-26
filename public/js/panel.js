@@ -1,5 +1,5 @@
 import { html, css, Fragment, React, ink, useFokus } from './lib.js';
-import { Stage, Logo, Foto } from './stage.js';
+import { Stage, Logo, Foto, LiveVideo, zoomCss } from './stage.js';
 import { CATALOG, MAX, findTeams, plain } from './teams.js';
 import { FUN, mince } from './fun.js';
 import { Ikona } from './ikony.js';
@@ -315,6 +315,7 @@ function Media({ v }) {
 }
 
 function Kamera({ v }) {
+  const posuv = (label, value, onChange, min, max, off) => html`<label class="posuv"><span>${label}</span><input type="range" min=${min} max=${max} step="1" value=${value} disabled=${off} onChange=${onChange} /></label>`;
   return html`<div class="karta">
     <h2>Kamera a televize</h2>
     <select value=${v.camId} onChange=${v.onCamPick} title="Výběr kamery, GoPro se hlásí jako GoPro Webcam">${v.camOpts.map(c => html`<option key=${c.id} value=${c.id}>${c.label}</option>`)}</select>
@@ -322,6 +323,11 @@ function Kamera({ v }) {
       <${B} onClick=${v.onStartCam}>${v.camInfo ? 'Restartovat kameru' : 'Spustit kameru'}</>
       <${B} onClick=${v.onRefreshCams}>Obnovit seznam</>
     </div>
+    ${v.stream && !v.remote ? html`<div class="zoom-nahled"><${LiveVideo} stream=${v.stream} style=${css('display:block;width:100%;height:100%;object-fit:cover;' + zoomCss(v))} /></div>` : null}
+    ${posuv(`Přiblížení ${(v.zoom / 100).toFixed(2).replace('.', ',')}×`, v.zoom, v.onZoom, 100, 300)}
+    ${posuv('Doleva / doprava', v.zoomX, v.onZoomX, 0, 100, v.zoom <= 100)}
+    ${posuv('Nahoru / dolů', v.zoomY, v.onZoomY, 0, 100, v.zoom <= 100)}
+    ${v.zoom > 100 ? html`<${B} onClick=${v.onZoomOff}>Zrušit přiblížení</>` : null}
     <p>${v.camInfo ? 'Kamera běží: ' + v.camInfo + '.' : 'Kamera je vypnutá.'} Windows musí mít obrazovku rozšířenou (Win + P → Rozšířit). V TV okně pak jednou klikni, přepne se na celou obrazovku.</p>
   </div>`;
 }
