@@ -416,6 +416,7 @@ function Dalsi({ v }) {
           ${v.outErr ? html`<div style=${css(`font-size:12.5px;color:#F08085;`)}>${v.outErr}</div>` : null}
           <div style=${css(`font-size:11.5px;color:#8296AD;line-height:1.5;`)}>Hlas prohlížeče hraje vždy do výchozího výstupu Windows. Ostatní zvuky jdou do výstupu vybraného tady.</div>
     </div>
+    <${Zalohy} b=${v.backups} dir=${v.backupDir} />
     <div style=${css(`background:#101C2B;border:1px solid #2C1C20;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;`)}>
       <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>DATA</div>
       <button onClick=${v.onPrune} disabled=${!v.oldClips} title="Nechá jen záběry posledního zápasu. Výsledky zůstanou" style=${css(`padding:12px;border-radius:8px;border:1px solid #26384F;background:#152435;color:#DCE6F2;font-weight:600;font-size:13px;cursor:pointer;text-align:left;`)}>${v.pruneLabel}</button>
@@ -423,6 +424,29 @@ function Dalsi({ v }) {
       <div style=${css(`font-size:11.5px;color:#8296AD;`)}>Vše se ukládá do složky data vedle appky. Uložené záběry: ${v.clipInfo}.</div>
     </div>
   </>`;
+}
+
+// Automatické zálohy a návrat k nim.
+const kolik = (n, one, few, many) => n + ' ' + (n === 1 ? one : n > 1 && n < 5 ? few : many);
+function kdy(at) {
+  const d = new Date(at), time = d.toLocaleTimeString('cs', { hour: '2-digit', minute: '2-digit' }), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5);
+  return (days === 0 ? 'Dnes' : days === 1 ? 'Včera' : d.toLocaleDateString('cs')) + ' ' + time;
+}
+function Zalohy({ b, dir }) {
+  const [all, setAll] = React.useState(false), rows = all ? b.rows : b.rows.slice(0, 4);
+  return html`<section class="zalohy">
+    <h2>Zálohy</h2>
+    <p>Turnaj se zálohuje sám každých 5 minut a po každém zápase.</p>
+    ${b.err ? html`<p class="zalohy-chyba" role="alert">Poslední záloha se nepovedla: ${b.err}.</p>` : null}
+    <button class="b" disabled=${!!b.busy} onClick=${b.onNow}>${b.busy || 'Zálohovat teď'}</button>
+    ${rows.map(r => html`<div class="zaloha" key=${r.id}>
+      <div><strong>${kdy(r.at)}</strong>${r.why ? html` <em>${r.why}</em>` : null}<small>${kolik(r.matches, 'zápas', 'zápasy', 'zápasů')}, ${kolik(r.teams, 'tým', 'týmy', 'týmů')}, ${kolik(r.guests, 'sázkař', 'sázkaři', 'sázkařů')}${r.missing ? ', chybí ' + kolik(r.missing, 'soubor', 'soubory', 'souborů') : ''}</small></div>
+      <button class="b" disabled=${!!b.busy} onClick=${r.onRestore}>${r.label}</button>
+    </div>`)}
+    ${b.rows.length > 4 ? html`<button class="b" onClick=${() => setAll(!all)}>${all ? 'Jen poslední' : `Všechny zálohy (${b.rows.length})`}</button>` : null}
+    ${b.rows.length ? html`<p>Obnova vrátí celý turnaj i nastavení do té chvíle. Současný stav se předtím sám zazálohuje.</p>` : html`<p>Zatím tu žádná záloha není.</p>`}
+    ${dir ? html`<p class="zalohy-kde">Složka se zálohami: ${dir}</p>` : null}
+  </section>`;
 }
 
 // Kdo sázku vyhrál, rozhodne režie jedním ťuknutím. Omyl jde vrátit.

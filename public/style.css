@@ -477,3 +477,13 @@ kbd{font:600 11px 'Barlow',sans-serif;padding:2px 6px;border-radius:4px;backgrou
 .kod-tymu p{margin:6px 0 10px;font-size:14px;color:#9FB1C6;}
 .popis{display:flex;flex-direction:column;gap:5px;font-size:14px;color:#9FB1C6;}
 .editor .popis textarea{padding:12px;border-radius:8px;border:1px solid #2A3E58;background:#0F1B2A;color:#E8EEF6;font:500 16px/1.4 'Barlow',sans-serif;resize:vertical;}
+/* Zálohy v Nastavení. */
+.zalohy{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:12px;border:1px solid #1D2D42;background:#101C2B;}
+.zalohy h2{margin:0;font-size:16px;color:#E8EEF6;}
+.zalohy p{margin:0;font-size:13.5px;line-height:1.45;color:#9FB1C6;}
+.zalohy .zalohy-chyba{color:#F08085;font-weight:600;}
+.zalohy-kde{overflow-wrap:anywhere;}
+.zaloha{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid #1D2D42;font-size:15px;color:#E8EEF6;}
+.zaloha em{font-style:normal;font-size:13px;color:#F4D998;}
+.zaloha small{display:block;margin-top:2px;font-size:13px;color:#9FB1C6;}
+.zaloha .b{flex:none;}

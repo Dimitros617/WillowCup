@@ -61,6 +61,7 @@ class App extends React.Component {
       replay: null, reel: null, ad: null, card: null, scene: null, intermission: false, wipe: null, wipeText: null, countdown: null,
       tracks: media('music'), vids: media('ad'), nowPlaying: null, ytMusic: null, ytReady: [], songEdit: null, uploading: 0, ytBusy: null, ytErr: {},
       guests: { lan: false, err: null, urls: [], markets: [], table: [], pending: [], decided: [] }, guestUrl: null,
+      backups: null, backupBusy: null,
     };
     this.sound = new Sound(this);
     this.camera = new Camera(this);
@@ -87,6 +88,7 @@ class App extends React.Component {
     this.lastT = Date.now();
     this.iv = setInterval(() => this.tick(), 250);
     this.guestIv = setInterval(() => this.loadGuests(), 1000);
+    this.backupIv = setInterval(() => this.loadBackups(), 30000); this.loadBackups();
     if (this.state.outId) this.sound.applyOutput();
     if (this.state.toast) this.toast(this.state.toast);
     this.persist();
@@ -105,7 +107,7 @@ class App extends React.Component {
   }
   // Režii otevřelo jiné okno. Tohle přestane hrát i ukládat, aby si zápas nepřepisovala navzájem.
   replaced() {
-    clearInterval(this.iv); clearInterval(this.guestIv);
+    clearInterval(this.iv); clearInterval(this.guestIv); clearInterval(this.backupIv);
     store.stopSaving(); window.removeEventListener('keydown', this.onKey);
     this.program.abort(); this.sound.stopMusic(); this.camera.stop();
     window.WillowCup = null; if (this.tvWin && !this.tvWin.closed) this.tvWin.close();
@@ -122,6 +124,29 @@ class App extends React.Component {
       if (text !== this.guestText) { this.guestText = text; this.setState({ guests: g }); }
     } catch (e) {} // výpadek serveru hlásí ukládání
     this.guestBusy = false;
+  }
+  // Zálohy dělá server sám, režie je jen ukazuje a ohlásí, když se přestanou dařit.
+  async loadBackups(get = store.backups) {
+    try {
+      const b = await get(), was = this.state.backups;
+      this.setState({ backups: b, ...(b.err && !(was && was.err) ? { notice: 'Turnaj se nedaří zálohovat: ' + b.err } : {}) });
+      return true;
+    } catch (e) { return e; }
+  }
+  async backupNow() {
+    if (this.state.backupBusy) return;
+    this.setState({ backupBusy: 'Zálohuju…' });
+    const ok = await this.loadBackups(store.backupNow);
+    this.setState({ backupBusy: null });
+    if (ok === true) this.toast('Záloha je hotová'); else { this.failed('Zálohu se nepodařilo uložit')(ok); this.loadBackups(); }
+  }
+  restoreBackup(b) {
+    if (this.state.backupBusy) return;
+    this.confirm('zaloha' + b.id, async () => {
+      this.setState({ backupBusy: 'Obnovuju…' });
+      try { await store.restoreBackup(b.id); window.location.reload(); }
+      catch (e) { this.setState({ backupBusy: null }); this.failed('Zálohu se nepodařilo obnovit')(e); }
+    });
   }
   // Úprava sázek na serveru a hned nový stav. Vrátí true, když se povedla.
   async betAction(what, act) {
@@ -953,6 +978,9 @@ class App extends React.Component {
       onTtsTest: () => { this.setState({ ttsErr: null }); sound.voices.clear(); sound.speak('Vítejte u přenosu ChristmasCup! Puk je ve hře a my se máme na co těšit.'); },
       personaSel: st.persona, onPersona: pref('persona'),
       sirenLabel: 'Výkřik při gólu, buzzer a přechody: ' + (st.siren ? 'zapnuto' : 'vypnuto'), onSiren: flip('siren'),
+      backupDir: st.backups && st.backups.dir,
+      backups: { err: st.backups && st.backups.err, busy: st.backupBusy, onNow: () => this.backupNow(),
+        rows: ((st.backups && st.backups.list) || []).map(b => ({ id: b.id, at: b.at, why: b.why, teams: b.teams, matches: b.matches, guests: b.guests, missing: b.missing, label: st.armed === 'zaloha' + b.id ? 'Opravdu?' : 'Obnovit', onRestore: () => this.restoreBackup(b) })) },
       resetLabel: st.armed === 'reset' ? 'Opravdu smazat týmy, zápasy, záběry i sázky?' : 'Smazat všechna data turnaje', onResetData: () => this.resetData(),
     };
   }

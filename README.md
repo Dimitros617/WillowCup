@@ -122,9 +122,19 @@ Zvuk hraje do výchozího výstupu Windows. V záložce **Nastavení** jde pro h
 
 Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a soubory s videem a hudbou. Po vypnutí se vrátíš do rozehraného zápasu, čas zůstane stát. Přijdeš nejvýš o poslední 3 sekundy času a o záběr, který se zrovna ukládal.
 
-- Záloha nebo přenos na jiný počítač: ukonči appku a zkopíruj složku `data`.
+- Přenos na jiný počítač: ukonči appku a zkopíruj složku `data`.
 - Jeden záběr má až 30 MB. Staré smažeš v Nastavení.
 - Složka `data` se do repozitáře neposílá.
+
+### Zálohy
+
+Turnaj se sám zálohuje každých 5 minut, když se něco změnilo, po každém zápase a před smazáním dat. V záloze je všechno: zápasy, týmy, fotky, sázky, záběry, hudba i nastavení, jen API klíče ne. Zálohy jsou ve složce `ChristmasCup-zalohy` ve tvé uživatelské složce, tedy mimo appku.
+
+- **Obnovení:** Nastavení, **Zálohy**, **Obnovit** a potvrdit. Současný stav se předtím sám zazálohuje, takže se jde vrátit i zpátky.
+- **Databáze nejde otevřít:** přejmenuj složku `data`, spusť appku znovu a obnov poslední zálohu.
+- **Na flashku nebo jiný disk**, ať zálohy přežijí i poruchu počítače: v PowerShellu spusť `setx WILLOWCUP_BACKUP "E:\ChristmasCup-zalohy"` a pak znovu `start.bat`.
+- Zůstává posledních 12 záloh, pak jedna za hodinu a jedna za den, nejvýš 14 dní zpátky, na které se hrálo. Fotky a jména hostů v nich proto zůstanou i po smazání turnaje. Úplně je smažeš smazáním složky se zálohami.
+- Když by na disku zbylo méně než 1 GB, velké soubory se do zálohy nepřidají a u zálohy je vidět, kolik jich chybí.
 
 ## Pro vývoj
 
@@ -139,6 +149,7 @@ Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a sou
 | `public/administrace.html`, `public/js/administrace.js` | režie na tabletu |
 | `bets.mjs` | kurzy, vyhodnocení sázek a zúčtování |
 | `db.mjs` | databáze a soubory |
+| `zaloha.mjs` | automatické zálohy a obnova |
 | `ai.mjs` | texty přes Claude Code |
 | `logo.mjs` | stažení loga z internetu |
 | `youtube.mjs` | názvy videí z YouTube |

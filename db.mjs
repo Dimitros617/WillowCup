@@ -43,6 +43,31 @@ export function openStore(dir) {
   return {
     file,
     close: () => db.close(),
+    // Pro zálohy: počítadlo změn, kopie databáze, co v ní je a návrat ke starší kopii.
+    changes: () => q('SELECT total_changes() AS n').get().n,
+    snapshot(to) { q('VACUUM INTO ?').run(to); },
+    summary() {
+      const s = this.all(), count = (t) => q(`SELECT count(*) AS n FROM ${t}`).get().n;
+      return { teams: s.state?.teams?.length || 0, matches: s.matches.length, guests: count('players'), clips: s.clips.length, files: [...s.media, ...s.clips].map(x => x.id) };
+    },
+    blank() { const s = this.summary(); return !s.teams && !s.matches && !s.guests; },
+    restore(from) {
+      q('ATTACH ? AS z').run(from);
+      try {
+        if (q('PRAGMA z.quick_check').get().quick_check !== 'ok') throw new Error('záloha je poškozená');
+        const cols = (d, t) => q(`PRAGMA ${d}.table_info(${t})`).all().map(c => c.name);
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          for (const t of ['state', 'matches', 'clips', 'media', 'players', 'bets', 'customs', 'verdicts']) {
+            // Záloha ze starší verze nemusí mít všechny sloupce.
+            const old = cols('z', t), both = cols('main', t).filter(c => old.includes(c)).map(c => `"${c}"`).join(', ');
+            db.exec(`DELETE FROM main.${t}`);
+            if (both) db.exec(`INSERT INTO main.${t} (${both}) SELECT ${both} FROM z.${t}`);
+          }
+          db.exec('COMMIT');
+        } catch (e) { db.exec('ROLLBACK'); throw e; }
+      } finally { db.exec('DETACH z'); }
+    },
     all() {
       const s = q('SELECT data FROM state WHERE id = 1').get();
       return {

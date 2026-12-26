@@ -79,11 +79,16 @@ export const addCustomBet = (c) => api('POST', 'customs', JSON.stringify(c));
 export const closeCustomBet = (id, closed) => api('PUT', 'customs/' + id, JSON.stringify({ closed }));
 export const askAi = async (q) => (await api('POST', 'ai', JSON.stringify(q))).text;
 // Po smazání se už nic neukládá, jinak by doběhlý zápis stará data vrátil.
-export async function resetTournament() {
-  closed = true; pending = null;
+async function replaceAll(act) {
+  if (pending) await flush(); // záloha před zásahem má mít i poslední změnu
   while (busy) await new Promise(r => setTimeout(r, 50));
-  try { await api('DELETE', 'tournament'); localStorage.removeItem(LEGACY); } catch (e) { closed = false; throw e; }
+  closed = true; pending = null;
+  try { const out = await act(); localStorage.removeItem(LEGACY); return out; } catch (e) { closed = false; throw e; }
 }
+export const resetTournament = () => replaceAll(() => api('DELETE', 'tournament'));
+export const restoreBackup = (id) => replaceAll(() => api('POST', 'backups/' + id));
+export const backups = () => api('GET', 'backups');
+export const backupNow = () => api('POST', 'backups');
 export async function clipBlob(id) {
   const r = await fetch(fileUrl(id));
   if (!r.ok) throw new Error('záběr na disku chybí');
