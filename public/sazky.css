@@ -266,3 +266,20 @@ p{line-height:1.45;color:var(--tlum);margin:14px 0;}
 .o-tymu label{display:block;margin-bottom:14px;font-weight:600;}
 .o-tymu label>:first-child{margin-top:6px;}
 .tiche{display:block;width:100%;min-height:52px;margin-top:10px;border:none;background:none;color:var(--tlum);font-weight:600;font-size:16px;text-decoration:underline;}
+
+/* Prázdné místo: šedá ikona a vysvětlení uprostřed mezi hlavičkou a spodní lištou. */
+.stranka{display:flex;flex-direction:column;min-height:calc(100vh - 92px - env(safe-area-inset-bottom));min-height:calc(100dvh - 92px - env(safe-area-inset-bottom));}
+.obsah{flex:1;}
+.obsah:has(>.prazdno),.obsah:has(>div>.prazdno){display:flex;flex-direction:column;}
+.obsah>div:has(>.prazdno){flex:1;display:flex;flex-direction:column;}
+.obsah .zpatky{align-self:flex-start;}
+.prazdno{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:300px;padding:24px 10px;text-align:center;}
+.prazdno.maly{min-height:0;padding:28px 10px;}
+.prazdno-ikona{display:grid;place-items:center;width:112px;height:112px;margin-bottom:20px;border-radius:50%;background:#D3E0E9;color:#7C92A6;}
+.prazdno-ikona .ikona{width:54px;height:54px;margin:0;stroke-width:1.6;}
+.maly .prazdno-ikona{width:76px;height:76px;margin-bottom:12px;}
+.maly .prazdno-ikona .ikona{width:36px;height:36px;}
+#app .prazdno h2{max-width:300px;margin:0;font-size:22px;line-height:1.2;font-weight:700;text-wrap:balance;}
+.prazdno p{max-width:290px;margin:8px 0 0;text-wrap:balance;}
+.prazdno .vedle{height:auto;margin-top:22px;padding:0 26px;border-radius:28px;background:#C6D7E3;}
+.prazdno.ceka{animation:ukaz .25s .4s backwards;}

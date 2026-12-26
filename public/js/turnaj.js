@@ -1,6 +1,6 @@
 // Mobil hosta: průběh zápasu, tabulka, pavouk a výsledky.
 import { html, React } from './lib.js';
-import { Ikona } from './ikony.js';
+import { Ikona, Prazdno } from './ikony.js';
 
 const { useState, useEffect } = React;
 const ICONS = { goal: 'branka', save: 'stit', post: 'zvonek', scrum: 'hokejky', injury: 'kriz', timeout: 'presypky', moment: 'hvezda', out: 'vystrel', soStart: 'najezd', soGoal: 'najezd', soMiss: 'najezd', soWin: 'pohar', period: 'hodiny', end: 'vlajka', excuse: 'vymluva', argue: 'hadka', crawl: 'lupa', spill: 'kapka', swear: 'vykricnik', dance: 'nota' };
@@ -28,7 +28,8 @@ const Znak = ({ t }) => html`<i class="znak" style=${{ background: t.color }}></
 const Vysledek = ({ m }) => html`<div class="konecny"><span><${Znak} t=${m.home} />${m.home.name}</span><b>${m.sh} : ${m.sa}</b><span><${Znak} t=${m.away} />${m.away.name}</span></div>`;
 
 function Osa({ m }) {
-  if (!m.events.length) return html`<p>${m.live ? 'Zatím se nic nestalo. Góly a další události se tu objeví hned, jak je režie zapíše.' : 'U tohohle zápasu není nic zapsané.'}</p>`;
+  if (!m.events.length) return m.live ? html`<${Prazdno} icon="hokejky" title="Zatím se nic nestalo" text="Góly a další události se tu objeví hned, jak je režie zapíše." />`
+    : html`<${Prazdno} icon="hodiny" title="Průběh není zapsaný" text="U tohohle zápasu známe jen výsledek." />`;
   // Při hře je nahoře to nejnovější, odehraný zápas se čte od začátku.
   const parts = [], thirds = m.events.some(e => e.period > 1); // starší zápasy se hrály na třetiny
   for (const e of m.events) {
@@ -51,8 +52,8 @@ function Osa({ m }) {
 
 export function Prubeh({ api }) {
   const cup = useCup(api, null), m = cup && cup.detail;
-  if (!cup) return html`<p role="status">Načítám průběh…</p>`;
-  if (!m) return html`<p>Průběh se tu ukáže, jakmile začne první zápas.</p>`;
+  if (!cup) return html`<${Prazdno} ceka icon="hodiny" title="Načítám průběh…" />`;
+  if (!m) return html`<${Prazdno} icon="hodiny" title="Ještě se nehrálo" text="Průběh se tu ukáže, jakmile začne první zápas." />`;
   return html`<div>${m.live ? null : html`<h2 class="nadpis">Poslední zápas</h2><${Vysledek} m=${m} />`}<${Osa} m=${m} /></div>`;
 }
 
@@ -81,18 +82,18 @@ function Rozpis({ rows, onOpen }) {
 export function Turnaj({ api }) {
   const [part, setPart] = useState('rozpis'), [open, setOpen] = useState(null), cup = useCup(api, open);
   const show = (id) => { setOpen(id); scrollTo(0, 0); };
-  if (!cup) return html`<p role="status">Načítám turnaj…</p>`;
+  if (!cup) return html`<${Prazdno} ceka icon="pohar" title="Načítám turnaj…" />`;
   if (open) {
     const m = cup.detail && cup.detail.id === open ? cup.detail : null;
     return html`<div><button class="zpatky" onClick=${() => show(null)}><${Ikona} id="zpet" />Zpět na turnaj</button>
-      ${m ? html`<h2 class="nadpis">${m.tag}${m.live ? ', hraje se' : ''}</h2><${Vysledek} m=${m} /><${Osa} m=${m} />` : cup.asked === open ? html`<p>Tenhle zápas už v turnaji není, režie ho smazala.</p>` : html`<p role="status">Načítám zápas…</p>`}</div>`;
+      ${m ? html`<h2 class="nadpis">${m.tag}${m.live ? ', hraje se' : ''}</h2><${Vysledek} m=${m} /><${Osa} m=${m} />` : cup.asked === open ? html`<${Prazdno} icon="lupa" title="Tenhle zápas už v turnaji není" text="Režie ho smazala." />` : html`<${Prazdno} ceka icon="hodiny" title="Načítám zápas…" />`}</div>`;
   }
   return html`<div>
     <div class="druhy ctyri">${[['rozpis', 'Rozpis'], ['tabulka', 'Tabulka'], ['pavouk', 'Pavouk'], ['vysledky', 'Výsledky']].map(([id, label]) => html`<button key=${id} class=${id === part ? 'on' : ''} aria-pressed=${id === part} onClick=${() => { setPart(id); scrollTo(0, 0); }}>${label}</button>`)}</div>
-    ${part === 'rozpis' ? cup.program.length ? html`<${Rozpis} rows=${cup.program} onOpen=${show} />` : html`<p>Rozpis se tu ukáže, jakmile budou v turnaji aspoň dva týmy.</p>`
-      : part === 'tabulka' ? html`<${Tabulka} rows=${cup.table} /><p>Výhra je za 2 body, remíza za 1. Počítají se jen zápasy ve skupině.${cup.byHand ? ' Tabulku upravila režie.' : ''}</p>`
+    ${part === 'rozpis' ? cup.program.length ? html`<${Rozpis} rows=${cup.program} onOpen=${show} />` : html`<${Prazdno} icon="kalendar" title="Rozpis ještě není" text="Ukáže se, jakmile budou v turnaji aspoň dva týmy." />`
+      : part === 'tabulka' ? !cup.table.length ? html`<${Prazdno} icon="naskok" title="Tabulka je prázdná" text="Ukáže se, jakmile režie přidá týmy." />` : html`<${Tabulka} rows=${cup.table} /><p>Výhra je za 2 body, remíza za 1. Počítají se jen zápasy ve skupině.${cup.byHand ? ' Tabulku upravila režie.' : ''}</p>`
       : part === 'pavouk' ? html`<${Pavouk} games=${cup.bracket} onOpen=${show} /><p>Ťukni na odehraný zápas a uvidíš jeho průběh.</p>`
       : cup.matches.length ? cup.matches.map(m => html`<button class="zapas" key=${m.id} onClick=${() => show(m.id)}><small>${m.tag}, ${day(m.date)}${m.so ? ', po nájezdech' : ''}</small><${Vysledek} m=${m} /></button>`)
-      : html`<p>Zatím se nic neodehrálo. První výsledek se tu objeví po konci zápasu.</p>`}
+      : html`<${Prazdno} icon="vlajka" title="Zatím se nic neodehrálo" text="První výsledek se tu objeví po konci zápasu." />`}
   </div>`;
 }

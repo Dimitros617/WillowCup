@@ -30,6 +30,8 @@ const TVARY = {
   prehrat: 'M7 4l13 8-13 8z',
   nahoru: 'M6 15l6-6 6 6',
   dolu: 'M6 9l6 6 6-6',
+  zamek: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2',
+  kalendar: 'M4 6h16v14H4zM4 10.5h16M8.5 3v4M15.5 3v4',
   zpet: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
   pribor: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-4 6-4 10h4',
   miska: 'M3 11h18a9 9 0 0 1-18 0zM8 20h8M8 7V5M12 7V3M16 7V5',
@@ -41,3 +43,7 @@ const TVARY = {
   klobasa: 'M4 8c0-4 5-4 5 0 0 4 3 7 7 7 4 0 4 5 0 5C9 20 4 15 4 8zM9 12l-3 2M13 15l-2 3',
 };
 export const Ikona = ({ id }) => html`<svg class="ikona" viewBox="0 0 24 24" aria-hidden="true"><path d=${TVARY[id] || TVARY.hvezda} /></svg>`;
+// Prázdné místo na mobilu: proč tu nic není a co s tím. Načítání (ceka) se ukáže až po chvilce, aby neproblikávalo.
+export const Prazdno = ({ icon, title, text, action, onAction, ceka, maly }) => html`<div class=${'prazdno' + (ceka ? ' ceka' : '') + (maly ? ' maly' : '')} role=${ceka ? 'status' : null}>
+  <span class="prazdno-ikona"><${Ikona} id=${icon} /></span><h2>${title}</h2>${text ? html`<p>${text}</p>` : null}
+  ${action ? html`<button type="button" class="vedle" onClick=${onAction}>${action}</button>` : null}</div>`;

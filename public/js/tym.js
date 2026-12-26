@@ -1,5 +1,6 @@
 // Stránka týmu na mobilu: fotka, barva, logo, gólová píseň a popis pro komentátora.
 import { html, React } from './lib.js';
+import { Prazdno } from './ikony.js';
 import { CATALOG, PALETTE, MAX, findTeams, plain } from './teams.js';
 
 const { useState, useEffect, useRef } = React;
@@ -24,7 +25,7 @@ function Loga({ busy, onPick }) {
     <div class="druhy">${CATALOG.map(g => html`<button key=${g.id} type="button" class=${g.id === group ? 'on' : ''} aria-pressed=${g.id === group} onClick=${() => setGroup(g.id)}>${g.id === 'elh' ? 'Extraliga' : g.id === 'staty' ? 'Národní' : g.label}</button>`)}</div>
     <input class="hledat" value=${text} onChange=${(e) => setText(e.target.value)} placeholder="Hledat klub" aria-label="Hledat klub" />
     <div class="loga">${found.map(c => html`<button key=${c.abbr} type="button" disabled=${busy} onClick=${() => onPick(c)}><img src=${c.logo} alt="" loading="lazy" referrerPolicy="no-referrer" />${c.name}</button>`)}</div>
-    ${found.length ? null : html`<p>Nic takového tu není. Zkus jinou skupinu.</p>`}
+    ${found.length ? null : html`<${Prazdno} maly icon="lupa" title="Takový klub tu není" text="Zkus jinou skupinu." />`}
   </div>`;
 }
 
@@ -35,7 +36,7 @@ function Pisne({ api, now, busy, onPick, onUrl }) {
   return html`<div>
     <form class="odkaz" onSubmit=${(e) => { e.preventDefault(); onUrl(url.trim()); }}><input value=${url} onChange=${(e) => setUrl(e.target.value)} placeholder="Odkaz z YouTube, klidně s časem" aria-label="Odkaz z YouTube" /><button class="vedle" disabled=${busy || !url.trim()}>Použít</button></form>
     <input class="hledat" value=${text} onChange=${(e) => setText(e.target.value)} placeholder="Hledat písničku" aria-label="Hledat písničku" />
-    ${!groups ? html`<p role="status">Načítám písničky…</p>` : list.length ? list.map(g => html`<section key=${g.id}><h3>${g.label}</h3>${g.songs.map(s => html`<button key=${s.key} type="button" class=${'pisen' + (s.key === now ? ' on' : '')} aria-pressed=${s.key === now} disabled=${busy} onClick=${() => onPick(s.key)}>${s.name}</button>`)}</section>`) : html`<p>Tu tu nemáme. Vlož na ni odkaz z YouTube.</p>`}
+    ${!groups ? html`<${Prazdno} maly ceka icon="nota" title="Načítám písničky…" />` : list.length ? list.map(g => html`<section key=${g.id}><h3>${g.label}</h3>${g.songs.map(s => html`<button key=${s.key} type="button" class=${'pisen' + (s.key === now ? ' on' : '')} aria-pressed=${s.key === now} disabled=${busy} onClick=${() => onPick(s.key)}>${s.name}</button>`)}</section>`) : html`<${Prazdno} maly icon="nota" title="Tuhle píseň tu nemáme" text="Vlož na ni odkaz z YouTube." />`}
   </div>`;
 }
 
