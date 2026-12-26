@@ -195,6 +195,8 @@ function openBrowser() {
     '--disable-background-timer-throttling',
     '--disable-backgrounding-occluded-windows',
     '--disable-renderer-backgrounding',
+    // Dekodér v grafice Intel se u záběrů z kamery zasekával: replay zamrzl, souhrn záběry přeskakoval.
+    '--disable-accelerated-video-decode',
   ], { detached: true, stdio: 'ignore' }).unref();
 }
 
