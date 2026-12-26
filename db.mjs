@@ -5,6 +5,15 @@ import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+// Obnova nesmí vrátit zrušený přístup: tablet zůstane, jak je teď, a týmy mají současné kódy.
+// Týmu, který teď neexistuje, vytvoří režie kód nový. Do prázdné appky se vrátí kódy ze zálohy.
+function access(old, now) {
+  const out = { ...old };
+  if (old.prefs?.tablet) out.prefs = { ...old.prefs, tablet: now?.prefs?.tablet === true };
+  if (now?.teams?.length) out.teams = (old.teams || []).map(({ code, ...t }) => { const c = now.teams.find(x => x.id === t.id)?.code; return c ? { ...t, code: c } : t; });
+  return out;
+}
+
 export function openStore(dir) {
   const files = path.join(dir, 'files');
   mkdirSync(files, { recursive: true });
@@ -52,6 +61,7 @@ export function openStore(dir) {
     },
     blank() { const s = this.summary(); return !s.teams && !s.matches && !s.guests; },
     restore(from) {
+      const now = this.all().state;
       q('ATTACH ? AS z').run(from);
       try {
         if (q('PRAGMA z.quick_check').get().quick_check !== 'ok') throw new Error('záloha je poškozená');
@@ -64,6 +74,8 @@ export function openStore(dir) {
             db.exec(`DELETE FROM main.${t}`);
             if (both) db.exec(`INSERT INTO main.${t} (${both}) SELECT ${both} FROM z.${t}`);
           }
+          const old = this.all().state;
+          if (old) this.saveState(access(old, now));
           db.exec('COMMIT');
         } catch (e) { db.exec('ROLLBACK'); throw e; }
       } finally { db.exec('DETACH z'); }

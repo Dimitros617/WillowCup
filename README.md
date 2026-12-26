@@ -130,7 +130,7 @@ Všechno je ve složce `data` vedle appky: databáze SQLite `willowcup.db` a sou
 
 Turnaj se sám zálohuje každých 5 minut, když se něco změnilo, po každém zápase a před smazáním dat. V záloze je všechno: zápasy, týmy, fotky, sázky, záběry, hudba i nastavení, jen API klíče ne. Zálohy jsou ve složce `ChristmasCup-zalohy` ve tvé uživatelské složce, tedy mimo appku.
 
-- **Obnovení:** Nastavení, **Zálohy**, **Obnovit** a potvrdit. Současný stav se předtím sám zazálohuje, takže se jde vrátit i zpátky.
+- **Obnovení:** Nastavení, **Zálohy**, **Obnovit** a potvrdit. Současný stav se předtím sám zazálohuje, takže se jde vrátit i zpátky. Kódy týmů a ovládání z tabletu zůstanou, jak jsou teď. Obnova je nemění, aby nevrátila zrušený přístup.
 - **Databáze nejde otevřít:** přejmenuj složku `data`, spusť appku znovu a obnov poslední zálohu.
 - **Na flashku nebo jiný disk**, ať zálohy přežijí i poruchu počítače: v PowerShellu spusť `setx WILLOWCUP_BACKUP "E:\ChristmasCup-zalohy"` a pak znovu `start.bat`.
 - Zůstává posledních 12 záloh, pak jedna za hodinu a jedna za den, nejvýš 14 dní zpátky, na které se hrálo. Fotky a jména hostů v nich proto zůstanou i po smazání turnaje. Úplně je smažeš smazáním složky se zálohami.

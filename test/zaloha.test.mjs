@@ -38,6 +38,19 @@ test('bez změny se nezálohuje, poškozená záloha nic nepřepíše', async ()
   s.saveState(team('Sršni')); assert.equal(s.all().state.teams[0].name, 'Sršni'); s.close();
 });
 
+test('obnova nevrátí zrušený přístup z tabletu ani staré kódy týmů', async () => {
+  const d = fresh(), s = openStore(path.join(d, 'data')), b = createBackup(s, path.join(d, 'z'));
+  const state = (tablet, ...teams) => s.saveState({ teams: teams.map(([id, code]) => ({ id, name: id, code })), prefs: { tablet, ai: true }, live: {} });
+  state(true, ['a', '1111'], ['b', '2222']); const { id } = await b.now('ručně');
+  state(false, ['a', '3333']); await b.restore(id);
+  const { teams, prefs } = s.all().state; assert.deepEqual(prefs, { tablet: false, ai: true });
+  assert.deepEqual(teams, [{ id: 'a', name: 'a', code: '3333' }, { id: 'b', name: 'b' }]);
+  s.close();
+  // Nový počítač nebo smazaná složka data: kódy ze zálohy platí dál, tablet se musí zapnout znovu.
+  const e = openStore(path.join(d, 'nova')); await createBackup(e, path.join(d, 'z')).restore(id);
+  assert.deepEqual([e.all().state.teams.map(t => t.code), e.all().state.prefs.tablet], [['1111', '2222'], false]); e.close();
+});
+
 test('nedostupná složka se ohlásí a appka běží dál', async () => {
   const d = fresh(), s = openStore(path.join(d, 'data')); writeFileSync(path.join(d, 'soubor'), '');
   const b = createBackup(s, path.join(d, 'soubor')), log = console.error; s.saveState(team('Vlci')); console.error = () => {};
