@@ -12,6 +12,10 @@ const query = (o) => '?' + new URLSearchParams(o);
 export const fileUrl = (id) => '/files/' + id;
 export const loadKeys = () => { try { return JSON.parse(localStorage.getItem(KEYS)) || {}; } catch (e) { return {}; } };
 export const saveKeys = (k) => localStorage.setItem(KEYS, JSON.stringify(k));
+// Volba mikrofonu patří k počítači, ne k turnaji: obnova zálohy ani smazání dat ji nesmí zapnout.
+const MIC = 'christmascup-mikrofon';
+export const loadMic = () => { try { return localStorage.getItem(MIC) || ''; } catch (e) { return ''; } };
+export const saveMic = (id) => localStorage.setItem(MIC, id);
 
 export async function load() {
   const all = await api('GET', 'all');

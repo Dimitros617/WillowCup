@@ -22,7 +22,7 @@ const AUTO_MS = 5000; // odpočet před automatickým souhrnem
 const PREFS = {
   tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, zoom: 100, zoomX: 50, zoomY: 50, mirror: false, swap: false, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
-  outId: '', camId: '', camLabel: '', micId: '', packMusic: true, packAds: true, bets: true, qr: 'auto', tablet: false,
+  outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true, qr: 'auto', tablet: false,
   manual: {}, // ruční zásahy do tabulky a pavouka, viz rules.js
   hitsVersion: 1, cuts: {}, // video na YouTube → { from, len }, když má hrát jen refrén
 };
@@ -48,7 +48,7 @@ class App extends React.Component {
     if (prefs.hitsVersion < HITS_VERSION) Object.assign(prefs, { hitsVersion: HITS_VERSION, cuts: fillCuts(prefs.cuts, media('music').map(t => t.yt)) });
     this.state = {
       ...prefs,
-      oaiKey: keys.oaiKey || '', elKey: keys.elKey || '',
+      micId: store.loadMic(), oaiKey: keys.oaiKey || '', elKey: keys.elKey || '',
       teams: withCodes((saved.teams && saved.teams.length) ? saved.teams : PALETTE.slice(0, 6).map((color, i) => ({ id: 't' + (i + 1), name: 'Tým ' + (i + 1), color }))),
       setup: saved.setup || { homeId: 't1', awayId: 't2', tag: 'Skupina', min: '5' },
       history: boot.matches, clips: boot.clips,
@@ -976,7 +976,7 @@ class App extends React.Component {
       // nastavení
       camOpts: [...(st.camId ? [] : [{ id: '', label: 'Automaticky (GoPro, pokud je připojená)' }]), ...saved, ...st.cams],
       camId: st.camId, onCamPick: (e) => this.setState({ camId: e.target.value }, () => camera.start()), onRefreshCams: () => camera.refresh(),
-      micId: st.micId, micLabel: st.micLabel, micErr: st.micErr, onMicPick: (e) => this.setState({ micId: e.target.value }, () => { this.persist(); camera.pickMic(); }),
+      micId: st.micId, micLabel: st.micLabel, micErr: st.micErr, onMicPick: (e) => this.setState({ micId: e.target.value }, () => { store.saveMic(this.state.micId); camera.pickMic(); }),
       micOpts: [{ id: '', label: 'Zvuk do záznamů: výchozí mikrofon' }, { id: 'off', label: 'Zvuk do záznamů: vypnuto' }, ...(st.micId && st.micId !== 'off' && !st.mics.some(m => m.id === st.micId) ? [{ id: st.micId, label: 'Zvuk do záznamů: uložený mikrofon (nepřipojeno)' }] : []), ...st.mics.map(m => ({ id: m.id, label: 'Zvuk do záznamů: ' + m.label }))],
       commentSec: st.commentSec, onCommentSec: pref('commentSec', Number),
       zoom: st.zoom, zoomX: st.zoomX, zoomY: st.zoomY, onZoom: pref('zoom', Number), onZoomX: pref('zoomX', Number), onZoomY: pref('zoomY', Number), onZoomOff: () => this.put({ zoom: 100, zoomX: 50, zoomY: 50 }),
