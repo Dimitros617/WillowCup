@@ -13,7 +13,7 @@
 Potřebuješ [Node.js](https://nodejs.org) 22.13 nebo novější a Chrome (případně Edge).
 
 1. Dvojklik na `start.bat`. Černé okno nech otevřené.
-2. Klikni na **Spustit kameru** a povol přístup. Příště se kamera spustí sama. GoPro má při prvním spuštění přednost před vestavěnou kamerou. Přiblížení a posun obrazu jsou v záložce **Nastavení**, platí i pro replaye.
+2. Klikni na **Spustit kameru** a povol přístup. Příště se kamera spustí sama. GoPro má při prvním spuštění přednost před vestavěnou kamerou. Přiblížení a posun obrazu jsou v záložce **Nastavení**, platí i pro replaye. Když kamera stojí na druhé straně stolu, zapni tam **Zrcadlit obraz**.
 3. Klikni na **Otevřít TV okno** a povol správu oken. Okno se otevře na televizi. Když ne, přetáhni ho tam.
 4. Klikni jednou do TV okna, přepne se na celou obrazovku.
 
@@ -24,7 +24,7 @@ Při zápase je všechno na jedné obrazovce. Velké tlačítko uprostřed nabí
 | Klávesa | Co dělá | Klávesa | Co dělá |
 |---|---|---|---|
 | Mezerník | spustit / přerušit čas | `V` | souhrn |
-| `A` / `L` | gól domácí / hosté | `N` | další záběr v souhrnu |
+| `A` / `L` | gól týmu vlevo / vpravo | `N` | další záběr v souhrnu |
 | `X` | zajímavý moment (čas běží dál) | `T` | tabulka na TV |
 | `Z` | vrátit poslední zápis | `R` | reklama |
 | `1` `2` `3` | replay 5, 10, 15 s | `M` | hudba |

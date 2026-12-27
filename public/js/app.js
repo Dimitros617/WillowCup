@@ -20,7 +20,7 @@ const AUTO_MS = 5000; // odpočet před automatickým souhrnem
 
 // Nastavení, která se ukládají do databáze, a jejich výchozí hodnoty.
 const PREFS = {
-  tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, zoom: 100, zoomX: 50, zoomY: 50, autoSum: true, ai: false,
+  tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, zoom: 100, zoomX: 50, zoomY: 50, mirror: false, swap: false, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
   outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true, qr: 'auto', tablet: false,
   manual: {}, // ruční zásahy do tabulky a pavouka, viz rules.js
@@ -195,7 +195,7 @@ class App extends React.Component {
     const k = e.code === 'Space' ? ' ' : e.key === 'F1' ? '?' : digit ? digit[1] : e.key.toLowerCase();
     const act = {
       ' ': () => this.mainAction(true),
-      'a': () => this.goal('h'), 'l': () => this.goal('a'),
+      'a': () => this.goal(this.state.swap ? 'a' : 'h'), 'l': () => this.goal(this.state.swap ? 'h' : 'a'), // A je vždy levé tlačítko
       '1': () => this.program.replay(5), '2': () => this.program.replay(10), '3': () => this.program.replay(15),
       's': () => this.program.toggleSlow(), 'n': () => this.program.skipNow(),
       'x': () => this.moment(), 'z': () => this.undo(),
@@ -395,6 +395,7 @@ class App extends React.Component {
       id: 'e' + Date.now() + Math.floor(Math.random() * 1e4), t: Date.now(), clock: this.fmt(m.clock), period: m.period,
       type, label, teamId, teamName: teamId ? this.tName(teamId) : null, sh: m.sh, sa: m.sa, ...extra,
     };
+    if (this.state.mirror) ev.mirror = true; // záběr se obrátí stejně i po pozdějším přesunu kamery
     m.events.push(ev);
     this.camera.saveEvent(ev, m.id);
     this.persist(); this.forceUpdate(); return ev;
@@ -952,6 +953,9 @@ class App extends React.Component {
       camId: st.camId, onCamPick: (e) => this.setState({ camId: e.target.value }, () => camera.start()), onRefreshCams: () => camera.refresh(),
       commentSec: st.commentSec, onCommentSec: pref('commentSec', Number),
       zoom: st.zoom, zoomX: st.zoomX, zoomY: st.zoomY, onZoom: pref('zoom', Number), onZoomX: pref('zoomX', Number), onZoomY: pref('zoomY', Number), onZoomOff: () => this.put({ zoom: 100, zoomX: 50, zoomY: 50 }),
+      mirror: st.mirror, replayMirror: st.replay && st.replay.mode === 'reel' ? !!st.replay.mirror : st.mirror,
+      onMirror: () => this.put({ mirror: !st.mirror, zoomX: 100 - st.zoomX }), // výřez zůstane na stejném místě stolu
+      swap: st.swap, onSwap: () => this.put({ swap: !st.swap }),
       autoSum: st.autoSum, onAutoSum: flip('autoSum'),
       ai: st.ai, aiErr: st.aiErr, aiTest: !!st.aiTest, onAi: () => this.toggleAi(),
       clipInfo: st.clips.length + ' (' + gb(st.clips) + ')', oldClips: oldClips.length,

@@ -281,7 +281,7 @@ export class Program {
       const shown = await this.wipe(run, ev.label.toUpperCase(), `${badge === 'SOUHRN' ? 'záběr' : 'nejlepší góly, záběr'} ${i + 1} z ${plan.length}`, async () => {
         try {
           const b = await blob;
-          await this.set({ card: null, ad: null, intermission: false, replay: { mode: 'reel', slow: false }, scene: null, reel: { badge, n: i + 1, of: plan.length, label: ev.label, when: (plan[i].tag ? plan[i].tag.toUpperCase() + ' · ' : '') + ev.clock, text: texts[i] } });
+          await this.set({ card: null, ad: null, intermission: false, replay: { mode: 'reel', slow: false, mirror: !!ev.mirror }, scene: null, reel: { badge, n: i + 1, of: plan.length, label: ev.label, when: (plan[i].tag ? plan[i].tag.toUpperCase() + ' · ' : '') + ev.clock, text: texts[i] } });
           v = await this.load(b, () => at - pre);
         } catch (e) { v = null; console.warn('Záběr vynechán:', ev.label, e); } // jeden vadný záběr souhrn neukončí
       });
@@ -292,7 +292,7 @@ export class Program {
       const skipped = await this.orSkip((async () => {
         await this.playUntil(run, no, v, at + post);
         if (slow && this.alive(run) && no === this.clipNo) {
-          await this.set({ replay: { mode: 'reel', slow: true } });
+          await this.set({ replay: { mode: 'reel', slow: true, mirror: !!ev.mirror } });
           v.currentTime = Math.max(0, at - 2.5); v.playbackRate = 0.5;
           await this.playUntil(run, no, v, at + 0.5);
         }

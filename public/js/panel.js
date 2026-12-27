@@ -11,7 +11,7 @@ const QUICK = [
   ['injury', 'Zraněný hráč'], ['timeout', 'Oddechový čas'],
 ];
 const KEYS = [
-  ['Mezerník', 'Spustit / přerušit čas'], ['A', 'Gól domácí'], ['L', 'Gól hosté'], ['X', 'Zajímavý moment'], ['Z', 'Vrátit poslední zápis'],
+  ['Mezerník', 'Spustit / přerušit čas'], ['A', 'Gól týmu vlevo'], ['L', 'Gól týmu vpravo'], ['X', 'Zajímavý moment'], ['Z', 'Vrátit poslední zápis'],
   ['1 2 3', 'Replay 5, 10, 15 sekund'], ['S', 'Zpomalit replay'], ['V', 'Souhrn'], ['N', 'Další záběr v souhrnu'], ['Esc', 'Zpět na kameru'],
   ['T', 'Tabulka na TV'], ['B', 'Sázky na TV'], ['P', 'Perličky'], ['R', 'Reklama'], ['M', 'Hudba'], ['?', 'Tato nápověda'],
 ];
@@ -25,18 +25,24 @@ function Goal({ name, color, logo, k, act }) {
   return html`<button class="b gol-b" onClick=${act} style=${{ background: color, color: ink(color) }}><span><${Logo} id=${logo} size=${84} /><small>GÓL</small>${name}</span><kbd>${k}</kbd></button>`;
 }
 
+// Týmy tak, jak je má režie po stranách. Tlačítko Prohodit strany mění jen ovládání, TV ne.
+const strany = (v) => {
+  const h = { side: 'h', name: v.homeName, color: v.homeColor, logo: v.homeLogo, score: v.scoreH, onGoal: v.onGoalH };
+  const a = { side: 'a', name: v.awayName, color: v.awayColor, logo: v.awayLogo, score: v.scoreA, onGoal: v.onGoalA };
+  return v.swap ? [a, h] : [h, a];
+};
+
 // Zápas: všechno na jedné obrazovce bez posouvání, hlavní tlačítka u krajů.
 function Hra({ v, open }) {
-  const s = v.mainStep;
+  const s = v.mainStep, [vlevo, vpravo] = strany(v);
   return html`<div class="hra">
     <div class="sl">
-      <${Goal} name=${v.homeName} color=${v.homeColor} logo=${v.homeLogo} k="A" act=${v.onGoalH} />
+      <${Goal} name=${vlevo.name} color=${vlevo.color} logo=${vlevo.logo} k="A" act=${vlevo.onGoal} />
       <div class="mrizka">
         ${QUICK.map(([t, l]) => html`<${B} key=${t} onClick=${() => v.onQuick(t, l)} title="Zastaví čas a zapíše událost">${l}</>`)}
         <${B} k="P" onClick=${v.onFun} title="Výmluvy, hádky a další, čas běží dál">Perličky</>
         <div class="b puk"><span>Puk mimo vystřelil:</span></div>
-        <${B} onClick=${() => v.onOut('h')} title="Zastaví čas a vyhodnotí sázky">${v.homeName}</>
-        <${B} onClick=${() => v.onOut('a')} title="Zastaví čas a vyhodnotí sázky">${v.awayName}</>
+        ${[vlevo, vpravo].map(t => html`<${B} key=${t.side} onClick=${() => v.onOut(t.side)} title="Zastaví čas a vyhodnotí sázky">${t.name}</>`)}
       </div>
     </div>
 
@@ -44,7 +50,7 @@ function Hra({ v, open }) {
       ${v.remote ? html`<p class="na-tv">${v.phase}${v.statusChip ? ', ' + v.statusChip.toLowerCase() : ''}<b>Na TV: ${(v.onAir || 'kamera').toLowerCase()}</b></p>` : html`<div class="nahled-obal"><div class="nahled"><${Stage} v=${v} main=${!v.tvOn} /></div></div>`}
       <div class="cas">
         <${B} onClick=${v.onMinus10} title="Ubere 10 sekund">−10 s</>
-        <div class="hodiny"><b>${v.scoreH}</b><time>${v.clockDisplay}</time><b>${v.scoreA}</b></div>
+        <div class="hodiny"><b>${vlevo.score}</b><time>${v.clockDisplay}</time><b>${vpravo.score}</b></div>
         <${B} onClick=${v.onPlus10} title="Přidá 10 sekund">+10 s</>
       </div>
       ${v.soOn ? html`<div class="rada velka">
@@ -66,7 +72,7 @@ function Hra({ v, open }) {
     </div>
 
     <div class="sl">
-      <${Goal} name=${v.awayName} color=${v.awayColor} logo=${v.awayLogo} k="L" act=${v.onGoalA} />
+      <${Goal} name=${vpravo.name} color=${vpravo.color} logo=${vpravo.logo} k="L" act=${vpravo.onGoal} />
       <div class="mrizka">
         <div class="trojice">
           ${[5, 10, 15].map((n, i) => html`<${B} key=${n} cls="fialova" k=${i + 1} disabled=${!v.canReplay} onClick=${() => v.onReplay(n)} title="Opakovaný záběr">${n} s</>`)}
@@ -77,6 +83,7 @@ function Hra({ v, open }) {
         <${B} k="R" onClick=${v.onAd}>Reklama</>
         <${B} k="M" cls=${v.nowPlaying ? 'on' : ''} disabled=${!v.hasMusic} onClick=${v.onMusicQuick}>${v.nowPlaying ? 'Ztišit' : 'Hudba'}</>
         <${B} onClick=${() => open({ kind: 'live', id: v.liveFix.id })} title="Opraví skóre, čas, týmy nebo fázi">Opravit zápas</>
+        <${B} cls=${v.swap ? 'on' : ''} onClick=${v.onSwap} title="Přehodí tlačítka týmů vlevo a vpravo, na TV se nic nezmění"><${Ikona} id=prohodit />Prohodit strany</>
         ${v.canSO ? html`<${B} onClick=${v.onSO}>Rozhodnout nájezdy</>` : null}
         ${v.canEnd ? html`<${B} onClick=${v.onEnd}>${v.endLabel}</>` : null}
         <${B} cls="nebezpeci" onClick=${v.onCancelMatch}>${v.cancelLabel}</>
@@ -324,6 +331,7 @@ function Kamera({ v }) {
       <${B} onClick=${v.onRefreshCams}>Obnovit seznam</>
     </div>
     ${v.stream && !v.remote ? html`<div class="zoom-nahled"><${LiveVideo} stream=${v.stream} style=${css('display:block;width:100%;height:100%;object-fit:cover;' + zoomCss(v))} /></div>` : null}
+    <${B} cls=${v.mirror ? 'on' : ''} onClick=${v.onMirror} title="Když kamera stojí na druhé straně stolu"><${Ikona} id=prohodit />Zrcadlit obraz: ${v.mirror ? 'zapnuto' : 'vypnuto'}</>
     ${posuv(`Přiblížení ${(v.zoom / 100).toFixed(2).replace('.', ',')}×`, v.zoom, v.onZoom, 100, 300)}
     ${posuv('Doleva / doprava', v.zoomX, v.onZoomX, 0, 100, v.zoom <= 100)}
     ${posuv('Nahoru / dolů', v.zoomY, v.onZoomY, 0, 100, v.zoom <= 100)}
@@ -599,8 +607,7 @@ function Perlicky({ v }) {
   return html`<div class="napoveda" onClick=${v.onFun}><div class="perlicky" ref=${useFokus()} tabIndex="-1" role="dialog" aria-label="Perličky" onClick=${(e) => e.stopPropagation()}>
     <p>Komu se to stalo? Zápis vyhodnotí sázky, čas běží dál. Omyl vrátíš tlačítkem pod časomírou${v.remote ? '' : ' nebo klávesou Z'}.</p>
     ${FUN.map(f => html`<div key=${f.type}><span><${Ikona} id=${f.icon} />${f.name}</span>
-      <${B} style=${{ borderColor: v.homeColor }} onClick=${() => v.onFunPick(f, 'h')}>${v.homeName}</>
-      <${B} style=${{ borderColor: v.awayColor }} onClick=${() => v.onFunPick(f, 'a')}>${v.awayName}</></div>`)}
+      ${strany(v).map(t => html`<${B} key=${t.side} style=${{ borderColor: t.color }} onClick=${() => v.onFunPick(f, t.side)}>${t.name}</>`)}</div>`)}
     <${B} k="Esc" onClick=${v.onFun}>Zavřít</>
   </div></div>`;
 }

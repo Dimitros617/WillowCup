@@ -30,6 +30,7 @@ const TVARY = {
   prehrat: 'M7 4l13 8-13 8z',
   nahoru: 'M6 15l6-6 6 6',
   dolu: 'M6 9l6 6 6-6',
+  prohodit: 'M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4',
   zamek: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2',
   kalendar: 'M4 6h16v14H4zM4 10.5h16M8.5 3v4M15.5 3v4',
   zpet: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
