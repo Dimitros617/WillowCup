@@ -1,12 +1,15 @@
 // Záznam kamery v krátkých překrývajících se úsecích.
 // WebM z MediaRecorderu nemá index, takže hledání v dlouhém souboru trvá čím dál
-// déle. Úseky mají 40 s a nový začíná každých 20 s: libovolných 20 s po sobě
-// je tak vždy celých v jednom z nich.
+// déle. Úseky mají 50 s a nový začíná každých 25 s: libovolných 25 s po sobě
+// je tak vždy celých v jednom z nich. Musí se do nich vejít celý záběr události.
 
-export const SEG_MS = 40000;
-export const STEP_MS = 20000;
+export const SEG_MS = 50000;
+export const STEP_MS = 25000;
+export const BEFORE_MS = 9000; // kolik se z hry před stiskem tlačítka uloží
+export const AFTER_MS = 10000; // jak dlouho se po stisku ještě natáčí, ať je vidět i oslava
 const KEEP_MS = 60000;
-const MIMES = ['video/webm;codecs=h264', 'video/webm;codecs=vp8', 'video/webm'];
+// Se zvukem musí být v typu i zvukový kodek, jinak ho prohlížeč může odmítnout.
+export const mimes = (sound) => [...['h264', 'vp8'].map(c => 'video/webm;codecs=' + c + (sound ? ',opus' : '')), 'video/webm'];
 
 // Úsek, který nejlépe pokrývá <from, to>; při shodě ten novější (kratší k prohledání).
 export function pickSegment(segs, from, to, now) {
@@ -36,7 +39,7 @@ export class SegmentRecorder {
     this.stop();
     if (!window.MediaRecorder) return;
     this.stream = stream;
-    this.mime = MIMES.find(m => MediaRecorder.isTypeSupported(m)) || '';
+    this.mime = mimes(stream.getAudioTracks().length > 0).find(m => MediaRecorder.isTypeSupported(m)) || '';
     this.rotate();
     this.timer = setInterval(() => this.rotate(), STEP_MS);
   }
@@ -59,7 +62,7 @@ export class SegmentRecorder {
     this.segs.forEach(s => { if (now - s.startedAt >= SEG_MS - 1000) this.finish(s); });
     this.segs = pruneSegments(this.segs, this.getMarks(), now);
     try {
-      const opts = { videoBitsPerSecond: 6e6 };
+      const opts = { videoBitsPerSecond: 6e6, audioBitsPerSecond: 128000 };
       if (this.mime) opts.mimeType = this.mime;
       const rec = new MediaRecorder(this.stream, opts);
       const seg = { rec, startedAt: now, endedAt: null, chunks: [] };

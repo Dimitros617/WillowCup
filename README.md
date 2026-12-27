@@ -13,7 +13,7 @@
 Potřebuješ [Node.js](https://nodejs.org) 22.13 nebo novější a Chrome (případně Edge).
 
 1. Dvojklik na `start.bat`. Černé okno nech otevřené.
-2. Klikni na **Spustit kameru** a povol přístup. Příště se kamera spustí sama. GoPro má při prvním spuštění přednost před vestavěnou kamerou. Přiblížení a posun obrazu jsou v záložce **Nastavení**, platí i pro replaye. Když kamera stojí na druhé straně stolu, zapni tam **Zrcadlit obraz**.
+2. Klikni na **Spustit kameru** a povol přístup. Příště se kamera spustí sama. GoPro má při prvním spuštění přednost před vestavěnou kamerou. Přiblížení a posun obrazu jsou v záložce **Nastavení**, platí i pro replaye. Když kamera stojí na druhé straně stolu, zapni tam **Zrcadlit obraz**. Záběr každé události končí až 10 s po stisku tlačítka, takže je v něm i oslava. Ukládá se i zvuk z místnosti: při prvním spuštění povol mikrofon, vybereš nebo vypneš ho tamtéž. Na TV zvuk ze záznamů nehraje, je jen v uložených souborech.
 3. Klikni na **Otevřít TV okno** a povol správu oken. Okno se otevře na televizi. Když ne, přetáhni ho tam.
 4. Klikni jednou do TV okna, přepne se na celou obrazovku.
 

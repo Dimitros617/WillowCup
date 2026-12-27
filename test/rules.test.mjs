@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fmtClock, standings, playerStats, soWinner } from '../public/js/rules.js';
-import { pickSegment, pruneSegments, SEG_MS, STEP_MS } from '../public/js/recorder.js';
+import { pickSegment, pruneSegments, mimes, SEG_MS, STEP_MS, BEFORE_MS, AFTER_MS } from '../public/js/recorder.js';
 
 const teams = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
 
@@ -42,6 +42,21 @@ test('15s replay je kdykoli celý v jednom úseku', () => {
     const p = pickSegment(segs, now - 15000, now, now);
     assert.ok(p.startedAt <= now - 15000 && !p.endedAt, 'now=' + now);
   }
+});
+
+test('celý záběr i s oslavou se vejde do jednoho úseku', () => {
+  assert.equal(AFTER_MS, 10000);
+  for (let t = 60000; t < 60000 + STEP_MS; t += 500) {
+    const now = t + AFTER_MS, segs = [];
+    for (let s = 0; s <= now; s += STEP_MS) segs.push(seg(s, s + SEG_MS <= now ? s + SEG_MS : null));
+    const p = pickSegment(segs, t - BEFORE_MS, now, now);
+    assert.ok(p.startedAt <= t - BEFORE_MS && (p.endedAt || now) >= now, 't=' + t);
+  }
+});
+
+test('typ záznamu obsahuje zvukový kodek jen se zvukem', () => {
+  assert.deepEqual(mimes(true), ['video/webm;codecs=h264,opus', 'video/webm;codecs=vp8,opus', 'video/webm']);
+  assert.ok(!mimes(false).join().includes('opus'));
 });
 
 test('úklid nechá poslední minutu, běžící úsek a úseky s událostí', () => {

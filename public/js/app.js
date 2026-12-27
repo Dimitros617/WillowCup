@@ -22,7 +22,7 @@ const AUTO_MS = 5000; // odpočet před automatickým souhrnem
 const PREFS = {
   tts: false, siren: true, autoDJ: false, musicVol: 0.7, persona: 'Mix', commentSec: 30, zoom: 100, zoomX: 50, zoomY: 50, mirror: false, swap: false, autoSum: true, ai: false,
   voiceName: '', ttsRate: 1.05, ttsPitch: 1, ttsEngine: 'browser', oaiVoice: 'ash', elVoiceId: '',
-  outId: '', camId: '', camLabel: '', packMusic: true, packAds: true, bets: true, qr: 'auto', tablet: false,
+  outId: '', camId: '', camLabel: '', micId: '', packMusic: true, packAds: true, bets: true, qr: 'auto', tablet: false,
   manual: {}, // ruční zásahy do tabulky a pavouka, viz rules.js
   hitsVersion: 1, cuts: {}, // video na YouTube → { from, len }, když má hrát jen refrén
 };
@@ -55,7 +55,7 @@ class App extends React.Component {
       match, so: live.so || null, postMatch: live.postMatch || null, lastGoal: live.lastGoal || null,
       tab: 'zapas', help: false, fun: false, edit: null, armed: null, toast: match ? 'Pokračujeme v rozehraném zápase' : null, notice: null, saveErr: null, aiErr: null, ttsErr: null,
       tvDoc: null, tvRoot: null,
-      stream: null, camErr: null, cams: [], outs: [], outErr: null,
+      stream: null, camErr: null, cams: [], mics: [], micLabel: '', micErr: null, outs: [], outErr: null,
       commentary: { text: 'Vítejte u živého přenosu turnaje ChristmasCup!' }, goalFlash: null,
       // co běží na TV, viz program.js
       replay: null, reel: null, ad: null, card: null, scene: null, intermission: false, wipe: null, wipeText: null, countdown: null,
@@ -976,6 +976,8 @@ class App extends React.Component {
       // nastavení
       camOpts: [...(st.camId ? [] : [{ id: '', label: 'Automaticky (GoPro, pokud je připojená)' }]), ...saved, ...st.cams],
       camId: st.camId, onCamPick: (e) => this.setState({ camId: e.target.value }, () => camera.start()), onRefreshCams: () => camera.refresh(),
+      micId: st.micId, micLabel: st.micLabel, micErr: st.micErr, onMicPick: (e) => this.setState({ micId: e.target.value }, () => { this.persist(); camera.pickMic(); }),
+      micOpts: [{ id: '', label: 'Zvuk do záznamů: výchozí mikrofon' }, { id: 'off', label: 'Zvuk do záznamů: vypnuto' }, ...(st.micId && st.micId !== 'off' && !st.mics.some(m => m.id === st.micId) ? [{ id: st.micId, label: 'Zvuk do záznamů: uložený mikrofon (nepřipojeno)' }] : []), ...st.mics.map(m => ({ id: m.id, label: 'Zvuk do záznamů: ' + m.label }))],
       commentSec: st.commentSec, onCommentSec: pref('commentSec', Number),
       zoom: st.zoom, zoomX: st.zoomX, zoomY: st.zoomY, onZoom: pref('zoom', Number), onZoomX: pref('zoomX', Number), onZoomY: pref('zoomY', Number), onZoomOff: () => this.put({ zoom: 100, zoomX: 50, zoomY: 50 }),
       mirror: st.mirror, replayMirror: st.replay && st.replay.mode === 'reel' ? !!st.replay.mirror : st.mirror,
