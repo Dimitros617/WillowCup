@@ -76,7 +76,7 @@ function Pavouk({ games, onOpen }) {
 function Rozpis({ rows, onOpen }) {
   const t = (x, hint) => html`<span class=${x ? '' : 'nevi'}><${Znak} t=${x || { color: '#B9C9D6' }} />${x ? x.name : hint}</span>`;
   return html`<ol class="rozpis">${rows.map(g => html`<li key=${g.n} class=${g.live ? 'hraje' : g.next ? 'dalsi' : g.id ? 'hotovo' : ''}><button disabled=${!g.id} onClick=${() => onOpen(g.id)}>
-    <b>${g.n}.</b><div>${g.live || g.next || g.tag !== 'Skupina' ? html`<small>${[g.tag !== 'Skupina' && g.tag, g.live ? 'Hraje se' : g.next && 'Další na řadě'].filter(Boolean).join(', ')}</small>` : null}${t(g.home, g.homeHint)}${t(g.away, g.awayHint)}</div>${g.id ? html`<strong>${g.sh}<br />${g.sa}</strong>` : null}</button></li>`)}</ol>`;
+    <b>${g.n}.</b><div>${g.live || g.next || g.group || g.tag !== 'Skupina' ? html`<small>${[g.group ? 'Skupina ' + g.group : g.tag !== 'Skupina' && g.tag, g.live ? 'Hraje se' : g.next && 'Další na řadě'].filter(Boolean).join(', ')}</small>` : null}${t(g.home, g.homeHint)}${t(g.away, g.awayHint)}</div>${g.id ? html`<strong>${g.sh}<br />${g.sa}</strong>` : null}</button></li>`)}</ol>`;
 }
 
 export function Turnaj({ api }) {
@@ -91,7 +91,7 @@ export function Turnaj({ api }) {
   return html`<div>
     <div class="druhy ctyri">${[['rozpis', 'Rozpis'], ['tabulka', 'Tabulka'], ['pavouk', 'Pavouk'], ['vysledky', 'Výsledky']].map(([id, label]) => html`<button key=${id} class=${id === part ? 'on' : ''} aria-pressed=${id === part} onClick=${() => { setPart(id); scrollTo(0, 0); }}>${label}</button>`)}</div>
     ${part === 'rozpis' ? cup.program.length ? html`<${Rozpis} rows=${cup.program} onOpen=${show} />` : html`<${Prazdno} icon="kalendar" title="Rozpis ještě není" text="Ukáže se, jakmile budou v turnaji aspoň dva týmy." />`
-      : part === 'tabulka' ? !cup.table.length ? html`<${Prazdno} icon="naskok" title="Tabulka je prázdná" text="Ukáže se, jakmile režie přidá týmy." />` : html`<${Tabulka} rows=${cup.table} /><p>Výhra je za 2 body, remíza za 1. Počítají se jen zápasy ve skupině.${cup.byHand ? ' Tabulku upravila režie.' : ''}</p>`
+      : part === 'tabulka' ? !cup.tables[0].rows.length ? html`<${Prazdno} icon="naskok" title="Tabulka je prázdná" text="Ukáže se, jakmile režie přidá týmy." />` : html`${cup.tables.map(t => html`<${React.Fragment} key=${t.name || ''}>${t.name ? html`<h2 class="nadpis">Skupina ${t.name}</h2>` : null}<${Tabulka} rows=${t.rows} /></>`)}<p>Výhra je za 2 body, remíza za 1. Počítají se jen zápasy ve skupině.${cup.tables.length > 1 ? ' Do semifinále postupují první dva z každé.' : ''}${cup.byHand ? ' Tabulku upravila režie.' : ''}</p>`
       : part === 'pavouk' ? html`<${Pavouk} games=${cup.bracket} onOpen=${show} /><p>Ťukni na odehraný zápas a uvidíš jeho průběh.</p>`
       : cup.matches.length ? cup.matches.map(m => html`<button class="zapas" key=${m.id} onClick=${() => show(m.id)}><small>${m.tag}, ${day(m.date)}${m.so ? ', po nájezdech' : ''}</small><${Vysledek} m=${m} /></button>`)
       : html`<${Prazdno} icon="vlajka" title="Zatím se nic neodehrálo" text="První výsledek se tu objeví po konci zápasu." />`}

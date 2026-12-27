@@ -2,7 +2,7 @@
 import { planSummary, bestGoals, clipText, frameTexts } from './summary.js';
 import { aiSummary } from './commentary.js';
 import * as store from './store.js';
-import { podium } from './rules.js';
+import { podium, draw } from './rules.js';
 import { TRACKS } from './music.js';
 
 export const WIPE_MS = 420; // musí odpovídat délce animace v style.css
@@ -131,6 +131,26 @@ export class Program {
   bets() {
     if (this.app.state.scene?.kind === 'bets') { this.live(); return; }
     this.wipe(this.start(), 'SÁZKY', 'aktuální kurzy', async () => { await this.clear(); await this.set({ scene: { kind: 'bets' } }); });
+  }
+
+  // ---------- losování skupin ----------
+  // Týmy se odhalují jeden po druhém, střídavě do A a B. Skupiny platí i po přerušení losu.
+  async draw() {
+    const { app } = this, { sound } = app;
+    if (app.state.match) { app.toast('Losovat jde jen mezi zápasy'); return; }
+    const list = draw(app.state.teams), teams = list.map(({ id, group }) => ({ id, group, name: app.tName(id), color: app.tColor(id), logo: app.tLogo(id) }));
+    const run = this.start(), show = (shown) => this.set({ scene: { kind: 'draw', teams, shown } });
+    sound.stopMusic(); this.party = true;
+    const intro = 'Dámy a pánové, losujeme skupiny turnaje ChristmasCup!', lines = teams.map(t => `${t.name}, skupina ${t.group}!`);
+    [intro, ...lines].forEach(t => sound.prepare(t));
+    if (!await this.wipe(run, 'LOSOVÁNÍ SKUPIN', 'turnaj ChristmasCup', async () => { await this.clear(); await show(0); })) return;
+    await this.orSkip(Promise.all([sound.speak(intro), sleep(2500)]));
+    for (let shown = 1; shown <= teams.length && this.alive(run); shown++) {
+      await show(shown);
+      if (shown === teams.length) { app.setGroups(list); sound.fanfare(); await this.orSkip(sleep(1800)); }
+      if (this.alive(run)) await this.orSkip(Promise.all([sound.speak(lines[shown - 1]), sleep(2600)]));
+      if (!this.alive(run) && shown < teams.length) app.setGroups(list);
+    }
   }
 
   // ---------- slavnostní vyhlášení ----------

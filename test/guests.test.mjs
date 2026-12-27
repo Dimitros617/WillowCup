@@ -50,7 +50,7 @@ test('host se přihlásí, vsadí, zkrachuje a půjčí si; do režie se nedosta
 
     put(live({ sh: 1, events: [{ id: 'e1', t: 5, type: 'goal', side: 'h', label: 'Gól', clock: '04:10', period: 1, sh: 1, sa: 0, tajne: 'x' }] }));
     const cup = (await call('GET', '/api/cup')).json;
-    assert.deepEqual([cup.detail.live, cup.detail.home.name, cup.table.length, cup.matches.length, cup.bracket.length], [true, 'Vlci', 2, 0, 4]);
+    assert.deepEqual([cup.detail.live, cup.detail.home.name, cup.tables[0].rows.length, cup.matches.length, cup.bracket.length], [true, 'Vlci', 2, 0, 4]);
     assert.deepEqual(cup.detail.events, [{ id: 'e1', type: 'goal', label: 'Gól', clock: '04:10', period: 1, side: 'h', sh: 1, sa: 0 }]);
     assert.equal((await call('GET', '/api/cup?match=nic')).json.detail, null);
     assert.deepEqual(cup.program.map(g => [g.n, g.tag, g.live, g.homeHint || null]), [[1, 'Skupina', true, null], [2, 'Finále', false, '1. ze skupiny']]);

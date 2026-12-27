@@ -52,6 +52,8 @@ Loga se stáhnou do složky `data`, na přenos pak internet není potřeba. V re
 
 Zadej týmy v záložce **Turnaj** a celý program je hotový: každý s každým, pak semifinále (1. se 4., 2. s 3.), zápas o 3. místo a finále. U dvou a tří týmů jde skupina rovnou do finále. Pořadí se skládá tak, aby tým pokud možno nehrál dvakrát po sobě.
 
+Od šesti týmů jde v **Turnaj** přepnout na **Dvě skupiny**. U obou možností je vidět počet zápasů a odhad času, pod nimi kdy turnaj asi skončí. Odhad se řídí tím, jak rychle se zápasy opravdu střídají. **Vylosovat skupiny na TV** odhalí týmy jeden po druhém, tým jde i přesunout ručně. Hraje se jen uvnitř skupin, postupují první dva: vítěz A s druhým z B a vítěz B s druhým z A. Tým přidaný po losu přibude do menší skupiny. Losuj před prvním zápasem, po něm se změna přepočítá do tabulek a zápasy mezi skupinami se přestanou počítat.
+
 Další zápas je v záložce **Zápas** vždycky předvyplněný, stačí **Zahájit zápas**. Když někdo chybí, vyber v rozpisu jiný zápas přes **Hrát teď** a zbytek se přeskládá sám. Rozpis vidí i hosté na mobilu v **Turnaj**, další zápas je i pod tabulkou na TV. První zápas play-off skupinu uzavře, i kdyby v ní něco chybělo.
 
 ## Ruční opravy

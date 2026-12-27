@@ -6,7 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { randomUUID, createHash } from 'node:crypto';
 import * as rules from './bets.mjs';
 import { pickOf } from './public/js/fun.js';
-import { standings, bracket, schedule } from './public/js/rules.js';
+import { tables, bracket, schedule } from './public/js/rules.js';
 import { CATALOG, MAX } from './public/js/teams.js';
 import { songGroups } from './public/js/hity.js';
 import { TRACKS } from './public/js/music.js';
@@ -116,8 +116,8 @@ export function createGuests(store) {
     const m = id ? d.matches.get(id) : d.m || history.findLast(h => !h.manual) || history.at(-1);
     return {
       byHand: !!(d.manual.order || Object.keys(d.manual.fix || {}).length),
-      table: standings([...d.teams.values()], history, d.manual).map(({ id, logo, ...r }) => r),
-      program: d.plan.program.map(({ match, homeId, awayId, tag, n, live, homeHint, awayHint }) => ({ n, tag, id: match?.id, sh: match?.sh, sa: match?.sa, live: !!live, homeHint, awayHint, home: match ? side(match, 'home') : homeId && team(d, homeId), away: match ? side(match, 'away') : awayId && team(d, awayId), next: !match && !!d.next && d.next.tag === tag && d.next.homeId === homeId && d.next.awayId === awayId })),
+      tables: tables([...d.teams.values()], history, d.manual).map(t => ({ name: t.name, rows: t.rows.map(({ id, logo, ...r }) => r) })),
+      program: d.plan.program.map(({ match, homeId, awayId, tag, n, live, group, homeHint, awayHint }) => ({ n, tag, group, id: match?.id, sh: match?.sh, sa: match?.sa, live: !!live, homeHint, awayHint, home: match ? side(match, 'home') : homeId && team(d, homeId), away: match ? side(match, 'away') : awayId && team(d, awayId), next: !match && !!d.next && d.next.tag === tag && d.next.homeId === homeId && d.next.awayId === awayId })),
       bracket: bracket(history, d.m, d.plan.slots).map(({ match, homeId, awayId, ...g }) => ({ ...g, id: match?.id, sh: match?.sh, sa: match?.sa, home: match ? side(match, 'home') : homeId && team(d, homeId), away: match ? side(match, 'away') : awayId && team(d, awayId) })),
       matches: [...history].reverse().map(brief),
       detail: m ? { ...brief(m), events: (m.events || []).map(e => ({ id: e.id, type: e.type, label: String(e.label || ''), clock: e.clock, period: e.period, side: e.side || null, sh: e.sh, sa: e.sa })) } : null,

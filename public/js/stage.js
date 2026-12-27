@@ -84,19 +84,28 @@ function Spot({ ad: { spot, step } }) {
 }
 
 // Tabulka přes celou TV. Řádky vyplní výšku, písmo se řídí počtem týmů. Vedle QR kódu nechá místo.
+// Dvě skupiny stojí vedle sebe jen s tím hlavním, postupující jsou zvýraznění.
+function Skupiny({ v }) {
+  const most = Math.max(...v.tables.map(t => t.rows.length)), row = Math.min(96, Math.floor(540 / most)), f = Math.min(44, Math.round(row * 0.52));
+  const cols = { gridTemplateColumns: `${f}px minmax(0,1fr) ${Math.round(f * 1.3)}px ${Math.round(f * 2.7)}px ${Math.round(f * 1.5)}px` };
+  return html`<div class="tv-skupiny">${v.tables.map(t => html`<section key=${t.name}><h2>SKUPINA ${t.name}</h2><div class="tv-radky">
+    <div class="hlava" style=${cols}><i>#</i><span>TÝM</span><i>Z</i><i>SKÓRE</i><i>B</i></div>
+    ${t.rows.map((s, i) => html`<div key=${s.id} class=${i < 2 ? 'postup' : ''} style=${{ ...cols, height: row, fontSize: f }}><i>${s.pos}</i><span><${Logo} id=${s.logo} color=${s.color} size=${Math.round(row * 0.7)} /><em>${s.name}</em></span><i>${s.z}</i><i>${s.sk}</i><b>${s.b}</b></div>`)}
+  </div></section>`)}</div>`;
+}
 function Tabulka({ v }) {
-  const row = Math.min(92, Math.floor(585 / Math.max(1, v.standRows.length))), f = Math.min(46, Math.round(row * 0.6));
+  const two = v.tables.length > 1, row = Math.min(92, Math.floor(585 / Math.max(1, v.standRows.length))), f = Math.min(46, Math.round(row * 0.6));
   const cols = { gridTemplateColumns: [1.5, 0, 1.7, 1.7, 1.7, 1.7, 3.6, 1.9].map(x => x ? Math.round(x * Math.max(f, 26)) + 'px' : 'minmax(0,1fr)').join(' ') };
   return html`<div class="tv-tabulka" style=${{ paddingRight: v.qrCorner ? 272 : 50 }}>
-    <h1><b>CC</b>PRŮBĚŽNÁ TABULKA</h1>
-    <div class="tv-radky">
+    <h1><b>CC</b>${two ? 'TABULKY SKUPIN' : 'PRŮBĚŽNÁ TABULKA'}</h1>
+    ${two ? html`<${Skupiny} v=${v} />` : html`<div class="tv-radky">
       <div class="hlava" style=${cols}><i>#</i><span>TÝM</span><i>Z</i><i>V</i><i>R</i><i>P</i><i>SKÓRE</i><i>B</i></div>
       ${v.standRows.map(s => html`<div key=${s.id} style=${{ ...cols, height: row, fontSize: f }}>
         <i>${s.pos}</i><span><${Logo} id=${s.logo} color=${s.color} size=${Math.round(row * 0.78)} /><em>${s.name}</em></span>
         <i>${s.z}</i><i>${s.v}</i><i>${s.r}</i><i>${s.p}</i><i>${s.sk}</i><b>${s.b}</b>
       </div>`)}
-    </div>
-    ${v.nextLine ? html`<p class="dalsi">Další${v.nextTag === 'Skupina' ? '' : ', ' + v.nextTag.toLowerCase()}: <b>${v.nextLine}</b></p>` : null}
+    </div>`}
+    ${v.nextLine ? html`<p class="dalsi">Další${v.nextTag === 'Skupina' ? '' : ', ' + v.nextTag[0].toLowerCase() + v.nextTag.slice(1)}: <b>${v.nextLine}</b></p>` : null}
     ${v.lastResultLine ? html`<p>${v.lastResultLine}</p>` : null}
   </div>`;
 }

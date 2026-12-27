@@ -83,6 +83,20 @@ function Stupne({ places, shown }) {
   </div>`;
 }
 
+// Losování: nahoře se točí jména, vylosovaný tým dosedne do své skupiny.
+function Los({ teams, shown }) {
+  const left = teams.slice(shown), [spin, setSpin] = React.useState(0);
+  React.useEffect(() => { if (left.length < 2) return; const t = setInterval(() => setSpin(x => x + 1), 110); return () => clearInterval(t); }, [left.length]);
+  const now = left[spin % (left.length || 1)], most = Math.ceil(teams.length / 2), row = Math.min(104, Math.floor(540 / most));
+  return html`<div class="sc sc-los">
+    <h1>LOSOVÁNÍ SKUPIN</h1>
+    <div class="los-buben">${now ? html`<${Logo} id=${now.logo} color=${now.color} size=${84} /><b>${now.name}</b>` : html`<b>Skupiny jsou rozlosované</b>`}</div>
+    <div class="los-skupiny">${['A', 'B'].map(g => html`<div key=${g}><h2>SKUPINA ${g}</h2>${teams.map((t, i) => t.group === g ? html`<div key=${t.id} class=${'los-tym' + (i < shown ? ' on' : '') + (i === shown - 1 ? ' novy' : '')} style=${{ height: row, fontSize: Math.round(row * 0.5), borderLeftColor: i < shown ? t.color : '#23364E' }}>
+      ${i < shown ? html`<div><${Logo} id=${t.logo} color=${t.color} size=${Math.round(row * 0.74)} /><span>${t.name}</span></div>` : null}</div>` : null)}</div>`)}</div>
+    ${shown === teams.length ? html`<${Konfety} />` : null}
+  </div>`;
+}
+
 function Kral({ table }) {
   const rows = table.slice(0, 10), king = rows[0];
   return html`<div class="sc sc-kral">
@@ -99,6 +113,7 @@ function Kral({ table }) {
 
 export function Scene({ s, guests }) {
   if (s.kind === 'bets') return html`<${Sazky} g=${guests} />`;
+  if (s.kind === 'draw') return html`<${Los} ...${s} />`;
   if (s.kind === 'podium') return html`<${Stupne} ...${s} />`;
   return html`<${Kral} table=${s.table} />`;
 }

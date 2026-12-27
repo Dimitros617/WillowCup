@@ -42,8 +42,8 @@ export function OpravaTabulky({ v, onClose }) {
     </div>
     <div class="oprava-tab"><table><thead><tr><th></th><th>Tým</th>${COLS.map(([k, s]) => html`<th key=${k}>${s}</th>`)}</tr></thead>
       <tbody>${rows.map((r, i) => html`<tr key=${r.id}>
-        <td class="posun"><${Tl} disabled=${!i} onClick=${() => move(i, -1)} aria-label=${r.name + ' výš'}><${Ikona} id="nahoru" /></><${Tl} disabled=${i === rows.length - 1} onClick=${() => move(i, 1)} aria-label=${r.name + ' níž'}><${Ikona} id="dolu" /></></td>
-        <th scope="row"><span><b>${i + 1}.</b><${Logo} id=${r.logo} color=${r.color} size=${28} />${r.name}</span></th>
+        <td class="posun"><${Tl} disabled=${!i || rows[i - 1].group !== r.group} onClick=${() => move(i, -1)} aria-label=${r.name + ' výš'}><${Ikona} id="nahoru" /></><${Tl} disabled=${i === rows.length - 1 || rows[i + 1].group !== r.group} onClick=${() => move(i, 1)} aria-label=${r.name + ' níž'}><${Ikona} id="dolu" /></></td>
+        <th scope="row"><span><b>${r.group ? r.group + (rows.slice(0, i).filter(x => x.group === r.group).length + 1) : i + 1 + '.'}</b><${Logo} id=${r.logo} color=${r.color} size=${28} />${r.name}</span></th>
         ${COLS.map(([k, , l]) => html`<td key=${k}><input type="number" inputmode="numeric" value=${r[k]} class=${Number(r[k]) !== start.find(s => s.id === r.id)[k] ? 'zmena' : ''} onFocus=${(e) => e.target.select()} onChange=${(e) => set(r.id, k, e.target.value)} aria-label=${l + ', ' + r.name} /></td>`)}
       </tr>`)}</tbody></table></div>
     <p>${byHand ? 'Pořadí zůstane, jak ho tu složíš, ani další zápasy ho nezmění.' : 'Po uložení se týmy seřadí podle bodů, pak podle skóre.'} Další odehrané zápasy se k upraveným číslům přičtou.</p>

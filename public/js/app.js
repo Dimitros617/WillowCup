@@ -690,11 +690,33 @@ class App extends React.Component {
     const slots = this.state.manual.slots || {};
     this.setManual({ slots: { ...slots, [tag]: { ...slots[tag], [side]: id || null } } });
   }
-  // První hraje se čtvrtým a druhý s třetím.
+  // Z jedné skupiny první se čtvrtým a druhý s třetím, ze dvou vítěz jedné s druhým z té druhé.
   seed() {
-    const [a, b, c, d] = this.standings().map(t => t.id); if (!d) return;
-    this.setManual({ slots: { ...this.state.manual.slots, 'Semifinále 1': { homeId: a, awayId: d }, 'Semifinále 2': { homeId: b, awayId: c } } });
+    const [a, b, c, d] = rules.semifinalists(this.state.teams, this.state.history, this.state.manual); if (![a, b, c, d].every(Boolean)) return;
+    this.setManual({ slots: { ...this.state.manual.slots, 'Semifinále 1': { homeId: a, awayId: b }, 'Semifinále 2': { homeId: c, awayId: d } } });
     this.toast('Semifinále nasazené podle tabulky');
+  }
+  // ---------- skupiny ----------
+  tagName(g) { const x = rules.groupOf(rules.split(this.state.teams, this.state.manual), g); return x ? 'Skupina ' + x : g.tag; }
+  // list: [{ id, group }], null vrátí každý s každým.
+  setGroups(list) { this.setManual({ groups: list ? Object.fromEntries(list.map(x => [x.id, x.group])) : null }); }
+  groupVals(plan) {
+    const st = this.state, { teams, history, match } = st, parts = rules.split(teams, st.manual), on = parts.length > 1, n = teams.length;
+    const pace = rules.matchPace(history, st.setup.min), half = Math.ceil(n / 2);
+    const about = (games) => { const t = Math.round(games * pace / 300000) * 5, h = Math.floor(t / 60), min = t % 60; return `${games} ${games === 1 ? 'zápas' : games < 5 ? 'zápasy' : 'zápasů'}, asi ${[h && h + ' h', (min || !h) && min + ' min'].filter(Boolean).join(' ')}`; };
+    const left = plan.games.length + (match ? 1 : 0), end = new Date(Math.round((Date.now() + left * pace) / 300000) * 300000);
+    // Jakmile se hraje skupina, změna přehází tabulku, proto se potvrzuje.
+    const played = [...history, match].some(g => g && g.tag === 'Skupina');
+    const safe = (key, label, act) => ({ label: st.armed === key ? 'Opravdu? Už se hrálo' : label, act: () => played ? this.confirm(key, act) : act() });
+    const list = parts.flatMap((ids, i) => ids.map(id => ({ id, group: 'AB'[i] })));
+    return {
+      on, can: n >= 6, played, one: about(rules.gameCount([n])), two: about(rules.gameCount([half, n - half])),
+      left: left && n > 1 ? `Zbývá ${about(left)}. Konec kolem ${end.toLocaleTimeString('cs-CZ', { hour: 'numeric', minute: '2-digit' })}.` : '',
+      toOne: safe('g-one', 'Každý s každým', () => { if (on) this.setGroups(null); }),
+      toTwo: safe('g-two', 'Dvě skupiny', () => { if (!on) this.setGroups(rules.draw(teams)); }),
+      draw: safe('g-draw', 'Vylosovat skupiny na TV', () => this.program.draw()),
+      parts: on ? parts.map((ids, i) => ({ name: 'AB'[i], teams: ids.map(id => ({ id, name: this.tName(id), color: this.tColor(id), logo: this.tLogo(id), stuck: ids.length < 3, move: safe('g-' + id, 'Do ' + 'BA'[i], () => this.setGroups(list.map(x => x.id === id ? { id, group: 'BA'[i] } : x))) })) })) : [],
+    };
   }
   // Připraví zápas z pavouka na záložce Zápas, kde se ještě vybere délka.
   prepareGame(tag) {
@@ -761,6 +783,7 @@ class App extends React.Component {
       else if (m.over) statusChip = 'KONEC';
       else if (!m.running) statusChip = 'PŘERUŠENO';
     }
+    const tables = rules.tables(st.teams, st.history, st.manual).map(t => ({ name: t.name, rows: t.rows.map((r, i) => ({ id: r.id, group: t.name, gf: r.gf, ga: r.ga, pos: i + 1, name: r.name, color: r.color, logo: r.logo, z: r.z, v: r.v, r: r.r, p: r.p, sk: r.gf + ':' + r.ga, b: r.b })) }));
     const lastH = st.history[st.history.length - 1];
     const soTurnSide = so ? (so.h.length <= so.a.length ? 'h' : 'a') : 'h';
     const soDots = (arr, total) => {
@@ -793,7 +816,7 @@ class App extends React.Component {
       bugOn: !!m, homeAbbr: abbrOf(hn), awayAbbr: abbrOf(an), homeLogo: m && this.tLogo(m.homeId), awayLogo: m && this.tLogo(m.awayId), homeName: hn, awayName: an,
       homeColor: m ? this.tColor(m.homeId) : '#94A3B8', awayColor: m ? this.tColor(m.awayId) : '#94A3B8',
       scoreH: m ? m.sh : 0, scoreA: m ? m.sa : 0,
-      clockDisplay: m ? this.fmt(m.clock) : '00:00', phase: m ? m.tag : '', statusChip,
+      clockDisplay: m ? this.fmt(m.clock) : '00:00', phase: m ? this.tagName(m) : '', statusChip,
       goalOn: !!st.goalFlash, goal: st.goalFlash || {},
       lastGoalOn: !!st.lastGoal, lastGoalLine: st.lastGoal ? st.lastGoal.line : '',
       commentLabel: 'KOMENTÁŘ · STUDIO CHRISTMASCUP', commentText: st.commentary.text,
@@ -801,7 +824,7 @@ class App extends React.Component {
       replayOn: !!st.replay, replayBadge: (st.reel ? st.reel.badge || 'SOUHRN' : 'REPLAY') + (st.replay && st.replay.slow ? ' · ZPOMALENĚ' : ''),
       intermissionOn: st.intermission,
       countdown: st.countdown ? Math.max(1, Math.ceil((st.countdown.at - Date.now()) / 1000)) : 0,
-      standRows: this.standings().map((r, i) => ({ id: r.id, gf: r.gf, ga: r.ga, pos: i + 1, name: r.name, color: r.color, logo: r.logo, z: r.z, v: r.v, r: r.r, p: r.p, sk: r.gf + ':' + r.ga, b: r.b })),
+      tables, standRows: tables.flatMap(t => t.rows), groups: this.groupVals(plan),
       lastResultLine: lastH ? ('Poslední zápas: ' + this.tName(lastH.homeId) + ' ' + lastH.sh + ':' + lastH.sa + ' ' + this.tName(lastH.awayId) + (lastH.so ? ' po nájezdech' : '')) : '',
       // sázky a vyhlášení
       guests, scene: st.scene, strip: win && guests.table.length ? win.picks : null,
@@ -819,7 +842,7 @@ class App extends React.Component {
       onOut: (side) => this.quickEvent('out', 'Puk mimo: ' + (side === 'h' ? hn : an), { side }),
       onCeremony: () => program.ceremony(), finalDone: !!lastH && lastH.tag === 'Finále',
       // ovládání programu
-      onAir: st.reel ? 'SOUHRN' + (st.reel.of ? ' ' + Math.max(1, st.reel.n) + '/' + st.reel.of : '') : st.replay ? 'REPLAY' : st.ad ? 'REKLAMA' : st.intermission ? 'TABULKA' : st.scene ? (st.scene.kind === 'bets' ? 'SÁZKY' : 'VYHLÁŠENÍ') : st.card ? 'TITULEK' : '',
+      onAir: st.reel ? 'SOUHRN' + (st.reel.of ? ' ' + Math.max(1, st.reel.n) + '/' + st.reel.of : '') : st.replay ? 'REPLAY' : st.ad ? 'REKLAMA' : st.intermission ? 'TABULKA' : st.scene ? (st.scene.kind === 'bets' ? 'SÁZKY' : st.scene.kind === 'draw' ? 'LOSOVÁNÍ' : 'VYHLÁŠENÍ') : st.card ? 'TITULEK' : '',
       replayLeft: () => program.left(), liveReplay: !!st.replay && st.replay.mode === 'live', slow: !!st.replay && st.replay.slow, reelOn: !!st.reel,
       onSlow: () => program.toggleSlow(), onSkip: () => program.skipNow(), onLive: () => program.live(),
       onReplay: (s) => program.replay(s), canReplay: camera.canReplay(),
@@ -852,12 +875,12 @@ class App extends React.Component {
       help: st.help, onHelp: () => this.setState({ help: !st.help }),
       // nový zápas
       hasMatch: !!m,
-      program: plan.program.map(({ match: g, homeId, awayId, homeHint, awayHint, tag, live, n }) => ({
-        n, tag, live: !!live, done: !!g && !live, next: !m && !g && su.homeId === homeId && su.awayId === awayId && su.tag === tag,
+      program: plan.program.map(({ match: g, homeId, awayId, homeHint, awayHint, tag, live, group, n }) => ({
+        n, tag, group, live: !!live, done: !!g && !live, next: !m && !g && su.homeId === homeId && su.awayId === awayId && su.tag === tag,
         home: g ? this.rec(g).homeName : name(homeId), away: g ? this.rec(g).awayName : name(awayId), homeHint, awayHint, homeColor: homeId ? this.tColor(homeId) : '#3A4E66', awayColor: awayId ? this.tColor(awayId) : '#3A4E66',
         sh: g && g.sh, sa: g && g.sa, ready: !g && !m && !!homeId && !!awayId && homeId !== awayId, onPrepare: () => this.prepare({ homeId, awayId, tag }),
       })),
-      nextLine: su.own || plan.next ? `${name(su.homeId)} – ${name(su.awayId)}` : '', nextTag: su.tag,
+      nextLine: su.own || plan.next ? `${name(su.homeId)} – ${name(su.awayId)}` : '', nextTag: this.tagName(su),
       planLine: plan.next ? `${name(plan.next.homeId)} – ${name(plan.next.awayId)}` : '', planTag: plan.next ? plan.next.tag : '', planOver: plan.over, groupLeft: plan.left, groupTotal: plan.total,
       onPlan: () => this.put({ setup: { ...st.setup, own: false } }),
       teamOpts: st.teams, tagOpts: TAGS, setup: su,
@@ -869,6 +892,8 @@ class App extends React.Component {
       teamRows: st.teams.map(t => ({ id: t.id, code: t.code, name: t.name, color: t.color, logo: t.logo, onName: (e) => this.setTeam(t.id, { name: e.target.value }), onEdit: () => this.editTeam(t.id) })),
       onAddTeam: () => {
         const id = 'tm' + Date.now();
+        // Do vylosovaných skupin přibude do té menší a zůstane tam.
+        if (st.manual.groups) { const parts = rules.split([...st.teams, { id }], st.manual); this.setGroups(parts.flatMap((ids, i) => ids.map(x => ({ id: x, group: 'AB'[i] })))); }
         this.put({ teams: [...st.teams, { id, name: 'Nový tým', color: PALETTE[st.teams.length % PALETTE.length], code: newCode(st.teams) }] });
         this.editTeam(id);
       },

@@ -92,15 +92,30 @@ function Hra({ v, open }) {
   </div>`;
 }
 
+// Každý s každým, nebo dvě skupiny. U obojího je hned vidět, jak dlouho to potrvá.
+function Skupiny({ v }) {
+  const g = v.groups, volba = (on, x, info, off) => html`<${B} cls=${on ? 'on' : ''} aria-pressed=${on} disabled=${off} onClick=${x.act}><span>${x.label}<small>${info}</small></span></>`;
+  return html`<div class="karta skupiny">
+    <h2>Skupiny</h2>
+    <div class="volby dve" role="group" aria-label="Systém turnaje">${volba(!g.on, g.toOne, g.one)}${volba(g.on, g.toTwo, g.can || g.on ? g.two : 'Jde od 6 týmů', !g.can && !g.on)}</div>
+    ${g.on ? html`<${Fragment}>
+      <p>Hraje se jen ve skupině. První dva postupují do semifinále, vítěz jedné skupiny hraje s druhým z té druhé.</p>
+      <div class="skupiny-dve">${g.parts.map(p => html`<section key=${p.name}><h3>Skupina ${p.name}</h3>${p.teams.map(t => html`<div key=${t.id}><${Logo} id=${t.logo} color=${t.color} size=${26} /><span>${t.name}</span><${B} disabled=${t.stuck} aria-label=${t.name + ' ' + t.move.label} onClick=${t.move.act}>${t.move.label}</></div>`)}</section>`)}</div>
+      <${B} cls=${g.played ? '' : 'gold'} disabled=${v.hasMatch} onClick=${g.draw.act}>${v.hasMatch ? 'Losovat jde jen mezi zápasy' : g.draw.label}</>
+    </>` : null}
+    ${g.left ? html`<p class="skupiny-konec">${g.left}</p>` : null}
+  </div>`;
+}
+
 // Program turnaje. Bez all jen to, co se teprve bude hrát.
 function Rozpis({ v, all }) {
   const wait = v.program.filter(g => !g.done), rows = all ? v.program : wait.slice(0, 5);
   const tym = (name, hint, color) => html`<span class=${name ? '' : 'nevi'}><i style=${{ background: color }}></i>${name || hint}</span>`;
   return html`<div class="karta rozpis-rezie">
     <h2>${all ? 'Rozpis zápasů' : 'Co se bude hrát'}</h2>
-    ${all ? html`<p>${v.teamOpts.length < 2 ? 'Přidej aspoň dva týmy a rozpis se složí sám.' : `${v.teamOpts.length < 5 ? v.teamOpts.length + ' týmy' : v.teamOpts.length + ' týmů'}, každý s každým, pak ${v.teamOpts.length > 3 ? 'semifinále, o 3. místo a finále' : 'finále'}. Po změně týmů nebo výsledku se přepočítá sám.`}</p>` : null}
+    ${all ? html`<p>${v.teamOpts.length < 2 ? 'Přidej aspoň dva týmy a rozpis se složí sám.' : `${v.teamOpts.length < 5 ? v.teamOpts.length + ' týmy' : v.teamOpts.length + ' týmů'}, ${v.groups.on ? 've dvou skupinách' : 'každý s každým'}, pak ${v.teamOpts.length > 3 ? 'semifinále, o 3. místo a finále' : 'finále'}. Po změně týmů nebo výsledku se přepočítá sám.`}</p>` : null}
     ${rows.length ? html`<ol>${rows.map(g => html`<li key=${g.n} class=${g.live ? 'hraje' : g.next ? 'dalsi' : g.done ? 'hotovo' : ''}>
-      <b>${g.n}.</b><div>${tym(g.home, g.homeHint, g.homeColor)}${tym(g.away, g.awayHint, g.awayColor)}${g.tag === 'Skupina' ? null : html`<small>${g.tag}</small>`}</div>
+      <b>${g.n}.</b><div>${tym(g.home, g.homeHint, g.homeColor)}${tym(g.away, g.awayHint, g.awayColor)}${g.tag === 'Skupina' && !g.group ? null : html`<small>${g.group ? 'Skupina ' + g.group : g.tag}</small>`}</div>
       ${g.done || g.live ? html`<strong>${g.sh} : ${g.sa}</strong>` : null}${g.live ? html`<em>Hraje se</em>` : g.next ? html`<em>Další</em>` : null}
       ${all && g.ready && !g.next ? html`<${B} onClick=${async () => { await g.onPrepare(); v.tabs.find(t => t.k === 'zapas').act(); }}>Hrát teď</>` : null}
     </li>`)}</ol>` : html`<p>${v.planOver ? 'Turnaj je odehraný.' : 'Rozpis je prázdný.'}</p>`}
@@ -134,7 +149,7 @@ function Priprava({ v }) {
       <div class="karta">
         <h2>Další zápas</h2>
         ${v.setup.own && v.planLine ? html`<div class="rada mimo"><p>Vybráno ručně. Podle rozpisu je na řadě ${v.planLine}.</p><${B} onClick=${v.onPlan}>Vrátit podle rozpisu</></div>`
-          : html`<p>${v.planOver ? 'Turnaj je odehraný. Další zápas si vyber ručně.' : v.planTag === 'Skupina' ? `Vybráno podle rozpisu. Ve skupině zbývá ${v.groupLeft} z ${v.groupTotal}.` : v.planLine ? 'Vybráno podle rozpisu a výsledků.' : 'Vyber týmy.'}</p>`}
+          : html`<p>${v.planOver ? 'Turnaj je odehraný. Další zápas si vyber ručně.' : v.planTag === 'Skupina' ? `Vybráno podle rozpisu. ${v.groups.on ? 'Ve skupinách' : 'Ve skupině'} zbývá ${v.groupLeft} z ${v.groupTotal}.` : v.planLine ? 'Vybráno podle rozpisu a výsledků.' : 'Vyber týmy.'}</p>`}
         <div class="dva">
           <label>Domácí<select value=${v.setup.homeId} onChange=${v.onSetupHome}>${teams}</select></label>
           <label>Hosté<select value=${v.setup.awayId} onChange=${v.onSetupAway}>${teams}</select></label>
@@ -170,13 +185,15 @@ function Turnaj({ v, open }) {
       </div>`)}
       <p class="kod-rada">Dej každému týmu jeho kód. Na mobilu si pak sám nastaví fotku, barvu, logo, píseň a popis.</p>
     </div>
+    <${Skupiny} v=${v} />
     <${Rozpis} v=${v} all />
     <div style=${css(`background:#101C2B;border:1px solid #1C2C40;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;`)}>
-      <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>TABULKA SKUPINY</div>
+      <div style=${css(`font-size:11px;font-weight:700;letter-spacing:2px;color:#7E93AC;`)}>${v.groups.on ? 'TABULKY SKUPIN' : 'TABULKA SKUPINY'}</div>
       <div style=${css(`display:grid;grid-template-columns:24px 1fr 30px 30px 30px 30px 62px 36px;padding:4px 2px;font-size:10.5px;font-weight:700;letter-spacing:1px;color:#8296AD;`)}>
         <div>#</div><div>TÝM</div><div style=${css(`text-align:center;`)}>Z</div><div style=${css(`text-align:center;`)}>V</div><div style=${css(`text-align:center;`)}>R</div><div style=${css(`text-align:center;`)}>P</div><div style=${css(`text-align:center;`)}>SKÓRE</div><div style=${css(`text-align:center;`)}>B</div>
       </div>
       ${v.standRows.map((s, i) => html`<${Fragment} key=${i}>
+        ${s.group && s.pos === 1 ? html`<h3 class="skupina-nazev">Skupina ${s.group}</h3>` : null}
         <div style=${css(`display:grid;grid-template-columns:24px 1fr 30px 30px 30px 30px 62px 36px;align-items:center;padding:5px 2px;border-top:1px solid #14243A;font-size:13.5px;`)}>
           <div style=${css(`color:#8296AD;`)}>${s.pos}</div>
           <div style=${css(`display:flex;align-items:center;gap:7px;min-width:0;`)}><${Logo} id=${s.logo} color=${s.color} size=${22} /><div style=${css(`color:#EDF3FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`)}>${s.name}</div></div>
