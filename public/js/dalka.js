@@ -2,8 +2,9 @@
 // místo funkcí jde značka a tablet zpátky pošle, kterou z nich ťuknutí spustilo.
 import * as store from './store.js';
 
-// Odkazy na prvky stránky a API klíče počítač nikdy neopustí.
-const PRIVATE = new Set(['replayRef', 'adRef', 'replayLeft', 'ytFrames', 'stream', 'oaiKey', 'elKey', 'onOaiKey', 'onElKey', 'onTablet', 'backupDir']);
+// Odkazy na prvky stránky a API klíče počítač nikdy neopustí. Mikrofon jde zapnout
+// a vybrat jen na počítači: tablet nemá heslo a nahrávat zvuk na dálku by neměl nikdo.
+const PRIVATE = new Set(['replayRef', 'adRef', 'replayLeft', 'ytFrames', 'stream', 'oaiKey', 'elKey', 'onOaiKey', 'onElKey', 'onTablet', 'backupDir', 'onMicPick', 'micOpts', 'micId']);
 const KEEP = 80; // kolik posledních obrazovek jde ještě ovládat
 
 export function pack(v) {

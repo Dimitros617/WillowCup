@@ -6,11 +6,11 @@ globalThis.window = { addEventListener() {} }; // store.js počítá s prohlíž
 const { pack, find } = await import('../public/js/dalka.js');
 
 test('na tablet nejdou klíče a povel trefí jen skutečnou funkci', () => {
-  const hit = [], v = { elKey: 'tajne', oaiKey: 'tajne', stream: {}, onElKey() {}, rows: [{ name: 'a', onDel: () => hit.push('a') }], n: 1 };
+  const hit = [], v = { elKey: 'tajne', oaiKey: 'tajne', stream: {}, onElKey() {}, onMicPick() {}, micOpts: [], micId: '', rows: [{ name: 'a', onDel: () => hit.push('a') }], n: 1 };
   const out = pack(v);
   assert.deepEqual(Object.keys(out), ['rows', 'n']); assert.equal(out.rows, '[{"name":"a","onDel":{"$f":1}}]');
   find(v, ['rows', 0, 'onDel'])(); assert.deepEqual(hit, ['a']);
-  for (const p of [['onElKey'], ['rows', 1, 'onDel'], ['rows', 'map'], ['constructor'], ['n'], [], null, 'rows']) assert.equal(find(v, p), null);
+  for (const p of [['onElKey'], ['onMicPick'], ['rows', 1, 'onDel'], ['rows', 'map'], ['constructor'], ['n'], [], null, 'rows']) assert.equal(find(v, p), null);
   assert.equal(find(undefined, ['n']), null);
 });
 

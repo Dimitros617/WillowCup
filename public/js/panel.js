@@ -343,7 +343,7 @@ function Kamera({ v }) {
   return html`<div class="karta">
     <h2>Kamera a televize</h2>
     <select value=${v.camId} onChange=${v.onCamPick} title="Výběr kamery, GoPro se hlásí jako GoPro Webcam">${v.camOpts.map(c => html`<option key=${c.id} value=${c.id}>${c.label}</option>`)}</select>
-    <select value=${v.micId} onChange=${v.onMicPick} title="Mikrofon, který nahrává jásot do uložených záběrů">${v.micOpts.map(m => html`<option key=${m.id} value=${m.id}>${m.label}</option>`)}</select>
+    ${v.remote ? null : html`<select value=${v.micId} onChange=${v.onMicPick} title="Mikrofon, který nahrává jásot do uložených záběrů">${v.micOpts.map(m => html`<option key=${m.id} value=${m.id}>${m.label}</option>`)}</select>`}
     <div class="rada">
       <${B} onClick=${v.onStartCam}>${v.camInfo ? 'Restartovat kameru' : 'Spustit kameru'}</>
       <${B} onClick=${v.onRefreshCams}>Obnovit seznam</>
